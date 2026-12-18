@@ -1,0 +1,24 @@
+(
+  (# bookshop/org)
+
+  (test "the storefront is three service Archons"
+    '(storefront)
+    '((expect-rites "enthrone" "3")
+      (expect-fate "slo-checkout")
+      (expect-fate "slo-search")
+      (expect-reversible)))
+
+  (test "an incident opens within its bound"
+    '(bounded "12" (reversibly (incident-response "INC-1" "checkout")))
+    '((expect-rites "enthrone" "1")
+      (expect-at-most "12")))
+
+  (test "a sale freezes checkout for everyone"
+    '(sale "Autumn" "on Friday")
+    '((expect-fate "sale-Autumn")
+      (expect-rites "reveal" "1")))
+
+  (test "providence takes the smaller of two courses"
+    '(choose-fewest '(pantheon "Docs" "Keep the docs true.") '(crew "Docs" "Keep the docs true."))
+    '((expect-at-most "4")))
+)

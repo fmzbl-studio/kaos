@@ -1,0 +1,7 @@
+cmd: cargo run --offline --quiet -- simulate examples/release.rebis --fixture unresolved-branch
+cwd: /home/facu/code/kaos/vendor/rebis-lang
+date: 2026-12-15T00:11:42-03:00
+score    1.000
+terms    --fixture examples/release.rebis simulate unresolved-branch
+evidence 0 line(s)
+exit: 0

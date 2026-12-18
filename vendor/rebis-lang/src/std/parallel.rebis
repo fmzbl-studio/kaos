@@ -1,0 +1,235 @@
+; std/parallel — independence, and what a host may do with it.
+;
+; There is no scheduler in this language, and this module does not add one.
+; What it adds is vocabulary for the one thing a Rebis program can say about
+; concurrency, which is that two workings do not depend on each other.
+;
+; The square is the whole mechanism. `[m a b c]` states that the branches are
+; mutually isolated: none of them can see another's answer, another's
+; definitions, or another's writes to the record. A host that evaluates
+; concurrently spends that isolation on real threads; a host that does not runs
+; the same branches in source order and gets the same answer. Parallelism is a
+; property of the PROBLEM and lives in the language; concurrency is a property
+; of the EXECUTION and lives in the host. Nothing here crosses that line.
+;
+; Three consequences, and they are why this module looks the way it does.
+;
+; Completion order is discarded. Branch answers merge in SOURCE order however
+; the threads finish, which is what makes a run reproducible and a checkpoint
+; replayable. So there is no macro here for a race, a first-past-the-post, or a
+; timeout: those are questions about which branch finished first, and the
+; runtime deliberately refuses to know. A shape that needs the fastest answer
+; needs a host.
+;
+; Nothing is shared, so nothing needs excluding. A branch reads a snapshot of
+; the record and writes into its own; the writes are replayed into the run in
+; source order at the join. There is no mutable cell two branches can reach, so
+; there is no lock, no critical section, and no data race to name. There is also
+; no primitive that waits, so a Rebis program cannot deadlock.
+;
+; The arrow is the barrier, and the only narrowing there is. `(-> x y)` is a
+; dependency by construction: `y` sees `x`'s answer, so nothing in `y` can begin
+; until every branch in `x` has landed. That matters twice over, because a
+; mediator does NOT narrow. A square's mediator reads every answer produced
+; anywhere inside that square — nested branches and nested mediations included —
+; not only the k branch results, so wrapping four workings in two inner squares
+; hands the outer mediator six answers rather than two. When the point is to
+; reduce what the next step reads, the arrow is the instrument: only a value
+; crosses it. std-in-stages below is that shape given a name.
+;
+; Much of the classic catalogue is already elsewhere in std under the name of
+; the figure it draws rather than the machine it runs on: fork-join is
+; std/flow's std-fan, map is std/map's std-map-two, scatter from one value is
+; std/geometry's std-radial, the same work sampled k ways is std/tournament's
+; std-consensus-three, and the commutativity audit that tells you whether two
+; workings were ever independent enough to share a square is std/dialectic's
+; std-diamond. This module holds what those leave out: workers over their own
+; inputs, phases, all-reduce, and a reduce that is a stage rather than a
+; judgement.
+;
+; Structural module: no prompt text — workers, inputs, and merges are caller
+; parameters.
+;
+; Judge convention, as everywhere in std: a SYMBOL merge mediates
+; deterministically and fires no model; a prompt or program merge mediates
+; conventionally and costs one call. Read the cost notes below with that in
+; mind — several macros splice the merge more than once, so a prompt merge is
+; charged more than once.
+; Context integration: std-context-paired.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-paired merge left-worker left-value right-worker right-value) —
+  ; two workers, each on its own input, converged.
+  ;
+  ;   merge          mediator over the two results.
+  ;   left-worker    a one-argument caller macro; fires once, on `left-value`.
+  ;   left-value     the first worker's own input, spliced once.
+  ;   right-worker   a one-argument caller macro; fires once, on `right-value`.
+  ;   right-value    the second worker's own input, spliced once.
+  ;
+  ; The missing corner of std/map's table. std-map-two is one worker across two
+  ; inputs and std-zip is two workers across one input; this is two workers
+  ; across two inputs, which is what an ordinary parallel loop body looks like
+  ; when the iterations are genuinely different work on genuinely different
+  ; material. Written as one square because that is the claim being made: the
+  ; two pairs have nothing to say to each other.
+  ;
+  ; Cost: one firing per worker, plus the mediation if `merge` is a prompt.
+  ;
+  ; Example:
+  ;   (std-paired one-report audit parser-module benchmark tokenizer-module)
+  (_ std-paired
+     ([Paired] (? M) (-> (? A) (? C)) (? A) (-> (? B) (? D)) (? B))
+     (? R))
+  (~ std-paired (merge left-worker left-value right-worker right-value)
+    '([,merge] (,left-worker ,left-value) (,right-worker ,right-value)))
+
+  ; (std-in-stages merge a b c d) — two phases of independent work, the second
+  ; reading what the first concluded.
+  ;
+  ;   merge   mediator, spliced ONCE PER PHASE. Fires twice.
+  ;   a       first branch of phase one.
+  ;   b       second branch of phase one.
+  ;   c       first branch of phase two; receives phase one's merged answer as
+  ;           INPUT, as every branch of a square under an arrow does.
+  ;   d       second branch of phase two, likewise.
+  ;
+  ; The barrier, made legible. Phase two cannot begin until BOTH branches of
+  ; phase one have landed and been merged, because the arrow between them is a
+  ; dependency — so a reader can see where the program narrows to a point and
+  ; opens again.
+  ;
+  ; Two properties follow from that one arrow, and both are usually the reason
+  ; to reach for this rather than a four-branch fan. Phase two reads only phase
+  ; one's merged VALUE, where a flat square's mediator would read all four
+  ; answers. And at most two branches are ever live, whatever concurrency the
+  ; host allows, so the shape caps how much runs at once from the source rather
+  ; than from a host setting.
+  ;
+  ; Cost: four firings, one per branch, plus TWO mediations if `merge` is a
+  ; prompt — one closing each phase.
+  ;
+  ; Example:
+  ;   (std-in-stages one-account
+  ;     read-the-logs read-the-diff
+  ;     propose-a-fix propose-a-rollback)
+  (~ std-in-stages (merge a b c d)
+    '(-> ([,merge] ,a ,b) ([,merge] ,c ,d)))
+
+  ; (std-reconvened merge worker a b) — apart, together, apart again knowing
+  ; what the whole found, together.
+  ;
+  ;   merge    mediator, spliced ONCE PER ROUND. Fires twice.
+  ;   worker   a one-argument caller macro. Spliced FOUR times — once per input
+  ;            per round — so it is the same strategy throughout, run a second
+  ;            time against the merged first round.
+  ;   a        the first branch's material, spliced once per round.
+  ;   b        the second branch's material, spliced once per round.
+  ;
+  ; All-reduce. A plain square isolates its branches and keeps them isolated;
+  ; what a panel usually wants is isolation FIRST — so no reading is a footnote
+  ; to another — and then one look at everything before committing. The second
+  ; round's branches receive the merged first round as INPUT and remain isolated
+  ; from each other, so they revise independently in light of a shared summary
+  ; rather than negotiating.
+  ;
+  ; Reach for std/loops's std-loop when the number of rounds should depend on
+  ; the answer. This is the fixed two-round shape, with nothing decided in
+  ; between but the merge.
+  ;
+  ; Cost: four firings of `worker` — two inputs, twice each — plus TWO
+  ; mediations if `merge` is a prompt.
+  ;
+  ; Example:
+  ;   (std-reconvened one-account estimate frontend-work backend-work)
+  (_ std-reconvened ([Reconvened] (? M) (-> (? A) (? B)) (? A) (? A)) (? B))
+  (~ std-reconvened (merge worker a b)
+    '(-> ([,merge] (,worker ,a) (,worker ,b))
+         ([,merge] (,worker ,a) (,worker ,b))))
+
+  ; (std-reconvened-three merge worker a b c) — three-way all-reduce, same
+  ; semantics.
+  ;
+  ;   merge    mediator, spliced once per round. Fires twice.
+  ;   worker   a one-argument caller macro, spliced SIX times — once per input
+  ;            per round.
+  ;   a        the first branch's material.
+  ;   b        the second branch's material.
+  ;   c        the third branch's material.
+  ;
+  ; Arity family rather than a numeral, as everywhere in std: the language has
+  ; no arithmetic over branches, so wider rounds are written out.
+  ;
+  ; Cost: six firings of `worker` — three inputs, twice each — plus TWO
+  ; mediations if `merge` is a prompt.
+  ;
+  ; Example:
+  ;   (std-reconvened-three one-account estimate
+  ;     frontend-work backend-work migration-work)
+  (_ std-reconvened-three
+     ([Reconvened3] (? M) (-> (? A) (? B)) (? A) (? A) (? A))
+     (? B))
+  (~ std-reconvened-three (merge worker a b c)
+    '(-> ([,merge] (,worker ,a) (,worker ,b) (,worker ,c))
+         ([,merge] (,worker ,a) (,worker ,b) (,worker ,c))))
+
+  ; (std-reduced reduce worker a b c) — map, gather, then a reduce that is a
+  ; working rather than a judgement.
+  ;
+  ;   reduce   a working, fired once on the gathered answer as INPUT. This is
+  ;            the stage std/map has no room for.
+  ;   worker   a one-argument caller macro, applied once per input.
+  ;   a        first input.
+  ;   b        second input.
+  ;   c        third input.
+  ;
+  ; std/map ends at the mediator, which means the last thing that happens to a
+  ; map is a JUDGEMENT — something chooses or reconciles. Often the last thing
+  ; wanted is work: total the findings, write the report, decide what to do
+  ; about all of it. The mediator is `(.)`, the free identity: a square's
+  ; non-symbol mediator runs with the branches' own reports as its INPUT
+  ; (`Engine::run_square`), and `(.)` answers with exactly that input,
+  ; unchanged, firing nothing — so the gather stays free (no mediation call)
+  ; AND keeps every branch's answer, not just one a judge would pick. `->`
+  ; then routes the square's own answer — now the whole gather, since it IS
+  ; what `(.)` answered — on to `reduce` as its INPUT.
+  ;
+  ; Cost: three firings of `worker`, plus one firing of `reduce`.
+  ;
+  ; Example:
+  ;   (std-reduced write-the-release-note audit
+  ;     parser-module tokenizer-module evaluator-module)
+  (_ std-reduced
+     ([Reduced] (? R) (-> (? A) (? B)) (? A) (? A) (? A))
+     (? R))
+  (~ std-reduced (reduce worker a b c)
+    '(-> ([(.)] (,worker ,a) (,worker ,b) (,worker ,c)) ,reduce))
+
+  ; (std-context-paired scope first second merge left-worker right-worker) — Give independent workers their own selected trees before the square starts.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   first   pure lexical query text; all its terms must match within one node.
+  ;   second   pure lexical query text; all its terms must match within one node.
+  ;   merge   mediator expression for ordered branch results.
+  ;   left-worker   one-argument macro; receives the tree or the preceding computed value.
+  ;   right-worker   one-argument macro; receives the tree or the preceding computed value.
+  ;
+  ; Example:
+  ;   (std-context-paired scope first second merge left-worker right-worker)
+  ; Cost: One call to each worker, plus merge mediation.
+  (~ std-context-paired (scope first second merge left-worker right-worker)
+    '(= left (
+      std-select
+      ,scope
+      ,first) (= right (
+      std-select
+      ,scope
+      ,second) (
+      std-paired
+      ,merge
+      ,left-worker
+      left
+      ,right-worker
+      right))))
+)

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:25px}.g{font-size:17px;fill:#93650b;letter-spacing:.1em}.m{font-size:19px}.s{font-size:16px;fill:#665d52}.box{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}.pure{fill:#f6efe2;stroke:#93650b;stroke-width:3}.run{fill:#fffdfa;stroke:#29231d;stroke-width:3}.edge{fill:none;stroke:#93650b;stroke-width:3}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="60" class="t">TWO READINGS OF ONE SYNTAX</text>
+<text x="60" y="90" class="s">the language can be studied without a provider attached</text>
+
+<rect x="380" y="120" width="440" height="120" rx="12" class="box"/>
+<text x="600" y="162" text-anchor="middle" class="g">THE SAME EXPRESSION</text>
+<text x="600" y="205" text-anchor="middle" class="m">(-&gt; "collect" "explain")</text>
+
+<path d="M470 245 L300 320" class="edge" marker-end="url(#a)"/>
+<path d="M730 245 L900 320" class="edge" marker-end="url(#a)"/>
+
+<g><rect x="50" y="330" width="500" height="420" rx="12" class="pure"/>
+<text x="300" y="374" text-anchor="middle" class="g">THE CALCULUS</text>
+<text x="300" y="420" text-anchor="middle" class="t">eval(expr, record)</text>
+<text x="70" y="474" class="s">fires nothing</text>
+<text x="70" y="510" class="s">deterministic</text>
+<text x="70" y="546" class="s">needs no oracle, no host, no network</text>
+<text x="70" y="600" class="m">produces</text>
+<text x="70" y="638" class="s">terms · supporting evidence · a score</text>
+<text x="70" y="694" class="s">where inversion, composition and the</text>
+<text x="70" y="726" class="s">memory forms are checked as algebra</text></g>
+
+<g><rect x="650" y="330" width="500" height="420" rx="12" class="run"/>
+<text x="900" y="374" text-anchor="middle" class="g">THE EXECUTION</text>
+<text x="900" y="420" text-anchor="middle" class="t">run(expr, oracle)</text>
+<text x="670" y="474" class="s">fires prompts in a defined order</text>
+<text x="670" y="510" class="s">stochastic at every call</text>
+<text x="670" y="546" class="s">needs a host for models and effects</text>
+<text x="670" y="600" class="m">produces</text>
+<text x="670" y="638" class="s">a value · a trace · an event per step</text>
+<text x="670" y="694" class="s">where cost, recovery and authority</text>
+<text x="670" y="726" class="s">are observed rather than derived</text></g>
+
+<path d="M300 755 L300 830" class="edge" marker-end="url(#a)"/>
+<path d="M900 755 L900 830" class="edge" marker-end="url(#a)"/>
+
+<rect x="50" y="840" width="1100" height="200" rx="12" class="pure"/>
+<text x="600" y="884" text-anchor="middle" class="g">THE CORRESPONDENCE THE TEST SUITE ENFORCES</text>
+<text x="600" y="932" text-anchor="middle" class="s">a form that changes only where thinking is kept changes the execution and not the calculus</text>
+<text x="600" y="972" text-anchor="middle" class="s">a form that changes what is computed changes both</text>
+<text x="600" y="1012" text-anchor="middle" class="s">no form changes the calculus alone</text>
+
+<text x="600" y="1105" text-anchor="middle" class="s">THIS IS WHY A REBIS PROGRAM CAN BE READ BEFORE IT IS RUN</text>
+<text x="600" y="1145" text-anchor="middle" class="s">the structure, the cost and the retention boundaries are all visible on the left</text>
+</svg>

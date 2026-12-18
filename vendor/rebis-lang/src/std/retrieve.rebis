@@ -1,0 +1,84 @@
+; std/retrieve — Bounded lexical retrieval, contextual windows and lazy fallback. Importing this module does not search, fire, or change evidence.
+;
+; Selections retain charge, origin and exact byte spans. Empty values are valid;
+; work/node limits fail explicitly. Charge is not confidence. No module import
+; grants authority to archive text. See docs/STD_CONTEXT.md.
+(
+
+  ; (std-retrieve scope query limit) — Select query matches from bound scope and retain at most limit nodes.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-retrieve scope query limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-retrieve (scope query limit)
+    '?< (within ,scope) < ,query < (take ,limit) > > >)
+
+  ; (std-retrieve-window scope query limit) — Search one level below scope, then recover matching parents. A term split between children does not match; use std-retrieve for the wider scale.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-retrieve-window scope query limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-retrieve-window (scope query limit)
+    '?< (within ,scope) < (children) < ,query < (parent) < (take ,limit) > > > > >)
+
+  ; (std-retrieve-either scope query alternative limit) — Use alternative only if query returns an empty selection. An error propagates; it is not an empty result.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   alternative   pure lexical query text; all its terms must match within one node.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-retrieve-either scope query alternative limit)
+  ; Cost: nothing; zero model calls; the fallback query is lazy.
+  (~ std-retrieve-either (scope query alternative limit)
+    '(= found (
+      std-retrieve
+      ,scope
+      ,query
+      ,limit) (%
+      |([more]
+        ([context-count]
+          found)
+        0)|
+      found
+      (
+        std-retrieve
+        ,scope
+        ,alternative
+        ,limit))))
+
+  ; (std-retrieve-both scope first second limit) — Require both first and second query matches within the same scope node.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   first   pure lexical query text; all its terms must match within one node.
+  ;   second   pure lexical query text; all its terms must match within one node.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-retrieve-both scope first second limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-retrieve-both (scope first second limit)
+    '?< (within ,scope) < ,first < ,second < (take ,limit) > > > >)
+
+  ; (std-retrieve-any scope first second limit) — Union first and second matches, then apply one global limit after deduplication.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   first   pure lexical query text; all its terms must match within one node.
+  ;   second   pure lexical query text; all its terms must match within one node.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-retrieve-any scope first second limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-retrieve-any (scope first second limit)
+    '(= found ?< (within ,scope) < ,first > < ,second > > ?< found < (take ,limit) > >))
+)

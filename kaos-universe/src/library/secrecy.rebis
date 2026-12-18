@@ -1,0 +1,204 @@
+; pleroma/secrecy — messages that only the right rank and the right group can
+; open, and a trust system that grants none of it by default.
+;
+; The cipher lives in the language, not the framework: `std/veil` in the Rebis
+; stdlib seals and opens texts with a Vigenère over the whole Unicode range
+; (`std-seal`, `std-open`, `std-seal-verified`). This module does not repeat
+; it. It answers three framework questions:
+;
+;   1. Who may open a message?  Rank in the heavens and the group one belongs
+;      to. Enrol a being with (enrol being rank group). A being reads as
+;      "unranked"/"ungrouped" unless it was enrolled: nothing opens for it.
+;   2. How does a message travel?  Sealed, as text, through the chronicle:
+;      (dispatch from to key text) seals it, then notes the sealed text as a
+;      fact — the sealed text is the fact's object, so the chronicle holds no
+;      readable copy. (collect being key) reads the sealed line back with the
+;      mechanical `recall` rite and opens it with its key.
+;   3. What is trusted?  Nothing. Every verdict passes the standing gate
+;      FIRST and only then touches the message. A being that fails the gate
+;      learns nothing: `overhear` answers 0 without opening anything, and
+;      `breach` records the attempt. A message is only "delivered" when its
+;      receiver opens it and the opened text matches what the sender
+;      promised (std-seal-verified). There is no default trust, no inherited
+;      trust, no trust by rank alone.
+;
+; Everything here is an abstract block, usable from a plain Rebis file with
+; no Pleroma: the module imports only `std/veil` from the language, and every
+; rite is either a chronicle fact or a std/veil call. Take the module, or copy
+; the rites, into any Rebis project:
+;
+;   (# std/veil)
+;   (= sealed (std-seal "salt" "meet at the old gate"))
+;   (= ok (std-seal-verified "salt" sealed "meet at the old gate"))
+;
+; Rites:
+;
+;   (enrol being rank group)       record standing: two facts per being.
+;   (rank-order ranks…)            declare the ladder of ranks, lowest first.
+;   (rank-of being)                the being's rank, or "unranked".
+;   (group-of being)               the being's group, or "ungrouped".
+;   (clearance being floor group)  1 when the being's rank is at or above
+;                                  `floor` in the declared ladder AND its group
+;                                  matches, else 0. The single gate.
+;   (speak-seal key text)               the text, sealed with the key.
+;   (dispatch from to key text)    seal it and note two facts: `to
+;                                  received-from from` and `to holds <sealed>`.
+;                                  The record holds only the sealed form.
+;   (collect being key)            the newest message dispatched to `being`,
+;                                  opened with `key`.
+;   (overhear being floor group sealed key)
+;                                  1 only when the standing gate passes AND the
+;                                  key opens the text.
+;   (verify-seal being floor group sealed key expected)
+;                                  1 when the gate passes AND the opened text
+;                                  is `expected`. The only path from
+;                                  unverified to delivered.
+;   (breach being floor group sealed key)
+;                                  1 when the key opens the text but the
+;                                  standing gate fails — the record of an
+;                                  attempted breach.
+;   (sealed-crew / sealed-council …)
+;                                  courts enrolled and yoked under the seal.
+;
+; Standing is stored in the chronicle as `being is-of-rank rank` and
+; `being belongs-to group`, so it composes with gnosis folding and survives
+; the Aeon. Nothing is trusted by default: a being with no enrolment is
+; "unranked" and "ungrouped", and no gate opens for it.
+(
+  (# pleroma/core)
+  (# std/veil)
+
+  ; ── standing ──────────────────────────────────────────────────────────
+
+  ; (enrol being rank group) — record a being's rank in the heavens and the
+  ; group it belongs to. Two facts in the chronicle:
+  ;
+  ;   being is-of-rank rank
+  ;   being belongs-to group
+  ;
+  ; Rank is a text the project gives meaning to ("archon", "angel",
+  ; "messenger"…); the gate compares ranks by the order the project declares
+  ; with (rank-order "messenger" "angel" "archon"), which stores the order as
+  ; one fact `ranks in-order "messenger angel archon"`. Nothing is ranked
+  ; until declared.
+  (_ enrol ([Enrol] Name Name Name) Seal)
+  (~ enrol (being rank group)
+    ((remember ,being "is-of-rank" ,rank)
+     (remember ,being "belongs-to" ,group)))
+
+  ; (rank-order ranks…) — declare the order of ranks, lowest first. Stored as
+  ; one fact `ranks in-order a b c …` so every gate in the Aeon reads the
+  ; same ladder.
+  (_ rank-order ([RankOrder] (? Names)) Seal)
+  (~ rank-order (,names)
+    (remember "ranks" "in-order" ,names))
+
+  ; (rank-of being) — the being's rank, or "unranked" when none was recorded.
+  ; Answered by the mechanical `recall` rite: the chronicle read back without
+  ; asking any model anything.
+  (_ rank-of ([RankOf] Name) Name)
+  (~ rank-of (being)
+    ($ "⟦recall\n::subject\n" being "\n::verb\nis-of-rank\n::default\nunranked\n⟧"))
+
+  ; (group-of being) — the being's group, or "ungrouped".
+  (_ group-of ([GroupOf] Name) Name)
+  (~ group-of (being)
+    ($ "⟦recall\n::subject\n" being "\n::verb\nbelongs-to\n::default\nungrouped\n⟧"))
+
+  ; ── the gate ──────────────────────────────────────────────────────────
+
+  ; (clearance being floor group) — 1 when `being`'s rank is at or above
+  ; `floor` in the declared ladder AND its group matches, else 0. This is the
+  ; whole trust system: one gate, no defaults, no inheritance. Answered by the
+  ; mechanical `clearance` rite, which reads the chronicle itself — no model
+  ; fires, and a being with no enrolment fails it.
+  (_ clearance ([Clearance] Name Name Name) Flag)
+  (~ clearance (being floor group)
+    ($ "⟦clearance\n::being\n" being "\n::floor\n" floor "\n::group\n" group "\n⟧"))
+
+  ; ── sealed messaging ──────────────────────────────────────────────────
+
+  ; (speak-seal key text) — the text, sealed with the key. The parties are named by
+  ; the caller's own records; the sealing itself is pure std/veil, so a plain
+  ; Rebis file gets the same answer from (std-seal key text).
+  (_ speak-seal ([SpeakSeal] Text Text) Text)
+  (~ speak-seal (key text)
+    '|(std-seal ,key ,text)|)
+
+  ; (dispatch from to key text) — seal it and record TWO facts: `to
+  ; received-from from` (who sent it) and `to holds <sealed>` (the message
+  ; itself). The chronicle never holds a readable copy: the object of the
+  ; `holds` fact IS the sealed text.
+  (_ dispatch ([Dispatch] Name Name Text Text) Seal)
+  (~ dispatch (from to key text)
+    ((remember to "received-from" from)
+     (remember to "holds" '|(std-seal ,key ,text)|)))
+
+  ; (collect being key) — the newest message dispatched to `being`, opened
+  ; with `key`. Reads the sealed line back with the mechanical `recall` rite
+  ; (the newest `holds` fact whose subject is the being), then std-opens it.
+  ; A wrong key answers text, not an error — which is what std-seal-verified
+  ; is for.
+  (_ collect ([Collect] Name Text) Text)
+  (~ collect (being key)
+    '|(std-open ,key ($ "⟦recall\n::subject\n" ,being "\n::verb\nholds\n::default\n\n⟧"))|)
+
+  ; ── zero trust ────────────────────────────────────────────────────────
+
+  ; (overhear being sealed key floor group) — 1 only when the standing gate
+  ; passes AND the key actually opens the text. The gate is consulted FIRST:
+  ; a being that fails it answers 0 without the key ever being tried, so a
+  ; wrong standing learns nothing about the message.
+  (_ overhear ([Overhear] Name Text Text Name Name) Verdict)
+  (~ overhear (being sealed key floor group)
+    '(% (clearance ,being ,floor ,group)
+        (std-seal-verified ,key ,sealed (std-open ,key ,sealed))
+        0))
+
+  ; (verify-seal being floor group sealed key expected) — the delivery judgement:
+  ; 1 when the gate passes AND the opened text is exactly `expected`. Until
+  ; this answers 1, a message is unverified; nothing in the framework treats
+  ; a message as delivered without it.
+  (_ verify-seal ([VerifySeal] Name Name Name Text Text Text) Verdict)
+  (~ verify-seal (being floor group sealed key expected)
+    '(% (clearance ,being ,floor ,group)
+        (std-seal-verified ,key ,sealed ,expected)
+        0))
+
+  ; (breach being floor group sealed key) — 1 when the standing gate fails
+  ; but the key opens the text: the record of an attempted breach. The gate
+  ; is consulted FIRST here too — a being that fails it and ALSO holds no
+  ; working key answers 0, an ordinary refusal, not a breach.
+  (_ breach ([Breach] Name Name Name Text Text) Verdict)
+  (~ breach (being floor group sealed key)
+    '(% (clearance ,being ,floor ,group)
+        0
+        (std-seal-verified ,key ,sealed (std-open ,key ,sealed))))
+
+  ; ── courts under the seal ─────────────────────────────────────────────
+
+  ; (sealed-crew name objective key rank group) — a crew whose every Angel is
+  ; enrolled at `rank` in `group` and commanded to speak only in sealed
+  ; messages: every word between them travels as std-seal text, and no Angel
+  ; treats a message as real until it verifies.
+  (_ sealed-crew ([SealedCrew] Name Text Text Name Name) Archon)
+  (~ sealed-crew (name objective key rank group)
+    (in-archon (enthrone name objective)
+      ((remember name "is-of-rank" rank)
+       (remember name "belongs-to" group)
+       (= builder (emanate "Builder" ($ "You are enrolled at rank " rank " in group " group ". Speak to your fellows only through sealed text: seal with (std-seal key text), and treat any message as real only after (std-seal-verified key sealed expected) answers 1. A message you cannot open is not for you; say so and move on. Never write an opened secret into the chronicle. Objective, verbatim: " objective))
+         (= reviewer (emanate "Reviewer" ($ "You are enrolled at rank " rank " in group " group ". Review the Builder's work. Treat every message you receive as unverified until (std-seal-verified key sealed expected) answers 1. Objective, verbatim: " objective))
+            (yoke builder reviewer))))))
+
+  ; (sealed-council name objective key rank group a b c) — three Angels, all
+  ; enrolled, all yoked, judging under the seal.
+  (_ sealed-council ([SealedCouncil] Name Text Text Name Name Name Name Name) Archon)
+  (~ sealed-council (name objective key rank group a b c)
+    (in-archon (enthrone name objective)
+      ((remember name "is-of-rank" rank)
+       (remember name "belongs-to" group)
+       (= x (emanate a ($ "You are enrolled at rank " rank " in group " group ". Address the others only through sealed text (std-seal), and treat what you receive as unverified until std-seal-verified answers 1. As " a ", address: " objective))
+         (= y (emanate b ($ "You are enrolled at rank " rank " in group " group ". Address the others only through sealed text (std-seal), and treat what you receive as unverified until std-seal-verified answers 1. As " b ", address: " objective))
+           (= z (emanate c ($ "You are enrolled at rank " rank " in group " group ". Address the others only through sealed text (std-seal), and treat what you receive as unverified until std-seal-verified answers 1. As " c ", address: " objective))
+             ((yoke x y) (yoke y z) (yoke x z))))))))
+)

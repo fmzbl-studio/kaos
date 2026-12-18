@@ -1,0 +1,104 @@
+; std/map — static decomposition (the map/reduce topology).
+;
+; One worker across caller-enumerated inputs, or several workers across one
+; input, merged by a judge.
+;
+; The parts here are static syntax: the inputs are the ones a caller wrote.
+; When the inputs are the ones a MODEL wrote — list the modules this touches —
+; reach for std/items: `?#` reads an answer's items as a list of held text, and
+; std-map-items fans one worker out per item, as wide as the list turned out to
+; be. Dynamic decomposition used to be a host pattern; it is a language one now.
+;
+; Structural module: no prompt text — workers, inputs, and the merge are caller
+; parameters.
+;
+; Judge convention, as everywhere in std: a SYMBOL merge mediates
+; deterministically and fires no model; a prompt or program merge mediates
+; conventionally and costs one call.
+; Context integration: std-map-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-map-two merge worker a b) — one worker over two inputs, merged.
+  ;
+  ;   merge    mediator over the two results.
+  ;   worker   a one-argument caller macro, applied once per input. Spliced
+  ;            twice, so it is the SAME strategy on different material.
+  ;   a        first input.
+  ;   b        second input.
+  ;
+  ; Cost: `worker` fires twice, once per input, plus the mediation if `merge` is
+  ; a prompt.
+  ;
+  ; Example:
+  ;   (std-map-two one-account audit parser-module tokenizer-module)
+  (_ std-map-two ([MapTwo] (? M) (-> (? A) (? B)) (? A) (? A)) (? C))
+  (~ std-map-two (merge worker a b) '([,merge] (,worker ,a) (,worker ,b)))
+
+  ; (std-map-three merge worker a b c) — one worker over three inputs, merged.
+  ;
+  ;   merge    mediator over the three results.
+  ;   worker   a one-argument caller macro, applied once per input.
+  ;   a        first input.
+  ;   b        second input.
+  ;   c        third input.
+  ;
+  ; Cost: `worker` fires three times, once per input, plus the mediation if
+  ; `merge` is a prompt.
+  ;
+  ; Example:
+  ;   (std-map-three one-account audit
+  ;     parser-module tokenizer-module evaluator-module)
+  (_ std-map-three
+     ([MapThree] (? M) (-> (? A) (? B)) (? A) (? A) (? A))
+     (? C))
+  (~ std-map-three (merge worker a b c)
+    '([,merge] (,worker ,a) (,worker ,b) (,worker ,c)))
+
+  ; (std-zip merge left-worker right-worker value) — two workers over one input.
+  ;
+  ;   merge          mediator over the two results.
+  ;   left-worker    a one-argument caller macro; the first reading.
+  ;   right-worker   a one-argument caller macro; the second reading.
+  ;   value          the shared input. Spliced once per worker.
+  ;
+  ; The transpose of std-map-two: same material, different strategies. Reach for
+  ; std/debate's std-panel-three when there are three lenses and the point is
+  ; that they disagree.
+  ;
+  ; Cost: one firing per worker — the value is re-read by each — plus the
+  ; mediation if `merge` is a prompt.
+  ;
+  ; Example:
+  ;   (std-zip one-account read-for-safety read-for-performance the-patch)
+  (_ std-zip
+     ([Zip] (? M) (-> (? A) (? B)) (-> (? A) (? C)) (? A))
+     (? D))
+  (~ std-zip (merge left-worker right-worker value)
+    '([,merge] (,left-worker ,value) (,right-worker ,value)))
+
+  ; (std-map-context scope first second merge worker) — Run the same worker over two explicitly selected tree arguments.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   first   pure lexical query text; all its terms must match within one node.
+  ;   second   pure lexical query text; all its terms must match within one node.
+  ;   merge   mediator expression for ordered branch results.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;
+  ; Example:
+  ;   (std-map-context scope first second merge worker)
+  ; Cost: Two worker invocations, plus merge mediation.
+  (~ std-map-context (scope first second merge worker)
+    '(= left (
+      std-select
+      ,scope
+      ,first) (= right (
+      std-select
+      ,scope
+      ,second) (
+      std-map-two
+      ,merge
+      ,worker
+      left
+      right))))
+)

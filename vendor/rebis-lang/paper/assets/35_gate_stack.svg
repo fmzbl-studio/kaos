@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1560">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:23px}.g{font-size:15px;fill:#93650b;letter-spacing:.07em}.m{font-size:16px}.s{font-size:14px;fill:#665d52}.c{font-size:13.5px;fill:#8a3328}.free{fill:#fffdfa;stroke:#b9aa91;stroke-width:2}.cheap{fill:#f6efe2;stroke:#93650b;stroke-width:2.5}.dear{fill:#f2e4de;stroke:#8a3328;stroke-width:2.5}.edge{fill:none;stroke:#93650b;stroke-width:2.5}.kill{fill:none;stroke:#8a3328;stroke-width:2}</style><marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6Z" fill="#93650b"/></marker><marker id="x" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6Z" fill="#8a3328"/></marker></defs>
+<rect width="1200" height="1560" fill="#fffdfa"/>
+<text x="45" y="48" class="t">FOURTEEN GATES, IN ASCENDING ORDER OF WHAT THEY COST</text>
+<text x="45" y="74" class="s">a design that will fail the last gate should fail the first · the ones that cannot be predicted early are placed late</text>
+
+<text x="45" y="118" class="g">FREE · ARITHMETIC OVER NUMBERS ALREADY ON DISK</text>
+<rect x="40" y="132" width="880" height="96" rx="8" class="free"/>
+<text x="60" y="164" class="m">0 · physics</text>
+<text x="290" y="164" class="s">reticle · power density · beachfront · weights fit · parts fit inside the die</text>
+<text x="290" y="192" class="s">reuse fits the SRAM · energy above the thermodynamic floor</text>
+<text x="290" y="216" class="c">seven clauses, no calls, no compute — a violated limit is not an argument</text>
+<path d="M900 180 L1030 180" class="kill" marker-end="url(#x)"/><text x="1040" y="186" class="c">killed</text>
+
+<text x="45" y="272" class="g">CHEAP · MODEL CALLS, NO FLOW LICENCE</text>
+<rect x="40" y="286" width="880" height="72" rx="8" class="cheap"/>
+<text x="60" y="316" class="m">1 · analytical</text><text x="290" y="316" class="s">roofline · ridge point suits the mix · utilization credible · beats incumbent</text>
+<text x="290" y="342" class="c">most designs die here, and here is where dying is free</text>
+<path d="M900 322 L1030 322" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="372" width="880" height="60" rx="8" class="cheap"/>
+<text x="60" y="400" class="m">2 · numerics</text><text x="290" y="400" class="s">perplexity delta · task accuracy · accumulator width</text>
+<text x="290" y="424" class="c">a faster wrong answer is not a result</text>
+<path d="M900 402 L1030 402" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="446" width="880" height="60" rx="8" class="cheap"/>
+<text x="60" y="474" class="m">3 · simulation</text><text x="290" y="474" class="s">cycle-accurate · p99 TTFT and ITL against the SLA</text>
+<text x="290" y="498" class="c">and the roofline is corrected where the simulator disagrees with it</text>
+<path d="M900 476 L1030 476" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="520" width="880" height="60" rx="8" class="cheap"/>
+<text x="60" y="548" class="m">4 · compiler</text><text x="290" y="548" class="s">what the shipping toolchain actually schedules</text>
+<text x="290" y="572" class="c">a design needing an unwritten compiler is a design at that number</text>
+<path d="M900 550 L1030 550" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="594" width="880" height="54" rx="8" class="cheap"/>
+<text x="60" y="622" class="m">5 · scale-out</text><text x="290" y="622" class="s">all-reduce per token against the compute it enables</text>
+<path d="M900 622 L1030 622" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="662" width="880" height="54" rx="8" class="cheap"/>
+<text x="60" y="690" class="m">6 · software</text><text x="290" y="690" class="s">kernels exist · attention efficient against matmul</text>
+<path d="M900 690 L1030 690" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="730" width="880" height="60" rx="8" class="cheap"/>
+<text x="60" y="758" class="m">7 · competitive</text><text x="290" y="758" class="s">beats the alternative — and still beats it at the ship date</text>
+<text x="290" y="782" class="c">the alternative is improving too</text>
+<path d="M900 760 L1030 760" class="kill" marker-end="url(#x)"/>
+
+<text x="45" y="832" class="g">EXPENSIVE · EDA LICENCE HOURS AND DAYS OF WALL TIME</text>
+<rect x="40" y="846" width="880" height="54" rx="8" class="dear"/>
+<text x="60" y="874" class="m">8 · RTL</text><text x="290" y="874" class="s">generated from the parameters · lints · elaborates</text>
+<path d="M900 874 L1030 874" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="914" width="880" height="60" rx="8" class="dear"/>
+<text x="60" y="942" class="m">9 · verification</text><text x="290" y="942" class="s">four coverage floors · formal with no inconclusive properties</text>
+<text x="290" y="966" class="c">tested is not verified, and inconclusive is not proven</text>
+<path d="M900 944 L1030 944" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="988" width="880" height="60" rx="8" class="dear"/>
+<text x="60" y="1016" class="m">10 · floorplan</text><text x="290" y="1016" class="s">real perimeter · aspect ratio · the NoC distance actually placed</text>
+<text x="290" y="1040" class="c">and the energy model is corrected against it, not the reverse</text>
+<path d="M900 1018 L1030 1018" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="1062" width="880" height="54" rx="8" class="dear"/>
+<text x="60" y="1090" class="m">11 · physical</text><text x="290" y="1090" class="s">timing closed · clock honest · power · IR drop · routable</text>
+<path d="M900 1090 L1030 1090" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="1130" width="880" height="60" rx="8" class="dear"/>
+<text x="60" y="1158" class="m">12 · thermal</text><text x="290" y="1158" class="s">peak junction, not average · the sustained clock</text>
+<text x="290" y="1182" class="c">serving is continuous; a burst frequency describes a machine at rest</text>
+<path d="M900 1160 L1030 1160" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="1204" width="880" height="54" rx="8" class="dear"/>
+<text x="60" y="1232" class="m">13 · test · reliability · system</text><text x="500" y="1232" class="s">coverage · 3-year aging · KV overflow · per rack</text>
+<path d="M900 1232 L1030 1232" class="kill" marker-end="url(#x)"/>
+
+<rect x="40" y="1272" width="880" height="60" rx="8" class="dear"/>
+<text x="60" y="1300" class="m">14 · cost</text><text x="290" y="1300" class="s">yield · cost per good die · cost per token · amortised NRE</text>
+<text x="290" y="1324" class="c">the design works and nobody would buy it is a rejection</text>
+<path d="M900 1302 L1030 1302" class="kill" marker-end="url(#x)"/>
+
+<path d="M450 1338 L450 1372" class="edge" marker-end="url(#a)"/>
+<rect x="40" y="1380" width="1120" height="86" rx="10" class="dear"/>
+<text x="600" y="1414" text-anchor="middle" class="g">&amp; A PERSON · THE ONE DECISION THAT CANNOT BE UNDONE</text>
+<text x="600" y="1446" text-anchor="middle" class="s">a mask set is millions of dollars and months · the port suspends until an engineer answers</text>
+
+<text x="600" y="1508" text-anchor="middle" class="s">EVERY REJECTION STATES WHICH GATE AND WHY — "did not improve" is not a finding the next design can use</text>
+<text x="600" y="1540" text-anchor="middle" class="c">the rejections are distilled into rules, and the proposer reads the rules rather than the list</text>
+</svg>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 700" role="img" aria-labelledby="title desc">
+  <title id="title">A three-way decision built from two nested binary coproducts</title>
+  <desc id="desc">Rebis's % is binary, so a three-case decision is built by nesting one % inside another — each nesting level still checked as an ordinary coproduct, with all three leaves required to answer the same shared object.</desc>
+  <defs>
+    <marker id="arrc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#087e99"/></marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#261c35" flood-opacity=".12"/></filter>
+    <style>
+      .bg{fill:#f6f1e7}.card{fill:#fffdf8;stroke:#d8cfc0;stroke-width:2}
+      .title{font:700 34px ui-serif,Georgia,serif;fill:#251d30}
+      .subtitle{font:500 16px system-ui,sans-serif;fill:#6d6475}
+      .tag{font:700 14px system-ui,sans-serif;fill:#a92a68}
+      .obj{font:700 20px ui-serif,Georgia,serif;fill:#251d30}
+      .copy{font:500 14px system-ui,sans-serif;fill:#4c4455}
+      .lbl{font:600 14px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#087e99}
+      circle.node{fill:#fffdf8;stroke:#251d30;stroke-width:2.5}
+    </style>
+  </defs>
+  <rect width="1440" height="700" class="bg"/>
+  <text x="720" y="56" text-anchor="middle" class="title">Nesting % to reach three cases</text>
+  <text x="720" y="82" text-anchor="middle" class="subtitle">Every leaf, at every nesting depth, must still answer the one shared object.</text>
+
+  <g transform="translate(200 120)" filter="url(#shadow)">
+    <rect width="1040" height="500" rx="18" class="card"/>
+
+    <circle cx="500" cy="80" r="34" class="node"/><text x="500" y="88" text-anchor="middle" class="obj" font-size="15">outer %</text>
+    <line x1="480" y1="110" x2="260" y2="200" stroke="#087e99" stroke-width="2.5" marker-end="url(#arrc)"/>
+    <line x1="520" y1="110" x2="740" y2="200" stroke="#087e99" stroke-width="2.5" marker-end="url(#arrc)"/>
+
+    <circle cx="220" cy="230" r="32" class="node"/><text x="220" y="238" text-anchor="middle" class="obj" font-size="14">CRITICAL</text>
+    <circle cx="740" cy="230" r="34" class="node"/><text x="740" y="238" text-anchor="middle" class="obj" font-size="15">inner %</text>
+
+    <line x1="720" y1="260" x2="560" y2="360" stroke="#087e99" stroke-width="2.5" marker-end="url(#arrc)"/>
+    <line x1="760" y1="260" x2="900" y2="360" stroke="#087e99" stroke-width="2.5" marker-end="url(#arrc)"/>
+    <circle cx="540" cy="390" r="32" class="node"/><text x="540" y="398" text-anchor="middle" class="obj" font-size="14">MODERATE</text>
+    <circle cx="900" cy="390" r="32" class="node"/><text x="900" y="398" text-anchor="middle" class="obj" font-size="15">LOW</text>
+
+    <line x1="220" y1="262" x2="480" y2="500" stroke="#a92a68" stroke-width="2" stroke-dasharray="5 4"/>
+    <line x1="540" y1="422" x2="500" y2="500" stroke="#a92a68" stroke-width="2" stroke-dasharray="5 4"/>
+    <line x1="900" y1="422" x2="520" y2="500" stroke="#a92a68" stroke-width="2" stroke-dasharray="5 4"/>
+    <circle cx="500" cy="530" r="42" class="node"/><text x="500" y="540" text-anchor="middle" class="obj">Plan</text>
+
+    <text x="30" y="460" class="copy">Every leaf — CRITICAL, MODERATE, LOW —</text>
+    <text x="30" y="482" class="copy">is declared to answer the same Plan, checked</text>
+    <text x="30" y="504" class="copy">as two ordinary binary coproducts, not one</text>
+    <text x="30" y="526" class="copy">three-way primitive Rebis does not have.</text>
+  </g>
+</svg>

@@ -1,0 +1,27 @@
+; pleroma/gnosis — what an Aeon knows of itself.
+;
+; The chronicle is a text database of `subject verb object` facts. Nothing in
+; it is generated: a rite writes one when it changes something, a being writes
+; one when it learns something, and the structure — who is active, which
+; relations are strong, which patterns recur — is folded out of the lines on
+; demand. That folding is the Aeon's gnosis. Mysteries write facts so that why
+; a thing was done survives the doing.
+(
+  (# pleroma/core)
+
+  ; (remember subject verb object) — one fact.
+  (_ remember ([Fact] Name Name Name) Seal)
+  (~ remember (subject verb object)
+    ($ "⟦remember\n::subject\n" subject "\n::verb\n" verb "\n::object\n" object "\n⟧"))
+
+  ; (note subject verb object text) — a fact with a sentence attached.
+  (_ note ([Note] Name Name Name Text) Seal)
+  (~ note (subject verb object text)
+    ($ "⟦remember\n::subject\n" subject "\n::verb\n" verb "\n::object\n" object "\n::text\n" text "\n⟧"))
+
+  ; (seek-gnosis angel) — command an Angel to read what the Aeon knows and act
+  ; on what keeps recurring, not on what was last said to it.
+  (_ seek-gnosis Angel Angel)
+  (~ seek-gnosis (angel)
+    (command angel "Read the UNIVERSE MEMORY block in your prompt: the folded relations and recurring patterns, not only the latest facts. Identify what the record says is actually happening, name the strongest pattern you can act on, act on it, and remember what you found."))
+)

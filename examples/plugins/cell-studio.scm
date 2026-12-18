@@ -1,0 +1,30 @@
+; All 256 elementary cellular automata. One live cell starts the world.
+(plugin "cell-studio"
+  (setting live "#")
+  (setting empty ".")
+  (page "Grow a pattern" grow)
+  (tool grow "Draw a cellular automaton using rule 0-255 and 1-24 generations")
+  (hook grow (rule generations)
+    (define (bits n k)
+      (if (= k 0) '() (cons (modulo n 2) (bits (quotient n 2) (- k 1)))))
+    (define (seed i center)
+      (if (< i 0) '() (cons (if (= i center) 1 0) (seed (- i 1) center))))
+    (define (step left row table)
+      (if (null? row) '()
+          (let ((right (if (null? (cdr row)) 0 (car (cdr row)))))
+            (cons (vector-ref table (+ (* 4 left) (* 2 (car row)) right))
+                  (step (car row) (cdr row) table)))))
+    (define (show row on off)
+      (if (null? row) ""
+          (string-append (if (= (car row) 1) on off) (show (cdr row) on off))))
+    (define (draw row n table on off)
+      (let ((line (show row on off)))
+        (if (= n 1) line
+            (string-append line "\n" (draw (step 0 row table) (- n 1) table on off)))))
+    (let ((r (string->number rule)) (n (string->number generations))
+          (on (kaos/setting "live")) (off (kaos/setting "empty")))
+      (cond
+        ((not (and (integer? r) (<= 0 r) (< r 256) (integer? n) (> n 0) (<= n 24)))
+         "Choose rule 0-255 and 1-24 generations")
+        ((or (> (string-length on) 4) (> (string-length off) 4)) "Use short cell symbols")
+        (else (draw (seed (* 2 (- n 1)) (- n 1)) n (list->vector (bits r 8)) on off))))))

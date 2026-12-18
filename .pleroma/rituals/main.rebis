@@ -1,0 +1,7 @@
+; The declared world: `kaos pleroma up` casts this mystery. Rites converge,
+; so casting it again changes only what drifted.
+(
+  (# kaos/court)
+  (constitution)
+  (court "kaos" "Keep this project's tests green and its docs true.")
+)

@@ -1,0 +1,1 @@
+{"op_id":"release.17.investigate","attempt":1,"outcome":"succeeded","value":{"finding":"defect","defect":"queue stalls under load","evidence":["tests/queue_stall.rs::stalls_under_load"],"log_attached":true},"diagnostic":null,"usage":{"calls":1},"started_at":0,"finished_at":10}

@@ -1,0 +1,146 @@
+; std/debate — adversarial structures.
+;
+; A model asked to assess its own output tends to agree with it. These shapes
+; answer that by making disagreement structural: the critic is a separate branch
+; with its own directive, not a politer second look, and the judge sees both
+; positions rather than one position and a review of it.
+;
+; Note the division of labour with std/reflexion. Here the sides are converged
+; by a judge and neither gets the last word by construction; there they take
+; turns, and who holds the floor last is part of the shape.
+;
+; Structural module: no prompt text — advocates, critics, lenses, and judges are
+; caller parameters. See std/canon for canonical adversarial phrasings, notably
+; std-steelman.
+;
+; Judge convention, as everywhere in std: a SYMBOL judge mediates
+; deterministically and fires no model; a prompt or program judge mediates
+; conventionally and costs one call.
+; Context integration: std-debate-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-debate judge advocate critic claim) — two sides, one judge.
+  ;
+  ;   judge      mediator over the two positions.
+  ;   advocate   a one-argument caller macro arguing FOR the claim.
+  ;   critic     a one-argument caller macro arguing AGAINST it.
+  ;   claim      the subject. Spliced into both sides, so each argues from the
+  ;              same material rather than from the other's summary of it.
+  ;
+  ; The two branches are mutually isolated, as all square branches are: the
+  ; critic cannot see the advocate's case. That is deliberate — it produces an
+  ; independent objection rather than a rebuttal, which is the harder and more
+  ; useful thing. For rebuttal, use std/reflexion's std-exchange.
+  ;
+  ; Cost: two firings — the claim is read once by each side — plus the mediation
+  ; if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-debate strongest-case argue-for argue-against ship-on-friday)
+  (_ std-debate
+     ([Debate] (? J) (-> (? C) (? A)) (-> (? C) (? A)) (? C))
+     (? A))
+  (~ std-debate (judge advocate critic claim)
+    '([,judge] (,advocate ,claim) (,critic ,claim)))
+
+  ; (std-panel-three judge lens-a lens-b lens-c task) — the same task through
+  ; three caller-supplied perspectives, converged.
+  ;
+  ;   judge    mediator over the three readings.
+  ;   lens-a   a one-argument caller macro; the first perspective.
+  ;   lens-b   the second perspective.
+  ;   lens-c   the third perspective.
+  ;   task     the shared subject, read once through each lens.
+  ;
+  ; Lenses, not attempts: the three should differ in what they look FOR, or the
+  ; shape degenerates into std/spread's best-of-three with extra words. When the
+  ; panel needs a shared brief first, use std/committee's std-chaired-panel.
+  ;
+  ; Cost: three firings — the task is read once per lens — plus the mediation if
+  ; the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-panel-three one-account read-for-safety read-for-cost
+  ;                    read-for-latency the-proposal)
+  (_ std-panel-three
+     ([Lenses] (? J) (-> (? T) (? A)) (-> (? T) (? A)) (-> (? T) (? A)) (? T))
+     (? A))
+  (~ std-panel-three (judge lens-a lens-b lens-c task)
+    '([,judge] (,lens-a ,task) (,lens-b ,task) (,lens-c ,task)))
+
+  ; (std-cross-examine worker examiner value) — the answer is handed to its own
+  ; examiner, and the examination is the result.
+  ;
+  ;   worker     a one-argument caller macro producing the answer under
+  ;              examination.
+  ;   examiner   a one-argument caller macro that receives `value` as its
+  ;              directive and the worker's answer as INPUT.
+  ;   value      the subject. Read by the worker, and again by the examiner.
+  ;
+  ; The value of the whole is the EXAMINATION, not the answer — this is the
+  ; shape for when the interrogation is the deliverable. When the answer should
+  ; survive and be improved instead, use std/reflexion's std-reflexion, which
+  ; sends the critique back into a retry.
+  ;
+  ; Cost: two firings — one for the worker, one for the examiner.
+  ;
+  ; Example:
+  ;   (std-cross-examine explain interrogate the-outage)
+  (_ std-cross-examine
+     ([Cross-Examination] (-> (? V) (? A)) (-> (? V) (? E)) (? V))
+     (? E))
+  (~ std-cross-examine (worker examiner value)
+    '(-> (,worker ,value) (,examiner ,value)))
+
+  ; (std-red-team judge builder attacker repairer task) — build, attack the
+  ; build, repair under attack, and judge the original against the repaired.
+  ;
+  ;   judge      mediator over the untouched build and the repaired one.
+  ;   builder    a one-argument caller macro producing the artefact.
+  ;   attacker   a one-argument caller macro finding what breaks it; receives
+  ;              the build as INPUT.
+  ;   repairer   a one-argument caller macro; receives the attack chain and
+  ;              produces the hardened version.
+  ;   task       the subject, read by the builder twice and by the attacker once.
+  ;
+  ; Keeping the untouched build as a branch is what makes this honest: hardening
+  ; can overfit to the attack and lose what was good about the original, and the
+  ; judge is given the chance to say so.
+  ;
+  ; Cost: the builder fires twice — once as the preserved branch, once inside
+  ; the repair chain — plus one attacker and one repairer firing, plus the
+  ; mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-red-team strongest-safe-plan design attack repair rollout-plan)
+  (_ std-red-team
+     ([RedTeam] (? J) (-> (? T) (? A)) (-> (? T) (? F)) (-> (? F) (? A)) (? T))
+     (? A))
+  (~ std-red-team (judge builder attacker repairer task)
+    '([,judge]
+      (,builder ,task)
+      (,repairer (-> (,builder ,task) (,attacker ,task)))))
+
+  ; (std-debate-context scope query judge advocate critic) — Give advocate and critic the same selected record.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   judge   mediator expression; a symbol judges locally, an executable mediator may call models.
+  ;   advocate   one-argument macro; receives the tree or the preceding computed value.
+  ;   critic   one-argument macro; receives the subject or previous result as specified by the strategy.
+  ;
+  ; Example:
+  ;   (std-debate-context scope query judge advocate critic)
+  ; Cost: One advocate and one critic invocation, plus judge mediation.
+  (~ std-debate-context (scope query judge advocate critic)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      std-debate
+      ,judge
+      ,advocate
+      ,critic
+      selected)))
+)

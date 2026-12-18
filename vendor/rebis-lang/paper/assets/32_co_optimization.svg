@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1240">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:25px}.g{font-size:16px;fill:#93650b;letter-spacing:.08em}.m{font-size:18px}.s{font-size:15px;fill:#665d52}.c{font-size:14px;fill:#8a3328}.model{fill:#fffdfa;stroke:#29231d;stroke-width:3}.comp{fill:#f6efe2;stroke:#93650b;stroke-width:3}.out{fill:#f2e4de;stroke:#8a3328;stroke-width:3}.edge{fill:none;stroke:#93650b;stroke-width:3.5}.pane{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1240" fill="#fffdfa"/>
+<text x="50" y="52" class="t">THE EXCHANGE</text>
+<text x="50" y="80" class="s">each side hands the other something it cannot produce alone</text>
+
+<rect x="60" y="115" width="420" height="270" rx="14" class="model"/>
+<text x="270" y="158" text-anchor="middle" class="g">THE MODEL</text>
+<text x="270" y="200" text-anchor="middle" class="m">reads its own failures</text>
+<text x="90" y="244" class="s">fifty wrong answers, and what they</text>
+<text x="90" y="276" class="s">have in common — six angles that</text>
+<text x="90" y="308" class="s">cannot collapse into one another,</text>
+<text x="90" y="340" class="s">one chosen, five forgotten</text>
+<text x="90" y="372" class="c">a profiler cannot do this: it ranks</text>
+
+<rect x="720" y="115" width="420" height="270" rx="14" class="comp"/>
+<text x="930" y="158" text-anchor="middle" class="g">THE COMPRESSION</text>
+<text x="930" y="200" text-anchor="middle" class="m">removes what carries least</text>
+<text x="750" y="244" class="s">quantize · prune · drop experts ·</text>
+<text x="750" y="276" class="s">sparsify · factorize · trim vocabulary ·</text>
+<text x="750" y="308" class="s">drop layers · distil · merge</text>
+<text x="750" y="340" class="s">one move per generation, reversible</text>
+<text x="750" y="372" class="c">by norm, not by capability</text>
+
+<path d="M482 208 L713 208" class="edge" marker-end="url(#a)"/>
+<text x="598" y="192" text-anchor="middle" class="s">a preservation set</text>
+<text x="598" y="252" text-anchor="middle" class="s">modules · heads · experts</text>
+<text x="598" y="282" text-anchor="middle" class="s">named with the capability</text>
+<text x="598" y="312" text-anchor="middle" class="s">each one carries</text>
+
+<path d="M713 358 L482 358" class="edge" marker-end="url(#a)"/>
+<text x="598" y="342" text-anchor="middle" class="s">the failures it caused</text>
+
+<rect x="60" y="430" width="1080" height="230" rx="14" class="pane"/>
+<text x="600" y="474" text-anchor="middle" class="g">AND BACK · WHAT BREAKS FIRST IS WHAT WAS MOST FRAGILE</text>
+<text x="90" y="522" class="m">the failures</text>
+<text x="330" y="522" class="s">of the compressed student, which are a sharper map of where the</text>
+<text x="330" y="552" class="s">teacher was thin than any evaluation produces</text>
+<text x="90" y="600" class="m">become curriculum</text>
+<text x="330" y="600" class="s">transfer data targeted at exactly those places, contamination-checked</text>
+<text x="330" y="630" class="s">against the suite and the holdout before a single step is taken</text>
+
+<rect x="60" y="700" width="340" height="180" rx="14" class="comp"/>
+<text x="230" y="744" text-anchor="middle" class="g">SMALLER</text>
+<text x="230" y="790" text-anchor="middle" class="s">comes from the move</text>
+<text x="230" y="826" text-anchor="middle" class="s">and only from the move</text>
+<text x="230" y="862" text-anchor="middle" class="s">measured in bytes</text>
+
+<rect x="430" y="700" width="340" height="180" rx="14" class="model"/>
+<text x="600" y="744" text-anchor="middle" class="g">BETTER</text>
+<text x="600" y="790" text-anchor="middle" class="s">comes from the curriculum</text>
+<text x="600" y="826" text-anchor="middle" class="s">and only from the curriculum</text>
+<text x="600" y="862" text-anchor="middle" class="s">measured on a held-out split</text>
+
+<rect x="800" y="700" width="340" height="180" rx="14" class="out"/>
+<text x="970" y="744" text-anchor="middle" class="g">AND A THIRD THING</text>
+<text x="970" y="790" text-anchor="middle" class="s">a capability that vanishes</text>
+<text x="970" y="826" text-anchor="middle" class="s">at 8 bits and returns at 16</text>
+<text x="970" y="862" text-anchor="middle" class="s">was never a capability</text>
+
+<rect x="60" y="920" width="1080" height="150" rx="14" class="pane"/>
+<text x="600" y="964" text-anchor="middle" class="g">WHY IT IS A RATCHET AND NOT A CIRCLE</text>
+<text x="90" y="1010" class="m">the teacher</text><text x="330" y="1010" class="s">is always the best model that exists — a student that beats it becomes it</text>
+<text x="90" y="1048" class="m">the frontier</text><text x="330" y="1048" class="s">admits only a candidate that dominates: no sideways trades, ever</text>
+
+<text x="600" y="1130" text-anchor="middle" class="c">without the first, the lineage distils forever from a model it has already surpassed</text>
+<text x="600" y="1166" text-anchor="middle" class="c">without the second, it produces a hundred generations each better than the last at something</text>
+<text x="600" y="1214" text-anchor="middle" class="s">both are checked as arithmetic, on numbers no model in this system restated</text>
+</svg>

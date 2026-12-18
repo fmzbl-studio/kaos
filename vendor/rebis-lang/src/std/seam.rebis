@@ -1,0 +1,182 @@
+; std/seam — host-in-the-loop, through the `&` input port.
+;
+; `&` is the only place a value reaches a program from outside it. Used where a
+; value flows, a port symbol yields the host's value directly and no model fires
+; for it — which is what lets this module express the one gate in the library
+; that is not a judgement.
+;
+; That matters beyond convenience. Every other gate here asks a model to judge
+; an answer, and a model judging an answer can be talked out of its verdict by
+; that answer. A port cannot: the decision arrives from the host, which watched
+; what actually happened. Mechanical fitness — tests, a compiler, a proof
+; checker, a supervisor — reaches a program here or nowhere.
+;
+; A host may block inside its input seam until the value arrives, so `&` is also
+; the language's honest await. An unwired port is left unbound with an
+; InputUnavailable diagnostic, and the body still runs — so a program that must
+; not proceed without its value should gate on it, not merely read it.
+;
+; ONE PORT, NAMED `seam`. A port name is not a value: the evaluator never
+; substitutes it, and it deliberately shadows a same-named parameter inside the
+; body, so no macro can parameterize one. These macros therefore fix the
+; canonical name `seam` for the host to wire. Nested uses share that port — a
+; program needing two distinct inputs writes `&` directly.
+;
+; Structural module: no prompt text — workings and continuations are caller
+; parameters.
+; Context integration: std-context-from-input.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  ; (std-await body) — obtain a value from the host, then run `body` with it
+  ; available as `seam`.
+  ;
+  ;   body   any expression. Inside it, the delivered value is available as the
+  ;          symbol `seam` — used wherever a value flows, such as an arrow
+  ;          producer or a `$` operand.
+  ;
+  ; The named form of the bare obtain, for programs that should read as a
+  ; sentence. Everything else in this module is this plus a shape.
+  ;
+  ; `&` obtains and `=` names: the two used to be one operator, and separating
+  ; them is what lets this macro choose the name rather than the language
+  ; having to carry one.
+  ;
+  ; Cost: nothing for the obtain itself; whatever `body` costs.
+  ;
+  ; Example:
+  ;   (std-await (-> seam summarize-the-delivered-value))
+  (_ std-await (? A) (? A))
+  (~ std-await (body) '(= seam (&) ,body))
+
+  ; (std-received work) — run `work`, then take the host's delivered value as
+  ; the result.
+  ;
+  ;   work   the working to run. Its answer travels the arrow into the port
+  ;          position, but the arrow's VALUE is its consumer — and the consumer
+  ;          is the port. So the working runs for its effect and the host
+  ;          supplies the answer.
+  ;
+  ; The shape for handing control to the host at the end of a stage: the program
+  ; does the work, the host says what came of it.
+  ;
+  ; Cost: whatever `work` costs, plus nothing for the port.
+  ;
+  ; Example:
+  ;   (std-received run-the-migration)
+  (_ std-received (? A) (? A))
+  (~ std-received (work) '(= seam (&) (-> ,work seam)))
+
+  ; (std-gated-by work accepted rejected) — run `work`, then let the HOST decide.
+  ;
+  ;   work       the working whose outcome is being judged. Fires once.
+  ;   accepted   complete expression run when the host delivers 1.
+  ;   rejected   complete expression run when the host delivers 0.
+  ;
+  ; The port answers the gate with an exact 0 or 1 produced outside the program:
+  ; no judge prompt, no model call for the decision, and nothing a persuasive
+  ; answer can do about it. Anything other than 0 or 1 raises InvalidCondition
+  ; and runs neither branch, exactly as with a model-produced verdict.
+  ;
+  ; This is the seam std/spiral's ladder wants when a fizzle is observable
+  ; rather than arguable — the host watched whether the tests passed, so the
+  ; gate should not be a model asked whether they probably did. It is equally
+  ; the right stop rule for std/loops, std/evolve, and std/divine-geometry's
+  ; std-golden whenever a mechanical verdict exists.
+  ;
+  ; Cost: `work` fires once; the decision is free; exactly one branch expands.
+  ;
+  ; Example:
+  ;   (std-gated-by run-the-tests ship-it open-an-issue)
+  (_ std-gated-by ([Gated] (? W) (? A) (? A)) (? A))
+  (~ std-gated-by (work accepted rejected)
+    '(= seam (&) (% (-> ,work seam) ,accepted ,rejected)))
+
+  ; (std-supervised work follow) — run `work`, then continue under the host's
+  ; direction.
+  ;
+  ;   work     the working to run; its answer flows toward the continuation.
+  ;   follow   a one-argument caller macro that receives the DELIVERED value —
+  ;            not the work's answer. The host's instruction becomes the
+  ;            argument, so the supervisor chooses what happens next.
+  ;
+  ; Where std-gated-by lets the host pick between two branches the program wrote
+  ; in advance, this lets the host supply the direction itself. The program stops
+  ; having to guess what it should do next.
+  ;
+  ; Cost: `work` fires once, `follow` once; the port is free.
+  ;
+  ; Example:
+  ;   (std-supervised survey-the-codebase act-on-the-instruction)
+  (_ std-supervised ([Supervised] (? W) (-> (? S) (? A))) (? A))
+  (~ std-supervised (work follow) '(= seam (&) (-> ,work (,follow seam))))
+
+  ; (std-reading source work) — do the work with a named source in hand.
+  ;
+  ;   source   a source the host can read, interpolated as a `$` operand is —
+  ;            so it may be built from parts and nothing fires building it.
+  ;   work     a one-argument caller macro. Receives the source's value.
+  ;
+  ; The read counterpart of std-await: that one stops until a host offers
+  ; something, this one asks for something by name. A host that permits no
+  ; reads answers with nothing, the read is diagnosed, and the working still
+  ; runs — so a program that reads a file is not a program that requires one.
+  ;
+  ; A picture's value is its NAME rather than its bytes, so `work` receives
+  ; something a prompt can be written around. To let a model SEE it, frame with
+  ; it instead — std-framed-by, below.
+  ;
+  ; Cost: one firing. The read is free.
+  ;
+  ; Example:
+  ;   (std-reading ./failing.log diagnose)
+  (_ std-reading ([Reading] Source (-> (? V) (? A))) (? A))
+  (~ std-reading (source work) '(= read (&: ,source) (,work read)))
+
+  ; (std-framed-by source body) — put a named source in front of everything the
+  ; body asks.
+  ;
+  ;   source   a source the host can read.
+  ;   body     complete expression. Every prompt inside it is framed.
+  ;
+  ; The shape a project uses to say what all of its work is about: conventions,
+  ; an interface, a picture of the thing being discussed. Framing accumulates,
+  ; so a narrower one inside this sees both.
+  ;
+  ; This is also how a file a model must SEE rather than read — an image, a
+  ; diagram — reaches it: attachments are in scope where the framing is.
+  ;
+  ; Cost: whatever `body` costs. Framing fires nothing.
+  ;
+  ; Example:
+  ;   (std-framed-by ./CONTEXT.md (audit-security))
+  (_ std-framed-by ([Framed] Source (? A)) (? A))
+  (~ std-framed-by (source body) '(+ (&: ,source) ,body))
+
+  ; (std-under-direction body) — frame a body with what the host says it is
+  ; about, obtained now.
+  ;
+  ;   body   complete expression, framed by the delivered value.
+  ;
+  ; std-supervised hands the host's instruction to ONE continuation as an
+  ; argument. This hands it to everything in a block as framing, so a
+  ; supervisor sets the terms of the work rather than choosing its next step.
+  ; The two are the same seam used at two scales.
+  ;
+  ; Cost: whatever `body` costs; the obtain is free, though it may wait.
+  ;
+  ; Example:
+  ;   (std-under-direction (survey) (propose) (decide))
+  (_ std-under-direction (? A) (? A))
+  (~ std-under-direction (body) '(+ (&) ,body))
+
+  ; (std-context-from-input scope query) — Inspect retained host input matching query; no new input is requested.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;
+  ; Example:
+  ;   (std-context-from-input scope query)
+  ; Cost: nothing; zero model calls and no host reads.
+  (~ std-context-from-input (scope query)
+    '?< (within ,scope) < (origin input) < ,query > > >)
+)

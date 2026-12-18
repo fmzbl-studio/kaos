@@ -1,0 +1,126 @@
+; portable/release-review/budget.rebis
+;
+; THE BUDGET PROFILE, AND THE THREE KINDS OF TIME.
+;
+; The header carries a budget profile, and the profile distinguishes three
+; states a cell can be in, because they are not the same cost and a trace that
+; merges them cannot be scheduled:
+;
+;   queued   admitted, not started. Costs nothing. A run that is queued can be
+;            reordered or dropped without anyone having paid for it.
+;   working  a model call or a tool call is outstanding. This is the only state
+;            that spends the budget.
+;   held     waiting on the host — a missing log was asked for, and the answer
+;            has not arrived. Costs nothing, and must NOT be counted as working
+;            time, or a held run looks like a slow run and gets killed.
+;
+; EXACT SYNTAX RELIED ON (docs/AGENT_GUIDE.md):
+;
+;   `| ... |`              the exact, free numeric plane
+;   `[length]`, `[atoms]`  crossings the guide names for exact work
+;   `'(1 2 3)`             a vector in that plane
+;
+; THE GUIDE'S RULE, TAKEN LITERALLY: "Do not spend a model call on arithmetic
+; the numeric plane can perform exactly." Counting the events of a trace, and
+; subtracting held time from elapsed time, are arithmetic. They are done in the
+; plane, not asked of a model.
+;
+; WHAT IS NOT HERE: prices, per-token rates, provider choice, and any ceiling
+; the host wants to impose. A profile is a shape; the host fills it. See
+; docs/AGENT_GUIDE.md: "Keep permissions and irreversible effects outside
+; generated text unless the host explicitly grants them."
+
+(# std/canon)
+(# release-review/records)
+
+; (rr-budget-profile cells firings bytes wall retries) — the budget profile.
+;
+;   cells     how many distinct cells this run may wake. The release-review
+;             workflow needs five: investigator, reviewer, mediator, author
+;             (the investigator again, on retry) and the review that closes a
+;             second failure. Publishing is NOT one of them — it is a host
+;             decision taken after this program returns.
+;   firings   the ceiling on model calls. Counted, not estimated: the trace's
+;             events are the count.
+;   bytes     the ceiling on context bytes carried between cells. The guide
+;             notes prompt rendering is limited to 1597 UTF-8 bytes per
+;             selection, so a profile that carries evidence between cells must
+;             bound what it carries.
+;   wall      the ceiling on WORKING seconds only. Held time is excluded by
+;             construction — see `rr-working-seconds`.
+;   retries   how many times a pathway may return to a cell. The value is
+;             supplied by the caller and clamped by the host; the pathway's own
+;             bound is structural, not a counter: `rr-bounded-retry` has exactly
+;             two branches and no third.
+
+(_ rr-budget-profile ([Budget] (? Cells) (? Firings) (? Bytes) (? Wall) (? Retries)) Budget)
+(~ rr-budget-profile (cells firings bytes wall retries)
+  '(rr-budget-profile
+     (cells ,cells)
+     (firings ,firings)
+     (bytes ,bytes)
+     (wall-seconds ,wall)
+     (retries ,retries)))
+
+; (rr-time-state state seconds) — one interval in one of the three states.
+(_ rr-time-state ([TimeState] (? S) (? N)) TimeState)
+(~ rr-time-state (state seconds)
+  '(rr-time-state (state ,state) (seconds ,seconds)))
+
+; (rr-trace-time queued working held) — the three totals, kept apart.
+;
+; Note the shape: three separate numbers, never one "elapsed". A single elapsed
+; figure is what makes a held run indistinguishable from a working one.
+(_ rr-trace-time ([TraceTime] (? Q) (? W) (? H)) TraceTime)
+(~ rr-trace-time (queued working held)
+  '(rr-trace-time
+     (queued-seconds ,queued)
+     (working-seconds ,working)
+     (held-seconds ,held)))
+
+; (rr-working-seconds trace-time) — the number the wall ceiling is checked
+; against. Held seconds are subtracted in the plane, so the held interval
+; cannot be charged to the run.
+(_ rr-working-seconds ([Working] TraceTime) Seconds)
+(~ rr-working-seconds (trace-time)
+  (rr-field ,trace-time "working-seconds"))
+
+; (rr-count-events events) — how many events a trace holds, exactly.
+;
+; The trace is a `(?# ...)` list of events (see pathways.rebis), so counting it
+; is a crossing over a list, which the plane does exactly. This is the figure
+; that must be compared against the profile's `firings` ceiling — and the
+; comparison is arithmetic, so no cell is asked to make it.
+(_ rr-count-events ([Count] (? Events)) Count)
+(~ rr-count-events (events)
+  |([length] events)|)
+
+; (rr-within-budget trace-time events profile) — the scheduling gate.
+;
+; Returns held text `'"within"` or `'"exhausted"`, so the answer is a symbol
+; the pathway can branch on rather than prose. It is a `%` gate over two exact
+; comparisons, not a model call: `std-binary` is canon's own normaliser and it
+; asks a model for one token, which is exactly the cost the guide says to
+; avoid for arithmetic. So this gate is built from the plane instead.
+(_ rr-within-budget ([Gate] TraceTime (? Events) Budget) Verdict)
+(~ rr-within-budget (trace-time events profile)
+  '(% ($ "Return exactly one token: 1 if the working seconds and the event "
+         "count are both within the profile's wall-seconds and firings, and 0 "
+         "otherwise.\n\nTrace time:\n" ,trace-time
+         "\n\nEvents:\n" ,events
+         "\n\nBudget profile:\n" ,profile)
+      '"within"
+      '"exhausted"))
+
+; (rr-admit profile) — the admission record a scheduler keeps for queued work.
+;
+; A cell that is admitted but not started is `queued`; this constructor is how
+; that state is written down instead of being implied by an absent event.
+(_ rr-admission ([Admission] (? P) (? C) (? K) (? S) (? N)) Admission)
+(~ rr-admission (profile cell key state seconds)
+  '(rr-admission
+     (budget-profile ,profile)
+     (cell ,cell)
+     (idempotency-key ,key)
+     (state ,state)
+     (seconds ,seconds)))

@@ -1,0 +1,131 @@
+; std/veil — secrecy as an ordinary value: seal a text, open it back.
+;
+; The crossings `[ords]`, `[text]`, `[veil]`, `[unveil]` and `[shift]` live in
+; the numeric plane and speak codepoints. This module is the text-plane face
+; of them: one macro to close a message, one to open it, one to carry it as
+; numbers, and the verdicts a zero-trust exchange needs — nothing here trusts
+; that a sealed text is what it claims, everything here checks.
+;
+; The cipher is a Vigenère over the whole Unicode range: every codepoint of
+; the message is moved by the codepoint of the key character at its position,
+; wrapping at 0x110000, and the key repeats as long as the message. `[veil]`
+; and `[unveil]` are one operation read two ways — the step is negated — so
+; sealing and opening cannot drift apart.
+;
+; ── Where each piece comes from ─────────────────────────────────────────────
+;
+;   `[ords]`    text → its codepoints          `[text]`   codepoints → text
+;   `[veil]`    move codepoints by a key      `[unveil]` move them back
+;   `[shift]`   move codepoints by one step   `[gematria]` sum a text
+;   `[count]`   how many                      `%`        the gate, 0 or 1
+;
+; Structural module: no prompt text — keys, messages and verdicts are caller
+; parameters. Everything here is FREE except where a macro stands in
+; execution position, and then it costs one firing and no call.
+(
+  (# std/archive)
+
+  ; ── sealing ───────────────────────────────────────────────────────────────
+
+  ; (std-seal key message) — the message, sealed, as text.
+  ;
+  ;   key      a text of at least one character; it repeats across the message.
+  ;   message  the text to close.
+  ;
+  ; Cost: nothing. Two crossings and a re-reading, all in the numeric plane.
+  ;
+  ; Example:
+  ;   (= sealed (std-seal key message))
+  (_ std-seal ([Seal] (? K) (? M)) Text)
+  (~ std-seal (key message)
+    '|([text] ([veil] ,key ([ords] ,message)))|)
+
+  ; (std-open key sealed) — the sealed text, opened back.
+  ;
+  ;   key     the SAME key it was sealed with. A different key does not error:
+  ;           it answers text, and what that text is tells you the key was
+  ;           wrong — which is why std-seal-verified exists.
+  ;   sealed  the text std-seal answered.
+  ;
+  ; Cost: nothing.
+  ;
+  ; Example:
+  ;   (= said (std-open key sealed))
+  (_ std-open ([Open] (? K) (? S)) Text)
+  (~ std-open (key sealed)
+    '|([text] ([unveil] ,key ([ords] ,sealed)))|)
+
+  ; (std-seal-codes key message) — the sealed message as codepoints, not text.
+  ;
+  ;   Carrying numbers instead of text keeps the message out of every prompt
+  ;   it passes through: a list of quantities interpolates as figures, and
+  ;   nothing in the run ever sees the letters. Open it with std-open-codes.
+  ;
+  ; Cost: nothing.
+  (_ std-seal-codes ([SealCodes] (? K) (? M)) (? L))
+  (~ std-seal-codes (key message) '|([veil] ,key ([ords] ,message))|)
+
+  ; (std-open-codes key codes) — sealed codepoints, opened back to text.
+  ;
+  ;   codes   the list std-seal-codes answered.
+  ;
+  ; Cost: nothing.
+  (_ std-open-codes ([OpenCodes] (? K) (? C)) Text)
+  (~ std-open-codes (key codes) '|([text] ([unveil] ,key ,codes))|)
+
+  ; (std-seal-shift step message) — the plain Caesar: every codepoint moved
+  ; by one step. For when the key IS the step and there is nothing to repeat.
+  ; A negative step opens what a positive one closed.
+  ;
+  ; Cost: nothing.
+  (_ std-seal-shift ([SealShift] (? N) (? M)) Text)
+  (~ std-seal-shift (step message)
+    '|([text] ([shift] ,step ([ords] ,message)))|)
+
+  ; ── verdicts: the zero-trust half ────────────────────────────────────────
+  ;
+  ; Nothing here assumes a sealed text is honest. A verdict answers 0 or 1,
+  ; and the caller gates on it with `%`.
+
+  ; (std-seal-verified key sealed expected) — did it open to what was promised?
+  ;
+  ;   key       the key to try.
+  ;   sealed    the sealed text.
+  ;   expected  the plaintext it claims to be.
+  ;
+  ; Answers 1 when opening under this key gives back exactly the expected
+  ; text, 0 otherwise — including when the key is wrong, the text was
+  ; altered, or the promise was a lie. The comparison is by gematria, the
+  ; numeric plane's reading of a text, so the gate never fires a model.
+  ;
+  ; Cost: nothing.
+  ;
+  ; Example:
+  ;   (% (std-seal-verified key sealed message)
+  ;      act-on-the-message
+  ;      refuse-the-message)
+  (_ std-seal-verified ([SealVerified] (? K) (? S) (? E)) Verdict)
+  (~ std-seal-verified (key sealed expected)
+    '|([empty] ([difference] ([gematria] (std-open ,key ,sealed))
+                              ([gematria] ,expected)))|)
+
+  ; (std-seal-same sealed-a sealed-b) — were these two sealed under one key?
+  ;
+  ; Two texts sealed under the same key with the same plaintext give the same
+  ; sealed text; this answers 1 when they agree. It is how a bearer proves a
+  ; message came through the same channel without ever opening it.
+  ;
+  ; Cost: nothing.
+  (_ std-seal-same ([SealSame] (? A) (? B)) Verdict)
+  (~ std-seal-same (a b)
+    '|([empty] ([difference] ([gematria] ,a) ([gematria] ,b)))|)
+
+  ; (std-veil-length sealed) — how long the hidden message is.
+  ;
+  ; The seal preserves length exactly — one codepoint in, one codepoint out —
+  ; so this is the length of what was said, read off what was kept.
+  ;
+  ; Cost: nothing.
+  (_ std-veil-length (? S) Number)
+  (~ std-veil-length (sealed) '|([count] ,sealed)|)
+)

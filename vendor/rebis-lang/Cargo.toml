@@ -1,0 +1,54 @@
+[package]
+name = "rebis-lang"
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.89"
+description = "Rebis — an atomic language to program AI: agents, subagents, and a record calculus"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/fmzbl/rebis"
+readme = "README.md"
+keywords = ["language", "models", "agents", "graph", "dsl"]
+categories = ["compilers", "command-line-utilities"]
+# Keep the published crate lean. `paper/` cannot be excluded wholesale any more:
+# `src/reference.rs` compiles `paper/systems-paper.md` in with `include_str!`, so
+# excluding it would publish a crate that does not build. The heavy artefacts —
+# rendered HTML, PDFs, the SVG assets, and `examples-paper.md`, which alone is
+# larger than the whole reference — are excluded individually instead.
+exclude = [
+    "contrib/",
+    ".github/",
+    "paper/assets/",
+    "paper/__pycache__/",
+    "paper/examples-paper.md",
+    "paper/*.html",
+    "paper/*.pdf",
+    "paper/*.css",
+    "paper/*.py",
+    "paper/*.sh",
+]
+
+[lib]
+name = "rebis_lang"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rebis"
+path = "src/main.rs"
+
+# Zero dependencies: the language is std-only, builds offline, and stays
+# auditable end to end. Hosts (kaos, abraxas) supply the model behind the
+# one-method Oracle trait.
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

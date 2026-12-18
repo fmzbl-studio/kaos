@@ -1,0 +1,844 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Categorical Types and Cost Contracts in Rebis</title>
+<link rel="stylesheet" href="category-paper.css"></head><body><article><h1>Categorical Types and Cost Contracts in Rebis</h1>
+<h2>Abstract</h2>
+<p>Rebis combines a checked, pure bicartesian closed calculus with structural contracts for an effectful macro language. Closed <code>__</code> terms have finite products, tagged coproducts, functions, initial and terminal objects, and checked equality certificates. Model calls, record operations and generated programs remain outside that pure equality theory.</p>
+<p>The effectful checker infers rank-one macro types, checks explicit <code>_</code> contracts, resolves aliases and checks compositions. Names on model outputs express assumed semantic contracts; they do not prove that prose has a particular meaning. Type operators use ASCII symbols exclusively: <code>(? A)</code> for a parametric variable, <code>(.. (* Tag A) ...)</code> for a tagged sum, and <code>0</code>/<code>1</code> for empty/unit types. Identifiers are not keywords.</p>
+<p>A separate cost analysis computes componentwise lower bounds on model calls and weighted effort along successful execution paths. Sequential work adds; a square adds branch costs and mediator cost; a lazy gate adds its condition and the componentwise minimum of branch costs. A lower bound can refute a claimed ceiling, but acceptance does not certify an upper bound. Runtime budgets constrain actual work.</p>
+<p>Part I develops the categorical background. Parts II and III distinguish operational analogies and cost analysis from the pure calculus. Part IV gives the implemented contracts, inference, bounded proof checking and import-aware validation. Part V supplies worked effectful systems. Mathematical definitions, regression evidence and implementation limits are stated separately; the paper does not claim formal verification of the interpreter or completeness for unspecified categorical structures.</p>
+<h2>Table of contents</h2>
+<p><strong>Part I — Category Theory</strong></p>
+<ol>
+<li>Categories</li>
+<li>Functors</li>
+<li>Natural transformations</li>
+<li>Universal properties: products and coproducts</li>
+<li>Duality and the opposite category</li>
+<li>Enrichment: when hom is not a set</li>
+</ol>
+<p><strong>Part II — Pure Types and Effectful Composition</strong></p>
+<ol>
+<li>Objects and morphisms in Rebis</li>
+<li><code>-&gt;</code> and <code>&lt;-</code>: composition and its opposite</li>
+<li><code>(.)</code>: the identity morphism</li>
+<li><code>^</code>: a syntax involution</li>
+<li><code>[]</code> and product-shaped contracts</li>
+<li><code>%</code> and conditional branch agreement</li>
+</ol>
+<p><strong>Part III — The Enrichment</strong></p>
+<ol>
+<li>The cost monoid</li>
+<li>Why a product sums and a coproduct mins</li>
+<li>A floor, not an estimate</li>
+<li>Declaring and enforcing a price</li>
+</ol>
+<p><strong>Part IV — The Object Model and the Checker</strong></p>
+<ol>
+<li>Objects are Rebis expressions</li>
+<li>Declaring a signature, and naming a type</li>
+<li>Totality: every expression has a type</li>
+<li>Inference and generality</li>
+<li>What the checker guarantees</li>
+<li>Enforcement</li>
+<li>Pure kernel and implementation limits</li>
+</ol>
+<p><strong>Part V — Scaling Up: Eight Worked Systems</strong></p>
+<ol>
+<li>System A — a sequential pipeline (incident triage)</li>
+<li>System B — a product (an editorial review board)</li>
+<li>System C — a coproduct (a moderation pipeline)</li>
+<li>System D — higher-order morphisms (a retry router)</li>
+<li>System E — combining structures (a deployment pipeline)</li>
+<li>System F — combining structures (a coproduct of strategies)</li>
+<li>System G — scaling the coproduct (three cases from two)</li>
+<li>System H — a complete regulated pipeline (drug-safety case processing)</li>
+</ol>
+<p><strong>Part VI — Context and Reproducibility</strong></p>
+<ol>
+<li>Notation</li>
+<li>Relation to other type disciplines</li>
+<li>Reproducing the claims in this paper</li>
+</ol>
+<h1>Part I — Category Theory</h1>
+<h2>1. Categories</h2>
+<p>A category is one of the most economical structures in mathematics: it needs only four ingredients, and two laws relating them.</p>
+<p><strong>Definition.</strong> A category <code>C</code> consists of:</p>
+<ul>
+<li>a collection of <strong>objects</strong>, written <code>A</code>, <code>B</code>, <code>C</code>, ...;</li>
+<li>for every pair of objects <code>A</code>, <code>B</code>, a collection of <strong>morphisms</strong> (also</li>
+<p>called arrows) from <code>A</code> to <code>B</code>, written <code>f : A → B</code>;</p>
+<li>for every object <code>A</code>, an <strong>identity morphism</strong> <code>id_A : A → A</code>;</li>
+<li>a <strong>composition</strong> operation: for morphisms <code>f : A → B</code> and <code>g : B → C</code>,</li>
+<p>a morphism <code>g ∘ f : A → C</code>.</p>
+</ul>
+<p>These are required to satisfy two laws:</p>
+<ul>
+<li><strong>Associativity.</strong> For <code>f : A → B</code>, <code>g : B → C</code>, <code>h : C → D</code>,</li>
+<p><code>h ∘ (g ∘ f) = (h ∘ g) ∘ f</code>. Composing three morphisms gives the same result regardless of which adjacent pair is composed first.</p>
+<li><strong>Identity.</strong> For <code>f : A → B</code>, <code>id_B ∘ f = f</code> and <code>f ∘ id_A = f</code>. Composing</li>
+<p>with an identity morphism, on either side, changes nothing.</p>
+</ul>
+<p>That is the entire definition. Nothing here refers to what an object <em>is</em> — a category does not require objects to be sets, or morphisms to be functions between them. This is deliberate and is the source of category theory&#x27;s reach: the same four ingredients and two laws describe wildly different mathematical worlds.</p>
+<p><strong>Example 1 — Set.</strong> The category <code>Set</code> has all sets as objects and all functions between sets as morphisms. Composition is ordinary function composition, <code>(g ∘ f)(x) = g(f(x))</code>, and the identity morphism on a set <code>A</code> is the identity function, <code>id_A(x) = x</code>. Associativity and the identity laws hold because they hold for ordinary functions.</p>
+<p><strong>Example 2 — Grp.</strong> The category <code>Grp</code> has groups as objects and group homomorphisms — functions that respect the group operation, <code>φ(xy) = φ(x)φ(y)</code> — as morphisms. A group homomorphism&#x27;s composition with another is again a homomorphism, and the identity function on a group is always a homomorphism, so <code>Grp</code> is a category for the same structural reason <code>Set</code> is: composition and identity are inherited from the underlying functions, and the extra condition (respecting the group operation) is preserved by composition.</p>
+<p><strong>Example 3 — a preorder as a category.</strong> Given a set <code>X</code> with a reflexive, transitive relation <code>≤</code>, define a category whose objects are the elements of <code>X</code>, with exactly one morphism <code>x → y</code> when <code>x ≤ y</code>, and none otherwise. Reflexivity gives every object its identity morphism (<code>x ≤ x</code>); transitivity gives composition (<code>x ≤ y</code> and <code>y ≤ z</code> imply <code>x ≤ z</code>, which supplies the composite morphism <code>x → z</code>). Associativity and the identity laws hold automatically, because between any two objects there is <em>at most one</em> morphism, so any two ways of building a morphism <code>x → z</code> are forced to be equal. This example matters because it shows a category can be almost entirely unlike <code>Set</code>: objects need not have any internal structure at all, and &quot;function&quot; is nowhere in the definition.</p>
+<p><strong>Example 4 — a monoid as a one-object category.</strong> A monoid is a set <code>M</code> with an associative binary operation and an identity element. Define a category with exactly <em>one</em> object, <code><em></code>, and one morphism <code></em> → *</code> for every element of <code>M</code>. Composition of morphisms is the monoid&#x27;s own operation, and the identity morphism is the monoid&#x27;s identity element. Associativity of composition is exactly the monoid&#x27;s own associativity law. This example is the one closest to Rebis&#x27;s own shape (§7): a category with one object and a collection of morphisms closed under an associative operation with an identity is precisely a monoid, dressed in categorical language.</p>
+<figure class="full"><img src="assets/43_category_ingredients.svg" alt=""><figcaption>The four ingredients — objects, morphisms, identity, composition — and the two laws they must satisfy: associativity, and identity on either side.</figcaption></figure>
+<p><strong>Example 5 — Vect.</strong> The category <code>Vect</code> has vector spaces (over a fixed field) as objects and linear maps as morphisms. Composition of two linear maps is again linear, and the identity function on a vector space is linear, so <code>Vect</code> is a category for the same reason <code>Grp</code> is: the extra condition (&quot;respects the vector-space structure&quot;) survives composition and holds for the identity.</p>
+<p><strong>Example 6 — Top.</strong> The category <code>Top</code> has topological spaces as objects and continuous functions as morphisms. The composite of two continuous functions is continuous, and the identity function on any space is continuous — the same pattern a third time, over a third notion of structure-preservation.</p>
+<p><strong>Example 7 — Rel.</strong> The category <code>Rel</code> has sets as objects, but its morphisms are <em>relations</em> rather than functions: a morphism <code>A → B</code> in <code>Rel</code> is a subset <code>R ⊆ A × B</code>. Composition of relations <code>R : A → B</code> and <code>S : B → C</code> is defined by <code>S ∘ R = {(a, c) | ∃b. (a,b) ∈ R ∧ (b,c) ∈ S}</code>, and the identity relation on <code>A</code> is <code>{(a, a) | a ∈ A}</code>. <code>Rel</code> matters here because it shows that morphisms need not be functions at all for the category axioms to hold — associativity of relational composition and the identity laws are both elementary facts about existential quantifiers, not facts about functions.</p>
+<p>Examples 1, 2, 5, and 6 share a pattern worth naming: each is built from some set-like objects and some structure-preserving functions between them, and category theorists call this shape a <strong>concrete category</strong>. Examples 3, 4, and 7 are deliberately not of this shape — a preorder&#x27;s objects carry no internal structure at all, a monoid&#x27;s category has only one object, and <code>Rel</code>&#x27;s morphisms are not functions — precisely to make the point that concreteness is not part of the definition in §1, only a common special case of it.</p>
+<p><strong>Example 8 — a preview.</strong> Part II builds one more category from scratch, and it is worth flagging here so the examples above are read with it in mind: take Rebis programs as objects, <code>-&gt;</code> as the morphism between them, <code>(.)</code> as the identity, and ordinary sequential running as composition. Nothing about this category is a set-and-function category in Example 1&#x27;s sense, and nothing about it is a bare preorder in Example 3&#x27;s sense either — a Rebis program carries real internal structure (it is a whole expression tree), but two different programs can still be related by many different morphisms, not at most one the way a preorder&#x27;s objects are. It sits closest to Example 4&#x27;s monoid-as-category shape, generalized to more than one object: <code>-&gt;</code>&#x27;s associativity is exactly Example 4&#x27;s associativity law, checked directly against Rebis&#x27;s own evaluator rather than assumed, and §7 states precisely how.</p>
+<p><strong>Monomorphisms and epimorphisms.</strong> In <code>Set</code>, an injective function and a surjective function are each characterized by a cancellation property that makes sense in <em>any</em> category, without reference to elements at all. A morphism <code>f : A → B</code> is a <strong>monomorphism</strong> if, for every object <code>X</code> and every pair of morphisms <code>g, h : X → A</code>, <code>f ∘ g = f ∘ h</code> implies <code>g = h</code> — <code>f</code> can be cancelled from the left. Dually, <code>f</code> is an <strong>epimorphism</strong> if, for every <code>X</code> and every pair <code>g, h : B → X</code>, <code>g ∘ f = h ∘ f</code> implies <code>g = h</code> — <code>f</code> can be cancelled from the right. In <code>Set</code>, the monomorphisms are exactly the injective functions and the epimorphisms are exactly the surjective functions, but the definitions themselves mention nothing about elements, which is what lets them transfer to a category like <code>Grp</code> or a preorder, where &quot;injective&quot; and &quot;surjective&quot; are not otherwise available vocabulary. An isomorphism (§4) is always both a monomorphism and an epimorphism, though the converse can fail in categories other than <code>Set</code> — a fact this paper states for completeness and does not need again, since neither the checker in Part III nor any of Part IV&#x27;s systems reasons about cancellation.</p>
+<h2>2. Functors</h2>
+<p>A category on its own describes one mathematical world. A <strong>functor</strong> is a structure-preserving map from one category to another — it is to categories what a homomorphism is to groups, or a continuous map is to topological spaces.</p>
+<p><strong>Definition.</strong> A functor <code>F : C → D</code> assigns:</p>
+<ul>
+<li>to every object <code>A</code> of <code>C</code>, an object <code>F(A)</code> of <code>D</code>;</li>
+<li>to every morphism <code>f : A → B</code> of <code>C</code>, a morphism <code>F(f) : F(A) → F(B)</code></li>
+<p>of <code>D</code>;</p>
+</ul>
+<p>such that:</p>
+<ul>
+<li><code>F(id_A) = id_{F(A)}</code> for every object <code>A</code>;</li>
+<li><code>F(g ∘ f) = F(g) ∘ F(f)</code> for every composable pair <code>f</code>, <code>g</code>.</li>
+</ul>
+<p>A functor satisfying these two conditions is called <strong>covariant</strong> — it preserves the direction of every arrow. A <strong>contravariant</strong> functor reverses direction instead: it sends <code>f : A → B</code> to a morphism <code>F(f) : F(B) → F(A)</code> in <code>D</code>, and the composition law becomes <code>F(g ∘ f) = F(f) ∘ F(g)</code> — composing in the opposite order, to match the reversed arrows.</p>
+<p><strong>Example — the power-set functor.</strong> <code>P : Set → Set</code> sends a set <code>A</code> to its power set <code>P(A)</code> (the set of all subsets of <code>A</code>), and sends a function <code>f : A → B</code> to the function <code>P(f) : P(A) → P(B)</code> that takes a subset <code>S ⊆ A</code> to its image <code>f(S) ⊆ B</code>. Checking the two functor laws: <code>P(id_A)</code> sends every subset to its own image under the identity, which is itself, so <code>P(id_A) = id_{P(A)}</code>; and taking the image of the image under two functions in sequence is the same as taking the image under their composite, so <code>P(g ∘ f) = P(g) ∘ P(f)</code>. <code>P</code> is covariant.</p>
+<p><strong>Example — a contravariant functor.</strong> Fix a set <code>Y</code>, and define <code>F : Set → Set</code> by <code>F(A) = Set(A, Y)</code>, the set of all functions from <code>A</code> to <code>Y</code>. Given <code>f : A → B</code>, define <code>F(f) : F(B) → F(A)</code> by <code>F(f)(g) = g ∘ f</code> for <code>g : B → Y</code> — &quot;precompose with <code>f</code>.&quot; Notice the direction reversal: <code>f</code> goes from <code>A</code> to <code>B</code>, but <code>F(f)</code> goes from <code>F(B)</code> to <code>F(A)</code>. This functor is contravariant, and it is the mathematical shape Rebis&#x27;s own <code>^</code> operator has (§9): an operation that reverses every arrow&#x27;s direction while acting the identity on objects it does not need to touch is exactly a contravariant, involutive endofunctor.</p>
+<figure class="full"><img src="assets/44_functor.svg" alt=""><figcaption>A covariant functor preserves every arrow&#x27;s direction; a contravariant functor reverses it. Both preserve identity and composition — the two laws that make either one a functor at all.</figcaption></figure>
+<p>The functor laws provide a criterion for evaluating an implementation claim. Syntax reversal alone does not establish them; §10 distinguishes Rebis&#x27;s <code>^</code> from a typed dagger.</p>
+<h2>3. Natural transformations</h2>
+<p>Where a functor compares two categories, a <strong>natural transformation</strong> compares two functors between the <em>same</em> pair of categories — it says two different structure-preserving maps agree, coherently, everywhere.</p>
+<p><strong>Definition.</strong> Given functors <code>F, G : C → D</code>, a natural transformation <code>η : F ⇒ G</code> assigns to every object <code>A</code> of <code>C</code> a morphism <code>η_A : F(A) → G(A)</code> in <code>D</code> (called the <strong>component</strong> of <code>η</code> at <code>A</code>), such that for every morphism <code>f : A → B</code> in <code>C</code>, the square commutes: <code>G(f) ∘ η_A = η_B ∘ F(f)</code>.</p>
+<figure class="full"><img src="assets/53_natural_transformation.svg" alt=""><figcaption>A natural transformation as a commuting square: one component per object, related to every morphism&#x27;s action by both functors, with no room for an arbitrary per-object choice.</figcaption></figure>
+<p>Naturality is exactly this commuting-square condition — it says the component at <code>A</code>, followed by <code>G</code>&#x27;s action on <code>f</code>, is the same morphism as <code>F</code>&#x27;s action on <code>f</code>, followed by the component at <code>B</code>. Without naturality, <code>η</code> would be nothing more than an arbitrary, unrelated family of morphisms, one per object; naturality is what makes it a single coherent transformation rather than a coincidence repeated once per object.</p>
+<p><strong>Example.</strong> Fix a set <code>Y</code> and consider the double-power-set-style functor <code>F(A) = A × Y</code> (products in <code>Set</code>, defined properly in §4) and <code>G(A) = Y × A</code>. The &quot;swap&quot; map <code>η_A : A × Y → Y × A</code>, <code>η_A(a, y) = (y, a)</code>, is a natural transformation <code>F ⇒ G</code>: for any <code>f : A → B</code>, swapping then mapping <code>f</code> on the second coordinate gives the same result as mapping <code>f</code> on the first coordinate then swapping, because the swap does not touch either coordinate&#x27;s value, only its position.</p>
+<p>Natural transformations are stated here for completeness and because <code>std/category.rebis</code>&#x27;s <code>std-bimap</code> (§10) is, informally, the componentwise action a natural transformation between product functors would need — but Rebis&#x27;s checker (Part III) does not check naturality as a law; it checks the narrower, more concrete properties in Parts II and III.</p>
+<h2>4. Universal properties: products and coproducts</h2>
+<p>The definitions in this section are the ones §10 and §11 hold <code>[]</code> and <code>%</code> against, and the honesty of that comparison depends on stating them precisely.</p>
+<p><strong>Definition — product.</strong> Given objects <code>A</code> and <code>B</code> in a category <code>C</code>, a <strong>product</strong> of <code>A</code> and <code>B</code> is an object <code>A × B</code> together with two morphisms <code>π_1 : A × B → A</code> and <code>π_2 : A × B → B</code> (the <strong>projections</strong>), such that for every object <code>X</code> and every pair of morphisms <code>f : X → A</code>, <code>g : X → B</code>, there exists a <strong>unique</strong> morphism <code>⟨f, g⟩ : X → A × B</code> making both triangles commute:</p>
+<pre><code>        X
+       /|\
+      / | \
+    f/  |  \g
+    /  ⟨f,g⟩ \
+   v    |    v
+   A &lt;--+--&gt; B
+      π1   π2</code></pre>
+<p><code>π_1 ∘ ⟨f, g⟩ = f</code> and <code>π_2 ∘ ⟨f, g⟩ = g</code>.</p>
+<p>The word <strong>unique</strong> is not decoration; it is the entire content of the definition. Existence alone would be satisfied by almost anything — the uniqueness clause is what forces <code>A × B</code> to be, up to a canonical isomorphism, <em>the</em> product rather than <em>a</em> candidate pairing. Two objects both satisfying this universal property are always isomorphic, by a short diagram-chase argument: given two candidates <code>P</code> and <code>P&#x27;</code>, each with its own projections, the universal property of each supplies a unique morphism to the other, and composing them must be the identity by the uniqueness clause applied a second time.</p>
+<p><strong>Example — products in Set.</strong> In <code>Set</code>, <code>A × B</code> is the ordinary Cartesian product — ordered pairs <code>(a, b)</code> — with <code>π_1(a, b) = a</code>, <code>π_2(a, b) = b</code>. Given <code>f : X → A</code> and <code>g : X → B</code>, the unique mediating morphism is <code>⟨f, g⟩(x) = (f(x), g(x))</code>: it is the only function <code>X → A × B</code> whose first coordinate is <code>f</code> and whose second is <code>g</code>, because a pair is determined entirely by its two coordinates.</p>
+<p><strong>Definition — coproduct.</strong> A coproduct is the product&#x27;s dual: reverse every arrow in the product diagram. Given <code>A</code> and <code>B</code>, a coproduct <code>A + B</code> comes with two morphisms <code>ι_1 : A → A + B</code> and <code>ι_2 : B → A + B</code> (the <strong>injections</strong>), such that for every object <code>X</code> and every pair of morphisms <code>f : A → X</code>, <code>g : B → X</code>, there exists a <strong>unique</strong> morphism <code>[f, g] : A + B → X</code> with <code>[f, g] ∘ ι_1 = f</code> and <code>[f, g] ∘ ι_2 = g</code>:</p>
+<pre><code>   A --ι1--&gt; A+B &lt;--ι2-- B
+    \         |         /
+     \       [f,g]     /
+     f\       |       /g
+       \      v      /
+        `---&gt; X &lt;---&#x27;</code></pre>
+<p><strong>Example — coproducts in Set.</strong> In <code>Set</code>, <code>A + B</code> is the disjoint union — every element of <code>A</code> and every element of <code>B</code>, tagged by which set it came from, so an element shared by both <code>A</code> and <code>B</code> still contributes two distinct elements to <code>A + B</code>. <code>ι_1</code> and <code>ι_2</code> are the two tagging inclusions. Given <code>f : A → X</code> and <code>g : B → X</code>, the mediating morphism <code>[f, g]</code> applies <code>f</code> to an <code>A</code>-tagged element and <code>g</code> to a <code>B</code>-tagged one — the <strong>case analysis</strong> that a disjoint union&#x27;s universal property demands, and exactly the shape <code>%</code>&#x27;s own case analysis has (§11).</p>
+<p><strong>Why the dual matters here specifically.</strong> A product&#x27;s mediating morphism goes <em>into</em> the product, built from morphisms going <em>out</em> of it (projections); a coproduct&#x27;s mediating morphism goes <em>out of</em> the coproduct, built from morphisms going <em>into</em> it (injections). This is what &quot;exact dual&quot; means in §11&#x27;s characterization of <code>%</code>: not merely &quot;the opposite feature,&quot; but the same universal-property diagram with the arrows reversed and the words &quot;unique morphism into&quot; replaced by &quot;unique morphism out of.&quot;</p>
+<figure class="full"><img src="assets/42_universal_property.svg" alt=""><figcaption>The universal property, both directions: the unique mediating morphism ⟨f,g⟩ into a product, beside the unique mediating morphism [f,g] out of a coproduct. Existence is easy; uniqueness is the entire content of the definition.</figcaption></figure>
+<p><strong>Initial and terminal objects: the empty cases.</strong> A product asks for a unique mediating morphism given two other morphisms; asking the same question with <em>zero</em> other morphisms is a meaningful special case, and its answer has a name. An object <code>1</code> is <strong>terminal</strong> if, for every object <code>X</code>, there is a unique morphism <code>X → 1</code>. Dually, an object <code>0</code> is <strong>initial</strong> if, for every object <code>X</code>, there is a unique morphism <code>0 → X</code>.</p>
+<p>A terminal object is the product of the empty family of objects — the universal property in §4 with zero factors reduces exactly to &quot;for every <code>X</code>, a unique morphism <code>X → 1</code>,&quot; since there are no projections left to name and nothing left to commute with. An initial object is the dual: the coproduct of the empty family, &quot;for every <code>X</code>, a unique morphism <code>0 → X</code>,&quot; with no injections to name. Products and coproducts, initial and terminal objects, are all instances of one more general notion — a <strong>limit</strong> (a product is a limit, a terminal object is the limit of the empty diagram) and its dual, a <strong>colimit</strong> (a coproduct and an initial object are colimits) — which this paper does not develop further, because nothing in Part IV or the checker needs the general theory; products and coproducts are the only shape of limit and colimit Rebis&#x27;s own <code>[]</code> and <code>%</code> approach.</p>
+<p><strong>Example.</strong> In <code>Set</code>, any one-element set <code>{<em>}</code> is terminal: given any set <code>X</code>, there is exactly one function <code>X → {</em>}</code>, the one sending every element of <code>X</code> to <code>*</code>. The empty set <code>∅</code> is initial: there is exactly one function <code>∅ → X</code> for any <code>X</code> — the empty function, vacuously unique, since a function out of the empty set has nothing to specify.</p>
+<figure class="full"><img src="assets/45_initial_terminal.svg" alt=""><figcaption>The empty cases of the universal property: a terminal object receives a unique morphism from every object; an initial object sends a unique morphism to every object.</figcaption></figure>
+<p><strong>Isomorphisms, and why uniqueness is the whole point.</strong> A morphism <code>f : A → B</code> is an <strong>isomorphism</strong> if there exists <code>g : B → A</code> with <code>g ∘ f = id_A</code> and <code>f ∘ g = id_B</code>. Two objects related by an isomorphism are considered &quot;the same&quot; for every purpose category theory cares about — which is precisely what the universal property in §4 buys: any two objects both satisfying a product&#x27;s universal property for the same <code>A</code> and <code>B</code> are isomorphic, and the isomorphism between them is itself forced to be unique. The proof is a short diagram chase worth walking through once, because it is the template for every universal-property uniqueness argument that follows the same shape:</p>
+<p>Suppose <code>P</code> (with projections <code>π_1, π_2</code>) and <code>P&#x27;</code> (with projections <code>π_1&#x27;, π_2&#x27;</code>) both satisfy §4&#x27;s product universal property for <code>A</code> and <code>B</code>. Apply <code>P</code>&#x27;s own universal property to the pair <code>π_1&#x27; : P&#x27; → A</code>, <code>π_2&#x27; : P&#x27; → B</code> (reading <code>P&#x27;</code> in the role §4 calls <code>X</code>): this supplies a unique <code>h : P&#x27; → P</code> with <code>π_1 ∘ h = π_1&#x27;</code> and <code>π_2 ∘ h = π_2&#x27;</code>. Symmetrically, apply <code>P&#x27;</code>&#x27;s universal property to <code>π_1, π_2</code> to get a unique <code>h&#x27; : P → P&#x27;</code> with <code>π_1&#x27; ∘ h&#x27; = π_1</code> and <code>π_2&#x27; ∘ h&#x27; = π_2</code>. Now consider <code>h ∘ h&#x27; : P → P</code>: composing the two commuting triangles shows <code>π_1 ∘ (h ∘ h&#x27;) = π_1</code> and <code>π_2 ∘ (h ∘ h&#x27;) = π_2</code> — but <code>id_P</code> also satisfies exactly those two equations, and <code>P</code>&#x27;s own universal property says the morphism satisfying them is <em>unique</em>, so <code>h ∘ h&#x27; = id_P</code>. The same argument with the roles of <code>P</code> and <code>P&#x27;</code> exchanged gives <code>h&#x27; ∘ h = id_{P&#x27;}</code>. So <code>h</code> is an isomorphism, and it is the unique one making both sets of projections agree — &quot;the product of <code>A</code> and <code>B</code>,&quot; used throughout this paper as if it named one specific object, is licensed to do so by exactly this argument.</p>
+<figure class="full"><img src="assets/52_isomorphism_proof.svg" alt=""><figcaption>Why any two candidates satisfying a product&#x27;s universal property are isomorphic: each one&#x27;s own uniqueness clause, applied to the other&#x27;s projections, forces the two mediating morphisms to compose to an identity in both directions.</figcaption></figure>
+<h2>5. Duality and the opposite category</h2>
+<p>Every category <code>C</code> has an <strong>opposite category</strong> <code>C^op</code>: the same objects, but every morphism reversed — a morphism <code>f : A → B</code> in <code>C</code> corresponds to a morphism <code>f^op : B → A</code> in <code>C^op</code>, and composition is reversed to match: <code>f^op ∘ g^op = (g ∘ f)^op</code>. Every categorical statement has a dual, obtained by reversing every arrow and swapping the words &quot;into&quot; and &quot;out of&quot; wherever they refer to a morphism&#x27;s direction — which is exactly the mechanical operation that turned §4&#x27;s product diagram into its coproduct diagram.</p>
+<p>This is not a curiosity. It is the reason a single mathematical framework proves two facts for the price of one: a product is, by definition, a coproduct in the opposite category, and any general theorem about products holds for coproducts automatically, read through <code>C^op</code>. Rebis has a directly analogous operator, <code>&lt;-</code> (§7), whose entire specification is &quot;the same computation, read in the opposite category&quot; — <code>&lt;-</code>&#x27;s relationship to <code>-&gt;</code> is a live instance of the <code>C</code>/<code>C^op</code> relationship, not a metaphor for it.</p>
+<h2>6. Enrichment: when hom is not a set</h2>
+<p>Every category so far has had, between any two objects <code>A</code> and <code>B</code>, a <strong>set</strong> of morphisms <code>Hom(A, B)</code>. Enriched category theory asks what happens when that collection is not a set but an object of some other category — when the arrows between two objects carry structure of their own. The theory is standard: Lawvere introduced the key example in 1973, and Kelly&#x27;s <em>Basic Concepts of Enriched Category Theory</em> (1982) is its reference treatment.</p>
+<h3>6.1 Monoidal categories</h3>
+<p>Enrichment needs somewhere for hom-objects to live, and that place must know how to combine two things into one — because composition combines two morphisms into one.</p>
+<p><strong>Definition.</strong> A <strong>monoidal category</strong> is a category <code>V</code> equipped with a bifunctor <code>⊗ : V × V → V</code> (the tensor), an object <code>I</code> (the unit), and natural isomorphisms <code>(X ⊗ Y) ⊗ Z ≅ X ⊗ (Y ⊗ Z)</code>, <code>I ⊗ X ≅ X</code>, and <code>X ⊗ I ≅ X</code>, subject to coherence conditions ensuring every way of reassociating agrees.</p>
+<p>Two examples carry everything below:</p>
+<ul>
+<li><code>(Set, ×, 1)</code>: sets under cartesian product, unit the one-element set.</li>
+<li><code>([0, ∞], ≥, +, 0)</code>: the non-negative extended reals, ordered by <strong>greater-than-or-equal</strong>, tensored by ordinary addition, unit <code>0</code>. A poset is a category, and this one is monoidal. Note the order is <em>reversed</em>: smaller is higher.</li>
+</ul>
+<h3>6.2 V-categories</h3>
+<p><strong>Definition.</strong> Let <code>V</code> be a monoidal category. A <strong>category enriched over V</strong>, or <strong>V-category</strong>, <code>C</code> consists of:</p>
+<ol>
+<li>a class of objects;</li>
+<li>for each ordered pair of objects <code>A</code>, <code>B</code>, an object <code>Hom(A, B)</code> of <code>V</code> — the hom-<strong>object</strong>, replacing the hom-set;</li>
+<li>for each triple <code>A</code>, <code>B</code>, <code>C</code>, a composition morphism in <code>V</code>, written <code>∘ : Hom(A, B) ⊗ Hom(B, C) → Hom(A, C)</code>;</li>
+<li>for each object <code>A</code>, an identity morphism in <code>V</code>, written <code>j : I → Hom(A, A)</code>;</li>
+</ol>
+<p>subject to associativity and unit axioms, stated as commuting diagrams in <code>V</code> rather than as equations between arrows.</p>
+<p>The composition is written here in <strong>diagrammatic order</strong> — <code>A</code> to <code>B</code>, then <code>B</code> to <code>C</code> — to match Rebis&#x27;s <code>-&gt;</code>, which reads left to right. Much of the literature writes it in the opposite order; nothing depends on the choice.</p>
+<figure class="full"><img src="assets/54_enriched_category.svg" alt=""><figcaption>An enriched category. The hom-object lives in V, and composition and identity become morphisms of V rather than operations on elements.</figcaption></figure>
+<h3>6.3 The two instances that matter</h3>
+<p><strong>V = Set.</strong> A <code>Set</code>-category is exactly an ordinary category: <code>Hom(A, B)</code> is a set of arrows, <code>∘</code> is a function taking a composable pair to its composite, and <code>j : 1 → Hom(A, A)</code> picks out one element — the identity morphism. Enrichment is a strict generalization: it loses nothing.</p>
+<p><strong>V = ([0, ∞], ≥, +, 0).</strong> This is Lawvere&#x27;s example, and it is the one this paper builds on. In a poset, there is at most one morphism between any two elements, so a composition morphism <code>Hom(A, B) ⊗ Hom(B, C) → Hom(A, C)</code> is not a choice of function — it is simply the <em>assertion</em> that the relation holds. Write <code>d(A, B)</code> for the hom-object. Then:</p>
+<ul>
+<li>the composition axiom <code>d(A, B) + d(B, C) ≥ d(A, C)</code> is the <strong>triangle inequality</strong>;</li>
+<li>the unit axiom <code>0 ≥ d(A, A)</code> says <code>d(A, A) = 0</code>.</li>
+</ul>
+<p>A category enriched over this <code>V</code> is precisely a generalized metric space: distances that satisfy the triangle inequality and vanish on the diagonal. Lawvere&#x27;s observation was that metric spaces are not merely <em>analogous</em> to categories — under the right <code>V</code> they <em>are</em> categories, and their axioms are the category axioms.</p>
+<p>This is the precedent the rest of the paper leans on. Enriching over a numerical monoid turns hom-objects into <strong>quantities</strong>, and turns the category axioms into statements about how those quantities accumulate.</p>
+<h3>6.4 Quantales, and why parallel routes take a minimum</h3>
+<p>One more piece. Lawvere&#x27;s <code>V</code> has all joins, and <code>+</code> distributes over them — it is a <strong>quantale</strong>. In the reversed order <code>≥</code>, the join of a family is its numerical <strong>infimum</strong>, so:</p>
+<ul>
+<li><code>x ⊗ (y ⊕ z)</code> is <code>x + min(y, z)</code>, and</li>
+<li><code>(x ⊗ y) ⊕ (x ⊗ z)</code> is <code>min(x + y, x + z)</code>,</li>
+</ul>
+<p>and these are equal. The quantale&#x27;s two operations, <code>⊗ = +</code> and <code>⊕ = min</code>, are the <strong>tropical semiring</strong> — the structure <code>(ℕ ∪ {∞}, min, +)</code> that appears wherever shortest paths do.</p>
+<p>Read as costs, the two operations mean exactly what their names suggest. Tensor is <em>sequential</em>: to do this and then that, pay both. Join is <em>alternative</em>: given two routes to the same place, only one is taken, and what you can guarantee about the trip is what the cheaper one costs.</p>
+<p>Part III shows that Rebis&#x27;s product and coproduct land on these two operations respectively, and that they do so because of what the interpreter provably does, not because the arithmetic is convenient.</p>
+<h1>Part II — Pure Types and Effectful Composition</h1>
+<h2>7. Objects and morphisms in Rebis</h2>
+<p>In the pure core, types are objects and typed functions are morphisms. Composition can be expressed by lambda abstraction and application; equality certificates check the supported categorical equations (§23.1).</p>
+<p>Effectful Rebis uses related notation to route results among macro stages. Its structural contracts describe inputs and outputs, while state, refusal, traces and model calls add operational observations. The following sections explain this relationship without identifying every effectful program with a morphism in the pure calculus.</p>
+<p>The runtime carrier also includes <code>Value::Context</code>: immutable selections of charged context-tree nodes. <code>?&lt; ... &gt;</code> constructs this value locally, and <code>-&gt;</code>, <code>=</code> and <code>(.)</code> preserve its identity and provenance. Rendering it for a model is a boundary operation. It is therefore incorrect to identify every runtime value with model-produced text. Named object signatures describe declared composition boundaries; they do not prove a selection&#x27;s cardinality or factual reliability.</p>
+<h2>8. <code>-&gt;</code> and <code>&lt;-</code>: composition and its opposite</h2>
+<p><code>(-&gt; a b)</code> runs <code>a</code>, then runs <code>b</code> with <code>a</code>&#x27;s own top-level answer supplied as <code>b</code>&#x27;s input — nothing fired <em>before</em> <code>a</code>, and nothing <code>a</code> fired internally that did not surface as its final answer. This routing rule is what makes <code>-&gt;</code> associative: a three-stage chain <code>(-&gt; a b c)</code>, however it is grouped, hands the final stage exactly the immediately preceding stage&#x27;s own answer, and neither grouping can see further back than that — so <code>(-&gt; (-&gt; a b) c)</code> and <code>(-&gt; a (-&gt; b c))</code> compute the identical thing. Associativity here is not an aspiration; it is a direct consequence of what information crosses each stage boundary.</p>
+<p><strong>A concrete trace.</strong> Consider <code>(-&gt; (classify report) (triage) (dispatch))</code> — §24&#x27;s own incident-triage chain, three stages, one report flowing through. Grouped left-first, <code>(-&gt; (-&gt; (classify report) (triage)) (dispatch))</code>: <code>classify</code> runs on <code>report</code> and answers a severity; <code>triage</code> runs with that severity as its own input and answers a plan; the <em>inner</em> composite&#x27;s own answer is <code>triage</code>&#x27;s plan, and nothing about <code>classify</code>&#x27;s having run earlier is visible to <code>dispatch</code>, because <code>triage</code>&#x27;s own top-level answer is the only thing that crossed the boundary into it. <code>dispatch</code> then runs with that plan. Grouped right-first, <code>(-&gt; (classify report) (-&gt; (triage) (dispatch)))</code>: <code>classify</code> runs first, exactly as before, and answers the same severity; the <em>inner</em> composite <code>(-&gt; (triage) (dispatch))</code> then receives that severity as its own input, runs <code>triage</code> on it, and feeds <code>triage</code>&#x27;s answer to <code>dispatch</code> — which is the identical sequence of three stages, each one receiving exactly the immediately preceding stage&#x27;s answer and nothing else, regardless of which pair of parentheses is evaluated first. The two groupings cannot produce different results because neither one ever had access to information the other one lacked; the parenthesization is a choice about <em>when</em> to evaluate, never about <em>what information</em> is available at each stage, which is exactly what §1&#x27;s associativity law requires and no more.</p>
+<p><code>&lt;-</code> is the same composition, argument order swapped: <code>(&lt;- b a) ≡ (-&gt; a b)</code> exactly — the identical computation, with <code>b</code> (the consumer) written first and <code>a</code> (the producer) written second. This is <code>Rebis^op</code> in the sense of §5: <code>&lt;-</code> is not a second, independent category sitting beside <code>-&gt;</code>&#x27;s; it is <code>-&gt;</code>&#x27;s own arrows, read from the consumer&#x27;s side. Every property proven of <code>-&gt;</code> transfers to <code>&lt;-</code> automatically, through the swap, the same way a theorem about products transfers to coproducts through <code>C^op</code>.</p>
+<h2>9. <code>(.)</code>: the identity morphism</h2>
+<p><code>(.)</code> fires nothing and answers with exactly its own input — <code>None</code> included, never coerced into an empty answer. <code>(-&gt; a .) ≡ a</code> and <code>(-&gt; . a) ≡ a</code> describe the tested result behavior for ordinary flows. Written edges and active invariants can add observations, so these are not unrestricted rewrites of effectful programs. The pure core has separate checked identity and beta/eta equations.</p>
+<h2>10. <code>^</code>: a syntax involution</h2>
+<p><code>^</code> recursively exchanges <code>-&gt;</code> and <code>&lt;-</code>; applying it twice restores the original syntax. This does not construct an inverse or a well-typed <code>B → A</code> program from every <code>A → B</code> program. A typed dagger requires additional laws and typing structure that the effectful checker does not provide. The pure bicartesian closed core does not add a dagger either.</p>
+<figure class="full"><img src="assets/38_composition_and_duals.svg" alt=""><figcaption>Composition and syntax reversal. Runtime traces and active invariants constrain effectful regrouping; ^ is a syntax involution, not a typed dagger.</figcaption></figure>
+<h2>11. <code>[]</code> and product-shaped contracts</h2>
+<p><code>([m] a b)</code> runs the branches with isolated record snapshots and passes their results to mediator <code>m</code> in source order. If <code>m</code> consumes <code>([Pair] A B)</code>, the checker requires the first branch to answer <code>A</code> and the second <code>B</code>, and checks that both branches accept the common routed input. The square&#x27;s output is <code>m</code>&#x27;s codomain.</p>
+<p>This is a product-shaped interface, not a proof of a universal property. An arbitrary model mediator can transform or discard its inputs. Independence and factor checking do not establish the unique pairing and projection laws. Those laws have explicit constructors, eliminators and certificates inside <code>__</code>; effectful squares are outside that equational theory.</p>
+<p>System B&#x27;s three reviewers illustrate the contract: each produces the factor required in its position before the editorial mediator is checked. This validates structural composition, not the truth of any reviewer&#x27;s answer.</p>
+<h2>12. <code>%</code> and conditional branch agreement</h2>
+<p><code>(% condition when-yes when-no)</code> executes one branch after a Boolean decision. The checker unifies branch domains and codomains because the caller must be able to compose with either outcome. A predicate does not carry a sum tag, and counting leaves in a nested gate cannot establish exhaustiveness: tests may repeat, overlap or ignore the input.</p>
+<p>Categorical sum elimination instead operates on a typed tagged value inside <code>__</code>, with exactly one case per declared variant and a common result type (§23.1). The operational fact that a gate selects one branch explains its cost floor; it does not make <code>%</code> a coproduct eliminator.</p>
+<figure class="full"><img src="assets/39_product_and_coproduct.svg" alt=""><figcaption>Effectful fan-out and lazy choice: both square branches run, while a gate selects one. Pure product and sum equations require the __ kernel.</figcaption></figure>
+<h1>Part III — The Enrichment</h1>
+<p>Part II established that Rebis is a category. This part establishes that it is an <em>enriched</em> one, identifies the enriching structure exactly, and derives its two composition laws from the operational semantics rather than asserting them.</p>
+<h2>13. The cost monoid</h2>
+<p>Rebis&#x27;s primitive effect is a language-model call. It is the only operation in the language that costs money, takes appreciable time, and cannot be undone. Everything else — routing an answer forward, choosing a branch, recalling from the record, holding an invariant — is arithmetic on values that have already been paid for.</p>
+<p>That makes model calls the natural thing to count, and gives the counting a monoid.</p>
+<p><strong>Definition.</strong> The <strong>Rebis cost quantale</strong> is</p>
+<pre><code>V = (ℕ ∪ {∞},  ≥,  +,  0)</code></pre>
+<p>the natural numbers extended with infinity, ordered by greater-than-or-equal, tensored by addition, with unit <code>0</code> — Lawvere&#x27;s quantale from §6.3, restricted to whole numbers because model calls are not divisible.</p>
+<h3>13.1 One call is not one price</h3>
+<p>Counting calls alone understates exactly the programs that spend most. A <code>(: max …)</code> deliberation and a one-token classification both fire once and cost very differently, so a budget denominated in calls says nothing about the difference between them.</p>
+<p>Rebis&#x27;s effort ladder has four rungs, and they are written in the source, which makes the difference <em>statically visible</em>. So the enrichment is taken over a <strong>product quantale</strong> — a product of quantales is a quantale, with <code>⊗</code> and <code>⊕</code> componentwise — carrying two numbers rather than one:</p>
+<ul>
+<li><code>fires</code>, the model calls, and</li>
+<li><code>weight</code>, the same calls each multiplied by the deliberation its enclosing rung asks for: <code>low</code> 1, <code>medium</code> 2, <code>high</code> 4, <code>max</code> 8.</li>
+</ul>
+<p>Nothing in §14 changes: componentwise <code>+</code> is still <code>+</code>, componentwise <code>min</code> is still <code>min</code>, and every proof below holds in each component independently. A rung resolved at run time (<code>,name</code>) is unknown at check time and is charged the cheapest rung, as is a call under no rung at all — because a floor may under-count and must never over-count. With no effort declared anywhere, <code>weight</code> equals <code>fires</code> exactly, which is why the second component costs nothing to a program that never asked for it.</p>
+<p>The componentwise minimum must be read with the stated reversed order. Operationally, it is a sound floor in each component, though a sharply asymmetric coproduct may take its two components from different branches. That is the price of a lattice rather than a total order, and it is the honest one.</p>
+<p>This quantale is a mathematical model for the cost algebra. The current implementation computes a cost pair for a program&#x27;s syntax; it does not construct enriched hom-objects by searching all programs between two types. Accordingly, this paper does not identify the entire effectful runtime with a formally established enriched category.</p>
+<p>The operational rules used by the analysis are concrete: identity has zero model-call cost; sequential stages add their componentwise lower bounds; a gate adds its condition cost and a componentwise minimum for the chosen branch. Invariants and generated work have their own costs. These rules support the lower-bound check in §16, independently of an unrestricted categorical interpretation of effectful programs.</p>
+<h2>14. Why a product sums and a coproduct mins</h2>
+<p>This is the paper&#x27;s central technical claim, and it is a claim about the interpreter, not about the arithmetic.</p>
+<figure class="full"><img src="assets/55_cost_of_each_form.svg" alt=""><figcaption>The cost of each form. Every entry is forced by an operational fact established in Part II.</figcaption></figure>
+<h3>14.1 Cost as a lower bound</h3>
+<p>Fix a program <code>e</code>. Different executions of <code>e</code> may fire different numbers of model calls — a conditional takes one branch on one run and the other on the next. Define</p>
+<pre><code>cost(e)  &lt;=  min over successful executions of e of (model calls fired)</code></pre>
+<p>a structurally computed <strong>floor</strong>. It can be strictly below the least actual cost, especially when calls, bindings or generated syntax are unknown. It is not an exact minimum over executions and does not bound aborted or refused runs from below in the same way. §15 justifies the choice; for now it is simply the definition.</p>
+<h3>14.2 The product sums</h3>
+<p><strong>Proposition.</strong> For a square <code>([m] b₁ … bₙ)</code>, <code>cost = cost(m) + Σᵢ cost(bᵢ)</code>.</p>
+<p><em>Proof.</em> §11 established <code>[]</code> as a product on the strength of <code>run_square</code>&#x27;s proven branch isolation: each branch reads its own snapshot of the record, so no branch can observe another&#x27;s state. Isolation is a statement about <em>interference</em>, but it presupposes what matters here — every branch is evaluated. There is no short-circuit, no branch skipped because another answered first; the mediator receives one <code>RESULT n</code> block per branch, in source order, and cannot receive one for a branch that did not run.</p>
+<p>Model calls fired during disjoint evaluations add. Since every execution evaluates every branch and then the mediator, every execution fires at least <code>cost(m) + Σᵢ cost(bᵢ)</code>, and the minimum over executions is that sum. ∎</p>
+<p>In the language of §6.4, a product&#x27;s branches combine under the quantale&#x27;s <strong>tensor</strong>, <code>⊗ = +</code>. They are not alternatives. They all happen.</p>
+<h3>14.3 The coproduct mins</h3>
+<p><strong>Proposition.</strong> For a conditional <code>(% c y n)</code>, <code>cost = cost(c) + min(cost(y), cost(n))</code>.</p>
+<p><em>Proof.</em> §12 established <code>%</code> as a coproduct&#x27;s case analysis on the strength of its laziness: the condition is evaluated and must answer exactly <code>0</code> or <code>1</code>, then the chosen branch is evaluated, and the other is never evaluated at all. &quot;Never evaluated&quot; is exact — the unchosen branch is not merely discarded after running; it does not run, and therefore fires nothing.</p>
+<p>Every execution evaluates <code>c</code>, so every execution fires at least <code>cost(c)</code>. Beyond that, executions split into two families: those taking <code>y</code>, which fire at least <code>cost(c) + cost(y)</code>, and those taking <code>n</code>, which fire at least <code>cost(c) + cost(n)</code>. The minimum over <em>all</em> executions is therefore <code>min(cost(c) + cost(y), cost(c) + cost(n))</code>, which by distributivity of <code>+</code> over <code>min</code> — the quantale law of §6.4 — equals <code>cost(c) + min(cost(y), cost(n))</code>. ∎</p>
+<p>In the language of §6.4, a coproduct&#x27;s branches combine under the quantale&#x27;s <strong>join</strong>, <code>⊕ = min</code>. They are alternatives, and exactly one is taken.</p>
+<figure class="full"><img src="assets/56_sum_versus_min.svg" alt=""><figcaption>The same two branches, priced twice. Under a product both run and the costs add; under a coproduct one runs and the floor takes the cheaper.</figcaption></figure>
+<h3>14.4 What the asymmetry means</h3>
+<p><code>[]</code> and <code>%</code> were already dual in Part II: a product asks each branch to answer its own distinct factor, a coproduct asks every branch to answer the same object, and §12&#x27;s branch-agreement check is the exact dual of §11&#x27;s factor-matching one. The enrichment shows the duality reaches the prices.</p>
+<p>The distributivity step in §14.3 is worth naming. <code>cost(c) + min(y, n)</code> equals <code>min(cost(c) + y, cost(c) + n)</code> says: the condition is paid no matter which way the choice falls. The quantale axiom and the operational fact are the same statement.</p>
+<p>This has a direct consequence for how programs should be written, and it is the one piece of practical advice this paper offers. When work is genuinely a choice, <code>%</code> is not merely clearer than <code>[]</code> — it is cheaper, and provably so. When it is not a choice, <code>[]</code> is honest about what will be spent. A program&#x27;s shape and its bill are the same fact viewed twice.</p>
+<h2>15. A floor, not an estimate</h2>
+<p>Defining cost as a minimum rather than a maximum is the decision that makes the enrichment enforceable, and it deserves its own argument.</p>
+<p>A checker cannot see through everything. A host builtin&#x27;s body is not Rebis. A <code>&gt;&lt;</code> form generates source at run time that does not exist yet. A module may fail to resolve. A recursive macro&#x27;s depth is bounded by budgets rather than structure. Under a <em>ceiling</em> semantics each of these would have to be <code>∞</code> — a ceiling must over-approximate — and one unresolved builtin anywhere would make the whole program&#x27;s bound infinite and the analysis worthless.</p>
+<p>Under a floor semantics, each of them contributes <code>0</code>. The floor is then sound in the sense that matters: whatever the program actually does, it fires at least this many times. It may fire more. It cannot fire fewer.</p>
+<p><strong>Soundness.</strong> For every expression <code>e</code> and every execution of <code>e</code>, the number of model calls fired is at least <code>cost(e)</code>.</p>
+<p><em>Proof.</em> By structural induction. Prompts fire once. <code>(.)</code> fires nothing. The composition and product cases add over sub-executions that all occur. The coproduct case takes a minimum over the only two families of execution available. The <strong>interpolating</strong> forms — <code>$</code>, <code>&gt;&lt;</code>, and <code><em></code>&#x27;s topic — fire once for the assembled string and </em>not once per operand<em>, because their operands contribute text rather than running. A <strong>call</strong> <code>(f a …)</code> is the cost of its expansion: <code>f</code>&#x27;s body with the arguments substituted, which is the expression the interpreter will actually run in its place, so the induction hypothesis applies to it directly. A call whose expansion is already in progress on the current path — recursion — contributes <code>0</code>. Every remaining case either passes its body&#x27;s cost through unchanged — an effort rung, a model binding, a context prefix do not change </em>what* runs, only how — or contributes <code>0</code>, which is a lower bound on any non-negative quantity. ∎</p>
+<p>The interpolating clause is worth flagging, because an earlier version of this checker did not have it: <code>$</code> and <code>&gt;&lt;</code> summed their operands, so <code>($ &quot;a&quot; &quot;b&quot; &quot;c&quot;)</code> was priced at three calls when it makes one. That is an <strong>over</strong>-count, and a floor that over-counts is not a floor — it would refuse a program a budget for spending the program never does, which is precisely the false alarm this section promises cannot happen. The error was found by auditing the checker against the interpreter rather than against this paper&#x27;s own prose, which is the only direction that finds it. A sound-by-construction argument is only as good as its case analysis.</p>
+<p>The <strong>call</strong> clause has the same history, and the same moral, one level deeper. An earlier version summed a call&#x27;s arguments alongside its callee&#x27;s body — the obvious reading, and wrong twice over. Rebis expands a macro by <em>substituting</em> its parameters rather than by evaluating its arguments, so an argument whose parameter the body never mentions is not deferred: it is never inserted anywhere and disappears with the expansion. <code>(~ ignore (x) &quot;fixed&quot;)</code> applied to a prompt fires once, and the sum said twice.</p>
+<p>Correcting only that was still wrong, because it kept the assumption that an argument <em>has</em> a cost. It does not. Its price is decided by where its parameter sits in the body: unmentioned, it never runs; inside a <code>$</code>, it becomes text and still does not fire; inside a <code>%</code> branch, it fires only if that branch is chosen. <code>(~ use (x) ($ &quot;wrap&quot; x))</code> fires once and <code>(~ stage (x) (-&gt; &quot;first&quot; x))</code> fires twice, on the same argument.</p>
+<p>So the call clause does not compute anything about arguments at all. It expands, and prices the expansion — asking the question the interpreter will answer rather than modelling it. This is why the clause is sound by construction rather than by argument: it calls the interpreter&#x27;s own substitution, so it cannot drift from it, which is precisely what the <code>$</code> error was.</p>
+<p>The recursion sub-clause is a separate choice worth naming. Stopping at a fixed expansion depth would also terminate, but it would make the floor a property of the checker rather than of the program: a self-calling macro expanded twelve times reports thirteen firings, and thirteen is a fact about the traversal. Stopping on the <em>cycle</em> keeps the number a statement about the program, at the price of under-counting recursion — the safe direction, and the same one every unseeable construct here takes.</p>
+<p>One boundary the claim does not cross: the floor is a statement about executions that run to completion, not about executions cut short. Every model call in Rebis is claimed from a runtime budget, and an exhausted budget stops a program wherever it stands. Reading that as &quot;any program may fire zero times&quot; would make the floor vacuous and is not what is meant.</p>
+<p>The one-sidedness is the point. A floor supports exactly one kind of statement, and it is the useful one:</p>
+<p>&gt; This program declared it would fire at most <code>k</code> times, and its own &gt; structure guarantees at least <code>m &gt; k</code>. It is refused.</p>
+<p>That refusal cannot be a false alarm. It does not depend on estimating the unseen, on a heuristic, or on a model&#x27;s cooperation. It follows from what the program <em>is</em>.</p>
+<p>The converse statement — &quot;this program will fire at most <code>k</code> times&quot; — is not available, and the paper does not claim it. Bounding above would require seeing through generation, recursion, and the host, and the honest answer there is <code>∞</code>.</p>
+<h3>15.1 Local context work and the call floor</h3>
+<p>Structural selection <code>?&lt; selector &lt;refinement&gt; ... &gt;</code> has a model-call floor of zero. Selector strings are data; nested navigation, matching, origin/span/charge filters, and ordered sibling unions never reach the oracle. A malformed or exhausted selector reports a diagnostic instead of executing its operands.</p>
+<pre><code>(= evidence
+   ?&lt; (origin output) &lt;&quot;retry queue&quot; &lt;(take 8)&gt;&gt; &gt;
+   ($ &quot;Explain these observations; identify missing evidence: &quot; evidence))</code></pre>
+<p>The successful program makes one model call through <code>$</code>. This does not mean that retrieval is computationally free: the runtime enforces a shared per-query work budget and a maximum selected-node count. Fibonacci partitions, charge weights, and bounded excerpts constrain representation and presentation; the call-floor model proves no retrieval-quality or CPU-performance claim. The retained archive is distinct from accepted evidence, so accessing a node also establishes no truth or authority for the text it contains.</p>
+<h2>16. Declaring and enforcing a price</h2>
+<p>A signature may carry a ceiling on its own cost:</p>
+<pre><code>(_ triage Severity Plan * 2)
+(~ triage () ([judge] &quot;plan A?&quot; &quot;plan B?&quot; &quot;plan C?&quot;))</code></pre>
+<p>The fourth operand is the character ceiling of §18; <code>*</code> declines to declare one. The fifth is the firing ceiling. <code>triage</code>&#x27;s body is a product over three prompts, so by §14.2 its floor is <code>3</code>, and <code>3 &gt; 2</code>:</p>
+<pre><code>budget exceeded in `triage`: declared to fire at most 2 model call(s),
+but its own structure guarantees at least 3 — this is a floor, not an
+estimate; the program cannot avoid spending it.</code></pre>
+<p>The program is refused before it runs — no engine constructed, nothing fired — exactly as a type mismatch is refused (§22).</p>
+<p>The ceiling is checked against the <strong>weighted</strong> count of §13.1, which is what makes it a claim about spending rather than about arithmetic: three calls at <code>max</code> are charged twenty-four, and a budget of three refuses them. For a program that declares no effort, weight and calls coincide and the check reads exactly as it always did.</p>
+<p>The contrast with the character ceiling is instructive, because the two budgets are checked at opposite moments and the reason is structural. An answer&#x27;s <em>length</em> cannot be known until the answer exists, so <code>MAX</code> is necessarily a run-time check. A <em>firing count</em> is a property of the program&#x27;s shape, available before anything runs. Enrichment is what makes the second one static: cost is part of the type, so it is checked when types are.</p>
+<p>And because the floor never over-counts, laziness is respected exactly:</p>
+<pre><code>(_ maybe A B * 2)
+(~ maybe (x) (% &quot;which?&quot; ([judge] &quot;a&quot; &quot;b&quot; &quot;c&quot; &quot;d&quot; &quot;e&quot;) &quot;cheap&quot;))</code></pre>
+<p>Five calls sit in the expensive branch. Only one branch ever runs, so by §14.3 the floor is the condition plus the <em>cheaper</em> branch — <code>2</code>, within budget, accepted. A checker that summed a coproduct would refuse a program that is genuinely within its means, and would push authors away from the construct that actually saves them money.</p>
+<h1>Part IV — The Object Model and the Checker</h1>
+<h2>17. Objects are Rebis expressions</h2>
+<p>A declared type is not a new grammar bolted onto the language; it is an ordinary Rebis expression, read in a position the interpreter would otherwise evaluate. Six shapes are recognized, and every declarable type reduces to one of them, nested arbitrarily:</p>
+<table><thead><tr><th>Written</th><th>Category-theoretic reading</th><th>Notation</th></tr></thead><tbody><tr><td>A</td><td>a plain object — the leaf case</td><td>A</td></tr><tr><td>(-&gt; A B)</td><td>the type of a morphism itself, from A to B — a macro passed by name, unapplied, not a value it has produced</td><td>A → B</td></tr><tr><td>(&lt;- B A)</td><td>the same object, read through §8&#x27;s swap</td><td>A → B</td></tr><tr><td>([Tag] A B)</td><td>a Tag-labeled product of factors — §11&#x27;s structure, reused as a type</td><td>Tag&lt;A, B&gt;</td></tr><tr><td>(* Tag A)</td><td>A, marked by Tag — a qualified object</td><td>Tag A</td></tr><tr><td>(.. (<em> X A) (</em> Y B))</td><td>an n-ary tagged sum — §12&#x27;s structure, reused as a type</td><td>X A + Y B</td></tr><tr><td>(? A)</td><td>a variable, quantified over the declaration it appears in — §20</td><td>?a</td></tr></tbody></table>
+<figure class="full"><img src="assets/37_object_constructors.svg" alt=""><figcaption>The four constructors, each shown as the Rebis syntax it is read from beside the shape it produces, with a fully nested declaration underneath.</figcaption></figure>
+<p>These compose freely, because each is defined recursively in terms of the others. A declaration is not limited to naming two leaves:</p>
+<pre><code>(_ route
+   (-&gt; Incident ([Escalation] Severity Owner))
+   Plan)</code></pre>
+<p><code>route</code> does not take an <code>Incident</code> directly — its domain is itself a function type (a morphism as an object, §7): <code>route</code> takes a <em>worker</em>, one that turns an <code>Incident</code> into an <code>Escalation</code>-tagged pair of <code>Severity</code> and <code>Owner</code>. Two objects are equal only when their entire nested shape agrees: <code>([Escalation] Severity Owner)</code> and <code>([Bundle] Severity Owner)</code> are different objects even though their factors agree, exactly as two differently spelled leaves would be — a tag is part of the type, not decoration on it.</p>
+<p><strong>A fully nested worked example.</strong> Every constructor inside every other one, twice over, in one declaration:</p>
+<pre><code>(_ arbitrate
+   ([Panel]
+     (-&gt; Evidence (* PeerReviewed ([Finding] Claim Confidence)))
+     (-&gt; Evidence (* PeerReviewed ([Finding] Claim Confidence)))
+     (* Certified ([Verdict] Ruling Rationale)))
+   (* Notarized ([Receipt] Signature Timestamp)))</code></pre>
+<p>In notation: <code>arbitrate : Panel⟨(Evidence → PeerReviewed Finding⟨Claim, Confidence⟩), (Evidence → PeerReviewed Finding⟨Claim, Confidence⟩), Certified Verdict⟨Ruling, Rationale⟩⟩ → Notarized Receipt⟨Signature, Timestamp⟩</code>.</p>
+<p><code>arbitrate</code>&#x27;s domain is a <code>Panel</code>-tagged product of three factors: two identical <em>morphisms</em> — reviewer workers, passed bare, by name, unapplied — from <code>Evidence</code> to a <code>PeerReviewed</code>-tagged <code>Finding</code> pair, and one already-produced <code>Certified</code>-tagged <code>Verdict</code> pair. Calling it correctly means passing the two reviewer macros by name and calling the third:</p>
+<pre><code>([(arbitrate)] review review (pre-certify evidence))</code></pre>
+<p><code>[(arbitrate)]</code>, not <code>[arbitrate]</code>: a bare symbol mediator is always a free, deterministic judge and never dispatches to a macro at all, so a mediator that actually synthesizes an answer — rather than choosing unchanged between its branches — is written as a call.</p>
+<p>Changing the <em>second</em> reviewer&#x27;s own declared answer three levels down — <code>Confidence</code> to <code>Certainty</code> — is caught at exactly the one factor that disagrees, buried inside a morphism-type inside a tagged object inside the declared domain&#x27;s own product. The check is structural equality over the whole nested value, not a heuristic over its surface, which is what makes a signature this deep worth writing at all: nothing about a declaration being large hides the one leaf that does not match.</p>
+<p><strong>Reading a signature aloud, mechanically.</strong> Because an object is read recursively from the same four shapes in §17&#x27;s table, decoding one is a mechanical procedure with no ambiguity at any step: look at the outermost form; if it is a bare name, stop, that is a leaf; if it is <code>(-&gt; D C)</code>, recurse into <code>D</code> and <code>C</code> and read the result as &quot;a morphism from ⟨D⟩ to ⟨C⟩&quot;; if it is <code>([Tag] F1 F2 ...)</code>, recurse into each factor and read the result as &quot;a <code>Tag</code>-labeled product of ⟨F1⟩, ⟨F2⟩, ...&quot;; if it is <code>(<em> Tag A)</code>, recurse into <code>A</code> and read the result as &quot;⟨A⟩, marked <code>Tag</code>.&quot; Applying this to <code>arbitrate</code>&#x27;s own domain, one factor at a time: the first factor, <code>(-&gt; Evidence (</em> PeerReviewed ([Finding] Claim Confidence)))</code>, is a morphism form, so it reads as &quot;a morphism from <code>Evidence</code> to ⟨the rest⟩&quot;; the rest is a tagged form, so it reads as &quot;⟨the inner part⟩, marked <code>PeerReviewed</code>&quot;; the inner part is a product form, so it reads as &quot;a <code>Finding</code>-labeled product of <code>Claim</code> and <code>Confidence</code>.&quot; Concatenating the three: &quot;a morphism from <code>Evidence</code> to a <code>PeerReviewed</code>-marked <code>Finding</code>-labeled product of <code>Claim</code> and <code>Confidence</code>&quot; — exactly the notation-column reading given above, produced by four mechanical steps with no step that requires guessing which of the four shapes applies, because the four shapes are syntactically disjoint: a bare name, an arrow, a tagged product, and a qualified object are written with four different leading marks, and none of the four can be mistaken for another.</p>
+<figure class="full"><img src="assets/47_reading_procedure.svg" alt=""><figcaption>The reading procedure as a flowchart: look at the outermost shape, and recurse into exactly one of four disjoint cases. Applied recursively, this is the entire procedure for reading a declared object.</figcaption></figure>
+<p><strong>A second worked example: a tag inside a tag.</strong> <code>arbitrate</code>&#x27;s domain nested a product inside a tag inside a morphism; a signature can equally nest a tag inside a tag, when a value carries two independent qualifications at once rather than one:</p>
+<pre><code>(_ certify-translation
+   (* Reviewed (* MachineDrafted Document))
+   (* Certified (* HumanVerified Document)))</code></pre>
+<p><code>certify-translation</code>&#x27;s domain is <code>Document</code>, marked <code>MachineDrafted</code>, and that whole marked object is <em>itself</em> marked <code>Reviewed</code> — two qualifications stacked, read from the inside out: &quot;a <code>Document</code>, machine-drafted, reviewed.&quot; Its codomain stacks two different qualifications the same way: &quot;a <code>Document</code>, human-verified, certified.&quot; The object <code>(<em> Reviewed (</em> MachineDrafted Document))</code> and the object <code>(<em> Reviewed Document)</code> are different objects even though both are tagged <code>Reviewed</code> at the outermost level, because equality is checked over the </em>entire* nested value — dropping the inner <code>MachineDrafted</code> tag is exactly as real a change to the type as changing the outer one, and the checker draws no distinction between &quot;the outermost qualification changed&quot; and &quot;a qualification three layers down changed&quot;: both are simply two objects that no longer match.</p>
+<h2>18. Declaring a signature, and naming a type</h2>
+<p><code>(_ f A B)</code> declares <code>f : A → B</code>. <code>_</code> is reserved the same way any other structural head is — a program may not define or bind a macro named <code>_</code> — and processing a declaration fires no model call. Its metadata matters: aliases expand in types and pure terms, and character ceilings are enforced when results exist. Deleting declarations can therefore change acceptance or behavior. Undeclared macros still receive inferred types.</p>
+<p>A fourth operand is permitted: <code>(_ f A B MAX)</code>, where <code>MAX</code> is a bare unsigned integer, declares a character ceiling on <code>f</code>&#x27;s own answer, orthogonal to its categorical shape — a resource constraint on the implementation, not a fact about <code>f</code>&#x27;s type. Unlike the shape check, a length ceiling cannot be verified ahead of time (an answer&#x27;s length is not knowable before the answer exists), so it is checked once an answer has actually been produced: within budget, nothing changes; over budget, the answer is treated as declined rather than truncated, because inventing a shortened form of a model&#x27;s own words at an arbitrary character boundary is exactly the kind of manufactured answer this system otherwise refuses to produce.</p>
+<h3>18.1 Naming a type: aliases</h3>
+<p>A signature&#x27;s operand count is what says which kind of declaration it is. Three operands declare a morphism. <strong>Two</strong> declare a <strong>type alias</strong>:</p>
+<pre><code>(_ CodedCase (* Coded ([Case] Narrative ([Reaction] Term Seriousness))))</code></pre>
+<p><code>CodedCase</code> now stands for that object anywhere a type is read. No new head and no grammar change were needed to tell the two apart — <code>(_ f A B)</code> says what <code>f</code> consumes and answers, <code>(_ Name TYPE)</code> says that <code>Name</code> <em>is</em> <code>TYPE</code>, and the arity is unambiguous.</p>
+<p>Aliases are <strong>transparent</strong>, not nominal. The alias and the type it names are the <em>same object</em>: a macro declared over <code>CodedCase</code> composes with one declared over the written-out form, in either direction, and no conversion exists or is needed. This is deliberate — a nominal alias would create new distinctions, and the reason to name a type here is to stop repeating it, not to make it incompatible with itself. (Making an alias opaque is a different feature, and §23 lists it among the things not built.)</p>
+<p>They nest, including through arrows, which is where they pay for themselves:</p>
+<pre><code>(_ ScoredCause (* Scored ([Causality] Score Rationale)))
+(_ Method      (-&gt; CodedCase ScoredCause))</code></pre>
+<p><code>Method</code> names a <em>morphism type</em> — the higher-order case of §17 — so a declaration whose domain is a product of two methods and a case reads as <code>([Assessment] Method Method CodedCase)</code> rather than as twenty-odd lines of nested constructors. §31 shows the same system written both ways.</p>
+<p>Diagnostics fold back through aliases at every depth, so what a reader wrote is what a reader is shown. The fold is by exact shape, which produces a useful asymmetry: an object that <em>is</em> the alias prints as the alias, and one that has drifted from it prints expanded, at the leaf where it drifted (§31.5).</p>
+<p>A self-referential alias — <code>(_ Loop (<em> Wrap Loop))</code> — is refused rather than expanded forever. Rebis&#x27;s object grammar has no fixed-point operator, so a recursive type has no meaning here to give it; a recursive </em>shape<em> is modelled with <code>(.. (</em> Tag A) ...)</code> over finite variants instead.</p>
+<h2>19. Totality: every expression has a type</h2>
+<p>An earlier form of this checker assigned types only where a declaration supplied one, and left everything else untyped. &quot;Untyped&quot; there meant <em>unchecked</em>: an undeclared stage in the middle of a chain made the chain&#x27;s own type unknowable, and the checker fell silent from that point on. The silence was indistinguishable from success, which is the worst property a checker can have.</p>
+<p>The judgment is now <strong>total</strong>. Every expression receives a type. Where a type is not yet determined, the checker writes a fresh <strong>unification variable</strong> rather than a blank:</p>
+<pre><code>(_ step X Measurement)
+(_ f Built Verdict)
+(~ f (built) (-&gt; (step) (wrap &quot;judge&quot;)))</code></pre>
+<p><code>wrap</code> is a host builtin the checker cannot see into. Under the old reading the chain went dark at <code>wrap</code> and <code>f</code>&#x27;s promise went unchecked. Now <code>wrap</code> receives a variable <code>?a → ?b</code>; composing <code>step</code> into it binds <code>?a</code> to <code>Measurement</code>; checking <code>f</code>&#x27;s body against its declared codomain binds <code>?b</code> to <code>Verdict</code>. Nothing is asserted that was not derived, and the chain is checked <em>through</em> the unknown rather than stopping at it.</p>
+<p>A fresh variable can never produce a false positive. It carries no commitment, so it cannot conflict with anything; it can only be filled in. Totality therefore strictly increases coverage without increasing risk — the property that made the change safe to make against an existing corpus.</p>
+<h3>19.1 One root cause, one diagnostic</h3>
+<p>Totality creates a hazard. If every stage has a type, a single bad boundary early in a chain will conflict with the next stage, and the next, and the next — and one mistake will be reported four times.</p>
+<p>The checker uses the standard remedy: an <strong>error object</strong>. A failed unification is reported once and yields <code>Error</code>, which unifies silently with everything thereafter. The mistake is announced at its origin; the stages downstream of it, which are now carrying the error, stay quiet.</p>
+<pre><code>(_ f A B) (_ g X C) (_ h C D) (_ k D E)
+(-&gt; (f 1) (g 2) (h 3) (k 4))</code></pre>
+<p><code>f</code> answers <code>B</code>; <code>g</code> consumes <code>X</code>. One diagnostic, at that boundary. Without the error object this program reports three, and a reader has to work out which was the cause and which were consequences.</p>
+<h3>19.2 Wrappers are read through</h3>
+<p>An effort rung, a model binding, a context prefix, an invariant, a dream: none of these change <em>what</em> an expression answers, only how it is run. Each therefore passes its body&#x27;s type through unchanged. This is what allows a declared macro whose real work sits inside <code>(: low …)</code> to be checked against its own promise, rather than disappearing behind the wrapper.</p>
+<h2>20. Inference and generality</h2>
+<p>A macro with no declaration is no longer invisible. The checker infers a signature for it from its own body.</p>
+<pre><code>(_ g Verdict Report)
+(~ g (x) &quot;g&quot;)
+(~ f (x) (g x))</code></pre>
+<p><code>f</code> is never declared. Its body calls <code>g</code>, whose codomain is <code>Report</code>, so <code>f</code>&#x27;s codomain is solved to <code>Report</code>, and a later composition placing <code>f</code>&#x27;s answer into a stage that consumes something else is caught — with no <code>_</code> line written for <code>f</code> at all.</p>
+<h3>20.1 Typing a macro&#x27;s parameters</h3>
+<p>Inference of a <em>codomain</em> needs only a body. Inference of a <strong>domain</strong> needs the body&#x27;s parameters to mean something, and that takes a rule.</p>
+<p><strong>One parameter</strong> is bound to the macro&#x27;s own domain — the same identification §17&#x27;s call check already makes from the caller&#x27;s side. With it, <code>(~ f (x) &#x27;(g ,x))</code> where <code>g : Verdict → Report</code> solves <code>f</code> to <code>Verdict → Report</code>; without it, <code>f</code>&#x27;s domain stays an unconstrained variable and &quot;inference&quot; infers half a type.</p>
+<p><strong>Several parameters</strong> bind positionally against a product domain of matching arity. A parameter list is an ordered tuple of what a macro is handed, which is what <code>[]</code>&#x27;s product shape already describes — so the same constructor serves twice, once for a mediator&#x27;s branches and once for a parameter list:</p>
+<pre><code>(_ std-gate ([Gate] Topic (? A)) (? A))
+(~ std-gate (topic work) &#x27;([,topic] ,work))</code></pre>
+<p>Call sites are checked the same way, naming the position that disagrees. Without this rule every multi-parameter macro is untypeable, which is most of any structural library.</p>
+<p><strong>Which channel a domain describes.</strong> Rebis feeds a macro two ways — arguments, substituted into the body, and routed input, handed over by an arrow — and they are not the same channel. Most macros use one or the other. Some use both differently, and for those a single domain cannot describe both. An effort rung is the clearest case: <code>(~ l-considered (work) &#x27;(: high ,work))</code> answers whatever <code>work</code> answers and ignores what is routed in, so declaring it <code>(? A) → (? A)</code> claims the <em>routed</em> value is the answer and refuses every composition that passes through it.</p>
+<p>So the shape of the domain says which channel it describes. A plain domain is what the macro consumes, by whichever channel, and an arrow into it is checked against it. A domain that is a product of the macro&#x27;s own arity describes the parameter list, and leaves routed input free — at arity one as much as at arity three, which is what makes <code>(_ l-considered ([Rung] (? A)) (? A))</code> expressible. An inferred domain is read the same way, because the solver solved it from parameter use and had nothing else to go on; only a hand-written plain domain is a claim about what an arrow may deliver. Codomains are unaffected either way.</p>
+<p>This is also what lets an arrow be used for plain sequencing — three stages that each name their own subject and are chained to run in order — without the checker inventing a dataflow claim nobody made.</p>
+<p>A mediator is unaffected: it takes one parameter, the gathered reports, while declaring a product over its <em>branches</em>, so the arities do not match and the whole-domain rule applies instead.</p>
+<p>One subtlety keeps this honest. A parameter is <em>syntax substituted</em> at each call site, so <code>&#x27;(-&gt; (a ,x) (b ,x))</code> legitimately hands one argument to two stages that consume different objects. A conflict there is not the author&#x27;s mistake — it is inference discovering the parameter is used at two types — so a bare parameter argument is unified but never reported on. The first use solves the domain; a genuine disagreement still surfaces at the composition or conditional that owns it.</p>
+<h3>20.2 Dependency order</h3>
+<p>Solving is done <strong>callees before callers</strong>. The checker builds the call graph over macro definitions, computes strongly connected groups, and solves callee groups before their callers. Recursive members share monomorphic constraints until their group is solved, then generalize together while excluding variables free in the outer environment.</p>
+<p>This removes a defect that single-pass inference otherwise has: source order deciding the outcome. A macro used in a composition <em>before</em> its own definition appears would otherwise have its variables bound by that first use rather than by its body, and the same program would check differently depending on where its definitions were written. Recursive types are solved as a group; recursive cost back-edges contribute a zero floor rather than claiming an upper bound on recursion.</p>
+<figure class="full"><img src="assets/57_solving_order.svg" alt=""><figcaption>Solving in dependency order. Callees are solved and generalized before any caller is considered, so source order never decides what gets inferred.</figcaption></figure>
+<h3>20.3 Generality</h3>
+<p>A declaration may quantify over an object:</p>
+<pre><code>(_ echo (? A) (? A))
+(~ echo (x) x)</code></pre>
+<p><code>echo</code> consumes and answers the same object, whatever it is. <code>(? A)</code> is scoped to the declaration it appears in: two uses of <code>(? A)</code> inside one declaration name the same variable, and another declaration&#x27;s <code>(? A)</code> is unrelated even if it reuses the letter.</p>
+<p>Every <em>use</em> of a general signature is checked against a <strong>fresh instantiation</strong> of its variables. Two compositions may therefore use <code>echo</code> at two different concrete objects without either constraining the other:</p>
+<pre><code>(echo (produce-number 1))   ; A is Number here
+(echo (produce-report 1))   ; A is Report here, independently</code></pre>
+<p>This is let-polymorphism in its ordinary sense — generalization at the binding, instantiation at each use — and not the unrestricted polymorphism of System F. A variable is generalized where a declaration is written; it is never left free inside a body.</p>
+<p>Generality still constrains. <code>echo</code>&#x27;s single variable ties its domain to its codomain, so a chain that feeds it a <code>Number</code> and then routes its answer into a stage consuming <code>Report</code> is a genuine mismatch and is reported as one. A general type is a promise about a <em>relationship</em>, not an absence of one.</p>
+<p><strong>A quantified variable is rigid where its definition is checked.</strong> This is the other half of let-polymorphism, and omitting it costs the whole discipline. <code>(? A)</code> means &quot;the caller picks&quot; at a use site and &quot;this body works for every choice&quot; at the definition site, and the two readings pull in opposite directions: a use needs a solvable hole, a definition needs something the body cannot solve. Instantiating freshly in both places lets a body <em>choose</em>, and a body that chooses has not implemented the promise:</p>
+<pre><code>(_ double Number Number)
+(_ ident (? A) (? A))
+(~ ident (x) (double x))       ; refused</code></pre>
+<p>Skolemizing the declared variables while checking the definition — holding them rigid, so they unify with themselves and nothing else — is what makes the promise a promise. Without it this program was accepted, and the substitution the body produced was then read back over the declaration, so the checker reported <code>ident : Number → Number</code>. The declaration a reader sees is now the declaration the author wrote, unconditionally; a solved substitution describes one body and is never mistaken for the contract every caller was given.</p>
+<p>Inferred signatures are generalized by the same rule as declared ones. There is no second class of inferred type: what a declaration buys is not checkability, which inference already provides, but the ability to state a promise the body has not yet earned — and, per §16, to attach a price to it.</p>
+<h2>21. What the checker guarantees</h2>
+<figure class="full"><img src="assets/40_checker_architecture.svg" alt=""><figcaption>Resolve declarations, infer macro groups and check compositions before execution. Static checking performs local work even without explicit signatures.</figcaption></figure>
+<p>Four effectful shapes are checked against declared and inferred signatures:</p>
+<ol>
+<li><strong>Sequential composition</strong>, <code>(-&gt; a b)</code> (and <code>(&lt;- b a)</code>, read through</li>
+<p>§8&#x27;s swap): the object <code>a</code> answers with must equal the object <code>b</code> consumes.</p>
+<li><strong>Product composition</strong>, <code>[]</code> (§11): each branch&#x27;s own answer is checked</li>
+<p>against the corresponding factor of the mediator&#x27;s declared domain, in source order, and the branches are required to agree on what they <em>consume</em>, since a product hands every branch the same input. The square answers <code>X → C</code> for that common input <code>X</code> — not the mediator&#x27;s product domain, which is what the square hands the mediator rather than what it asks a caller for. A mediator declared over a different arity than it was actually given branches is reported before any branch&#x27;s own type is examined. The square as a whole also carries a type of its own for whatever composes it further: a declared mediator&#x27;s codomain is exactly what leaves the square, so a <code>-&gt;</code> placed immediately after a <code>[]</code> is checked against what the mediator actually promised, the same as any other two composed stages.</p>
+<li><strong>Conditional agreement</strong>, <code>%</code> (§12): the two branches are checked</li>
+<p>against <em>each other</em> — both codomains must agree (what every case answers, since only one of them ever runs) and both domains must agree (what every case consumes) — rather than against a declaration attached to <code>%</code> itself, because there is no mediator here to declare a domain against, only two cases that must make the same promise.</p>
+<li><strong>A definition against its own promise.</strong> Given <code>(_ f A B)</code> and its</li>
+<p>definition, if the definition&#x27;s own body has a knowable type, that type&#x27;s codomain must actually be <code>B</code>: a macro declared to answer <code>Verdict</code> whose body composes through to something structurally <code>Report</code>-shaped is caught at its own definition, the same way a bad call site is — a definition that cannot deliver what it declared is exactly as real a mismatch as a call that violates someone else&#x27;s declaration.</p>
+</ol>
+<p>The last stage determines a composition&#x27;s result type. An undeclared macro with a visible body is inferred; wrappers propagate their body&#x27;s type, and unknown leaves introduce inference variables rather than disabling checking. <code>=</code> binds one inferred value type within its body and restores a shadowed binding on exit. <code>(.)</code> propagates its input type. A bare macro name denotes its morphism type, while a call denotes the result of applying that macro.</p>
+<h2>22. Enforcement</h2>
+<p>The check runs automatically before orchestration starts model work, and a violation refuses the run outright — zero firings, no partial answer — rather than reporting the mismatch alongside whatever the program managed to produce before the checker was consulted.</p>
+<pre><code>(
+  (_ classify Incident Severity)
+  (_ triage    Severity Plan)
+  (~ classify (report) (-&gt; report &quot;What severity is this?&quot;))
+  (~ triage (severity) (-&gt; severity &quot;What is the response plan?&quot;))
+  (-&gt; (classify &quot;disk full on db-3&quot;) (triage &quot;...&quot;)))</code></pre>
+<p>If <code>triage</code>&#x27;s declared domain disagreed with <code>classify</code>&#x27;s declared codomain, running this program refuses outright, before the first prompt ever reaches a model: zero firings, no output, one diagnostic naming both sides of the disagreement.</p>
+<p>A program without <code>_</code> declarations is still inferred and can be rejected for inconsistent uses, wrong arity or invalid <code>__</code> terms. Checking makes no model calls, but performs bounded local work.</p>
+<h2>23. Pure kernel and implementation limits</h2>
+<h3>23.1 Closed categorical terms and equality</h3>
+<p><code>(__ T t)</code> checks and evaluates a closed pure term. <code>(__ T left right proof)</code> checks an equation and returns <code>(__ 1 (.))</code>. No model or host call is permitted inside this kernel. Aliases declared by <code>_</code>, including imported aliases, expand before checking; host macro substitution cannot capture core binders or tags.</p>
+<table><thead><tr><th>Type or term</th><th>Role inside <code>__</code></th></tr></thead><tbody><tr><td><code>0</code>, <code>1</code>, <code>$</code>, <code>(? A)</code></td><td>empty, unit, text and parametric types</td></tr><tr><td><code>(.)</code>, <code>&quot;text&quot;</code></td><td>unit and literal text values</td></tr><tr><td><code>([Tag] a b)</code> / <code>(.&lt; i p)</code></td><td>product introduction / zero-based projection</td></tr><tr><td><code>(* Tag a)</code> / <code>(.&gt;&gt; a)</code></td><td>tagged wrapper introduction / elimination</td></tr><tr><td><code>(.: x A body)</code> / <code>(.:: f a)</code></td><td>function abstraction / application</td></tr><tr><td><code>(.&gt; S Tag a)</code></td><td>injection into tagged sum <code>S</code></td></tr><tr><td><code>(.. s ([Tag] x body) ...)</code></td><td>exhaustive elimination with payload binders</td></tr><tr><td><code>(.0 A impossible)</code></td><td>elimination from the empty type</td></tr></tbody></table>
+<pre><code>(_ Result (.. (* Ok $) (* Failed 1)))
+(__ $ (.. (.&gt; Result Ok &quot;answer&quot;)
+          ([Ok] value value)
+          ([Failed] unused &quot;unavailable&quot;)))</code></pre>
+<p>This checks and returns literal text without asking a model. Tags must be unique; every declared variant must have exactly one case. Branch payloads and outputs are checked structurally. Model prose carrying a named <code>Result</code> contract is not itself a value constructed by <code>.&gt;</code>.</p>
+<pre><code>(__ (-&gt; ([Pair] A B) ([Pair] A B))
+    (.: p ([Pair] A B) ([Pair] (.&lt; 0 p) (.&lt; 1 p)))
+    (.: p ([Pair] A B) p)
+    (..))</code></pre>
+<p>This certificate checks product eta. Certificate forms are <code>(.)</code> for reflexivity, <code>(..)</code> for supported beta/eta or initial/terminal uniqueness, <code>(.&lt; proof)</code> for symmetry, <code>(.&gt; middle first second)</code> for transitivity and <code>(. proof ...)</code> for congruence. Endpoints and intermediate terms are typed. Function, product, wrapper and sum equations include contextual sum eta; certificates supply explicit equational reasoning beyond normalization.</p>
+<p>The kernel uses capture-avoiding de Bruijn substitution and a shared budget of 200,000 work units with depth 128. Work includes expanded types, environment copies, and 64-byte blocks of text and labels. Exhaustion is a diagnostic, not a proof of inequality. Alias reads additionally have depth 128 and 16,384 work units. The implementation provides a bicartesian closed equational calculus, not automatic proof search or a formally verified metatheory.</p>
+<h3>23.2 Offline module checking</h3>
+<p><code>kaos rebis check FILE</code> resolves top-level imports and their dependencies, includes their declarations and checks the merged program without executing terms. Missing, unreadable, malformed, cyclic or excessive imports fail; resolution uses a fresh cache and at most 64 distinct loads. The Rust API is <code>resolve_modules_checked</code>, followed by <code>typecheck</code> on success. The older <code>resolve_modules</code> API and standalone <code>rebis typecheck</code> use best-effort resolution; standalone <code>rebis check</code> is only a parser check.</p>
+<p>Kaos&#x27;s budget and generation-guard diagnostics remain source-local, because imported macro templates may rely on their caller&#x27;s context. These are advisory at runtime, but diagnostics make the offline command exit nonzero.</p>
+<p>Loki&#x27;s <code>loki check</code> validates host capabilities and all Rebis sources through the same selected binary used by its runtime. It tests that an invalid core term and an imported contract mismatch are rejected, then checks the source tree. Repairs and diagnostics share that path. Conversation inputs and stage subjects use <code>Topic</code>; stages that skip with <code>nothing</code> preserve input and are inferred without an unconditional <code>Reading</code> promise.</p>
+<h3>23.3 Boundaries</h3>
+<ul>
+<li>Type equality is structural with transparent aliases; isomorphisms do not</li>
+<p>become implicit coercions. Sum equality is by distinct label, independent of declaration order.</p>
+<li>Macro polymorphism is rank one, with recursive dependency groups solved</li>
+<p>together. There are no dependent or higher-kinded types or polymorphic recursion.</p>
+<li>Named model contracts do not prove truth, provenance or protocol compliance.</li>
+<p>Context selections retain runtime provenance, but their types do not prove relevance or evidence quality.</p>
+<li>Pure equations do not justify rearranging stateful calls, active invariants,</li>
+<p>generated programs or model-mediated squares. <code>%</code> does not prove tag coverage, and <code>^</code> does not provide a typed dagger.</p>
+<li>Cost floors can refute a ceiling; they cannot certify it. Runtime budgets</li>
+<p>remain the actual limits on model calls and expansion.</p>
+</ul>
+<figure class="full"><img src="assets/48_correspondence_summary.svg" alt=""><figcaption>Implemented structure and its limits: structural contracts, the pure categorical kernel, and separate runtime budgets.</figcaption></figure>
+<p>Part V applies the effectful contracts in eight worked systems. Their domain names describe interfaces, not verified claims about the model&#x27;s conclusions.</p>
+<h1>Part V — Scaling Up: Eight Worked Systems</h1>
+<p>The eight systems in this Part are ordered by which categorical structure each one exercises, not by size: System A uses only sequential composition, System B introduces the product, System C introduces the coproduct, System D introduces a higher-order signature whose domain is itself a function type, Systems E and F each combine two of the preceding structures into one pipeline, at the seam where one structure&#x27;s output becomes another&#x27;s input, and System G shows the same coproduct rule applied twice, nested, to reach three cases from a construct that is only ever binary, and System H puts every one of these into a single regulated pipeline whose deepest declaration nests five constructors. Each is a complete, runnable Rebis program in its own right — parser-checked as part of this paper&#x27;s own build, the same way every other listing in it is — not a fragment isolating one line of syntax.</p>
+<p>Each system is also <strong>priced</strong>. Part III established that a Rebis type has two components, and the systems below exercise both: what each morphism promises, and what reaching it provably costs. Systems B and C are the pair to compare — structurally dual, and dual in their bills for exactly the reason §14 gives.</p>
+<figure class="full"><img src="assets/50_seven_systems_overview.svg" alt=""><figcaption>Seven systems, seven categorical shapes: four base structures, two combinations of them, and one depth extension — the whole of Part V at a glance, before working through each one in full.</figcaption></figure>
+<h2>24. System A — a sequential pipeline: incident triage</h2>
+<p>The simplest categorical shape a type system can check is a straight chain: an object flows through a sequence of morphisms, each one&#x27;s codomain matching the next one&#x27;s domain.</p>
+<pre><code>(
+  (_ classify Report Severity)
+  (_ triage Severity Plan)
+  (_ dispatch Plan Assignment)
+
+  (~ classify (report)
+    &#x27;(-&gt; ,report
+         &quot;Read the report above. Classify its severity as exactly one 
+          word: CRITICAL, HIGH, MEDIUM, or LOW.&quot;))
+
+  (~ triage (severity)
+    &#x27;(-&gt; ,severity
+         &quot;Given this severity, name the response plan: who is paged, 
+          what the first action is, and the time budget before 
+          escalation.&quot;))
+
+  (~ dispatch (plan)
+    &#x27;(-&gt; ,plan
+         &quot;Turn this plan into one assignment: a named owner, a first 
+          concrete action, and a deadline.&quot;))
+
+  (~ triage-incident (report)
+    &#x27;(-&gt; (classify ,report) (triage) (dispatch)))
+)</code></pre>
+<p>Three objects — <code>Report</code>, <code>Severity</code>, <code>Plan</code>, <code>Assignment</code> — and three declared morphisms chain them: <code>classify : Report → Severity</code>, <code>triage : Severity → Plan</code>, <code>dispatch : Plan → Assignment</code>. <code>triage-incident</code> composes all three directly; its own type, <code>Report → Assignment</code>, is not declared but is exactly what the chain&#x27;s first domain and last codomain already fix, and if it <em>were</em> declared, the checker would verify the body delivers precisely that (§21, item 4).</p>
+<p>Breaking the chain — declaring <code>dispatch</code>&#x27;s domain as <code>Directive</code> rather than <code>Plan</code> — is caught at the one boundary that disagrees: <code>triage</code> answers <code>Plan</code>, <code>dispatch</code> consumes <code>Directive</code>, and the two composed stages do not name the same object. Nothing about the rest of the chain needs to be examined to find it; the mismatch is local to the one boundary where it actually occurs, which is the property associativity (§8) gives a category for free — a chain&#x27;s correctness decomposes into checking each adjacent pair once, never the whole chain&#x27;s history at once.</p>
+<h2>25. System B — a product: an editorial review board</h2>
+<p>A product-shaped system converges <em>independent</em> branches through one mediator — §11&#x27;s structure, applied to a domain where the independence is the entire point: three reviewers must not see each other&#x27;s drafts before a decision is made.</p>
+<pre><code>(
+  (_ legal-review Manuscript Clearance)
+  (_ style-review Manuscript Notes)
+  (_ fact-review Manuscript Corrections)
+  (_ editorial-board ([Board] Clearance Notes Corrections) Decision)
+
+  (~ legal-review (draft)
+    &#x27;(-&gt; ,draft
+         &quot;Read for legal exposure only. Report CLEARED or the specific 
+          liability concern.&quot;))
+
+  (~ style-review (draft)
+    &#x27;(-&gt; ,draft
+         &quot;Read for house style only. Report the changes needed, or NONE.&quot;))
+
+  (~ fact-review (draft)
+    &#x27;(-&gt; ,draft
+         &quot;Read for factual accuracy only. Report each claim that needs a 
+          source, or NONE.&quot;))
+
+  (~ editorial-board (findings)
+    &#x27;(-&gt; ,findings
+         &quot;Given the legal clearance, the style notes, and the fact-check 
+          findings above, decide: PUBLISH, REVISE, or REJECT — and one 
+          sentence why.&quot;))
+
+  (~ decide (draft)
+    &#x27;([(editorial-board)]
+      (legal-review ,draft) (style-review ,draft) (fact-review ,draft)))
+)</code></pre>
+<p><code>editorial-board</code>&#x27;s domain is a <code>Board</code>-tagged product of exactly three factors, in the order the three branches supply them: <code>Clearance</code>, <code>Notes</code>, <code>Corrections</code>. <code>decide</code> calls all three reviewers on the <em>same</em> draft, each reading its own snapshot in isolation — the legal reviewer never sees the style notes, the fact-checker never sees the legal concern — and hands all three answers to <code>editorial-board</code> as one call.</p>
+<p>Swapping two reviewers&#x27; positions — passing <code>(fact-review draft)</code> before <code>(style-review draft)</code> — is caught immediately as a factor mismatch: the second branch now answers <code>Corrections</code> where the mediator&#x27;s domain declares <code>Notes</code> at that position, even though every individual reviewer&#x27;s own signature is unchanged. This is the practical weight of §11&#x27;s &quot;in source order&quot;: a product&#x27;s factors are positional, and the type system enforces the position, not merely the presence, of each one.</p>
+<p>Adding a fourth reviewer without updating <code>editorial-board</code>&#x27;s own declaration is caught as an arity mismatch — a product declared over three factors given four branches — reported before any branch&#x27;s own answer is even examined, because there is no candidate factor to check a fourth branch against.</p>
+<p><strong>What it costs.</strong> Three reviewers, each firing at least once, plus the mediator&#x27;s own synthesis: by §14.2 the floor is the sum, and every run pays all of it. This is the honest price of a product, and it is not reducible — convening a board means convening the whole board. A declaration may say so out loud, and be held to it:</p>
+<pre><code>(_ editorial-board ([Board] Notes Notes Notes) Decision * 4)</code></pre>
+<p>Compare System C.</p>
+<h2>26. System C — a coproduct: a moderation pipeline</h2>
+<p>A coproduct-shaped system is the dual of System B: instead of converging independent branches, it commits to exactly one of two mutually exclusive cases, and both cases must honor the same promise to whatever reads the result next. It is also the dual of System B in what it spends, and for the same reason — the board pays for every member, the moderator pays for one verdict.</p>
+<pre><code>(
+  (_ screen Post Signal)
+  (_ auto-resolve Signal Outcome)
+  (_ escalate-to-human Signal Outcome)
+  (_ moderate Post Outcome)
+
+  (~ screen (post)
+    &#x27;(-&gt; ,post
+         &quot;Score this post&#x27;s policy risk. Answer with only the digit 1 
+          for clearly violating, or 0 for anything else, including 
+          borderline cases.&quot;))
+
+  (~ auto-resolve (signal)
+    &#x27;(-&gt; ,signal
+         &quot;The automated screen found no clear violation. Write the 
+          OUTCOME: PUBLISHED, and nothing else.&quot;))
+
+  (~ escalate-to-human (signal)
+    &#x27;(-&gt; ,signal
+         &quot;The automated screen flagged a clear violation. Write the 
+          OUTCOME: QUEUED FOR REVIEW, and the one sentence a human 
+          reviewer needs to start from.&quot;))
+
+  (~ moderate (post)
+    &#x27;(= risk (screen ,post)
+        (% risk
+           (escalate-to-human risk)
+           (auto-resolve risk))))
+)</code></pre>
+<p>Both <code>auto-resolve</code> and <code>escalate-to-human</code> are declared <code>Signal → Outcome</code> — the shared codomain every reader of <code>moderate</code>&#x27;s result is written against, regardless of which branch actually ran. This is exactly §12&#x27;s requirement: <code>moderate</code>&#x27;s own caller does not know, and must not need to know, which of the two cases fired, only that whichever one did answered with an <code>Outcome</code>.</p>
+<p>Declaring <code>escalate-to-human</code>&#x27;s codomain as <code>ReviewTicket</code> instead of <code>Outcome</code> — a real, easy mistake, since a human-escalation path often <em>is</em> shaped differently in a first draft — is caught as a coproduct disagreement: the two cases of <code>moderate</code>&#x27;s own <code>%</code> no longer answer the same object, and the diagnostic names both objects and which branch produces which, exactly the shape §21 item 3 describes. The mismatch is caught at <code>moderate</code>&#x27;s own definition, before anything downstream that reads its result has a chance to be handed a <code>ReviewTicket</code> where it expected an <code>Outcome</code>.</p>
+<p><strong>What it costs.</strong> Here the contrast with System B is exact. <code>moderate</code> always pays for its own risk assessment, then for exactly one of the two outcomes — never both. By §14.3 its floor is the condition plus the <em>cheaper</em> branch, so a deliberately expensive human-escalation path costs the declaration nothing:</p>
+<pre><code>(_ moderate Signal Outcome * 2)</code></pre>
+<p>Five model calls could sit inside <code>escalate-to-human</code> and this ceiling would still hold, because escalation is the branch that may never run. The board of System B has no such relief: every reviewer it declares, it pays for. Two systems, the same size on the page, priced differently by which categorical shape they are — which is the whole of §14 in one comparison.</p>
+<h2>27. System D — higher-order morphisms: a retry router</h2>
+<p>The systems so far declare domains and codomains that are plain objects. Rebis&#x27;s object grammar (§17) also reads <code>(-&gt; A B)</code> as a domain or codomain in its own right — the type of a morphism, passed as a value rather than called — and a system that genuinely needs this is one whose behavior is parameterized by <em>which strategy</em> to use, not merely by which data to process.</p>
+<pre><code>(
+  (_ attempt Task Result)
+  (_ recover-with-backoff (-&gt; Task Result) Task)
+  (_ recover-with-fallback (-&gt; Task Result) Task)
+  (_ run-with-recovery (-&gt; (-&gt; Task Result) Task) Result)
+
+  (~ attempt (task)
+    &#x27;(-&gt; ,task
+         &quot;Attempt this task exactly as given. Report SUCCEEDED with the 
+          result, or FAILED with the reason.&quot;))
+
+  (~ recover-with-backoff (worker)
+    &#x27;(-&gt; ,worker
+         &quot;The attempt above failed. Wait, then produce the SAME task, 
+          unchanged, ready to attempt again.&quot;))
+
+  (~ recover-with-fallback (worker)
+    &#x27;(-&gt; ,worker
+         &quot;The attempt above failed twice. Produce a reduced-scope 
+          version of the task that trades completeness for a higher 
+          chance of succeeding.&quot;))
+
+  (~ run-with-recovery (recovery)
+    &#x27;(-&gt; ,recovery
+         (l-do &quot;Run attempt on the current task. If it fails, call the 
+                given recovery strategy on it to produce the next task, 
+                and try again, up to three times.&quot;)))
+
+  (~ run (task)
+    &#x27;(run-with-recovery recover-with-backoff task))
+)</code></pre>
+<p><code>run-with-recovery</code>&#x27;s domain is <code>(-&gt; (-&gt; Task Result) Task)</code> — a morphism whose <em>own</em> domain is itself a morphism type: it takes a recovery <em>strategy</em>, which is itself a function from a failed worker to a retried <code>Task</code>, and answers a <code>Result</code>. <code>recover-with-backoff</code> and <code>recover-with-fallback</code> are both declared <code>(-&gt; Task Result) → Task</code> — each is a valid strategy, interchangeable at <code>run-with-recovery</code>&#x27;s call site precisely because they share that one signature — and <code>run</code> picks <code>recover-with-backoff</code> by name, passing the <em>macro itself</em>, unapplied, as the value: a bare reference to a declared macro types as that macro&#x27;s own signature (§21&#x27;s closing point), which is what makes <code>recover-with-backoff</code> a legal value in a domain position that declares a function type, rather than something that must first be called.</p>
+<p>Passing <code>attempt</code> itself where <code>run-with-recovery</code> expects a recovery strategy — an easy mistake, since both are plausible-sounding &quot;task handlers&quot; — is caught as a mismatch between morphism types: <code>attempt</code> is declared <code>Task → Result</code>, but the domain position declares <code>(-&gt; Task Result) → Task</code>, a strategy that itself <em>consumes</em> something already shaped like <code>attempt</code>&#x27;s own signature and <em>produces</em> a <code>Task</code>, not a <code>Result</code>. The two arrow types disagree at exactly the depth the mistake was made, structurally, the same way §17&#x27;s hypercomplex example is caught three levels down.</p>
+<h2>28. System E — combining structures: a deployment pipeline</h2>
+<p>The four systems so far — A through D — each isolate one categorical structure. A real pipeline usually needs more than one at once, and the interesting question is what happens at the <em>seam</em> between two structures — where a product&#x27;s codomain becomes a coproduct&#x27;s domain.</p>
+<figure class="full"><img src="assets/46_combining_structures.svg" alt=""><figcaption>Two structures, one seam: a product&#x27;s mediator settles on one object, which becomes the shared domain both cases of a coproduct are declared to consume.</figcaption></figure>
+<pre><code>(
+  (_ unit-tests Build Signal)
+  (_ integration-tests Build Signal)
+  (_ smoke-tests Build Signal)
+  (_ test-report ([Suite] Signal Signal Signal) Verdict)
+  (_ deploy Verdict Outcome)
+  (_ rollback Verdict Outcome)
+
+  (~ unit-tests (build)
+    &#x27;(-&gt; ,build &quot;Run the unit suite against this build. Report PASS or the first failing test.&quot;))
+  (~ integration-tests (build)
+    &#x27;(-&gt; ,build &quot;Run the integration suite. Report PASS or the first failing scenario.&quot;))
+  (~ smoke-tests (build)
+    &#x27;(-&gt; ,build &quot;Run the smoke suite against a staging deploy. Report PASS or what broke.&quot;))
+
+  (~ test-report (results)
+    &#x27;(-&gt; ,results &quot;Given the three suite results above, decide READY or BLOCKED, and one line why.&quot;))
+
+  (~ deploy (verdict)
+    &#x27;(-&gt; ,verdict &quot;Promote this build to production. Report the release tag.&quot;))
+  (~ rollback (verdict)
+    &#x27;(-&gt; ,verdict &quot;Do not promote. Report which suite blocked it and who it is assigned to.&quot;))
+
+  (~ ship (build)
+    &#x27;(= verdict
+        ([(test-report)]
+         (unit-tests ,build) (integration-tests ,build) (smoke-tests ,build))
+        (% verdict (deploy verdict) (rollback verdict))))
+)</code></pre>
+<p><code>test-report</code>&#x27;s domain is a <code>Suite</code>-tagged product of three <code>Signal</code> factors — System B&#x27;s structure, unchanged. Its codomain, <code>Verdict</code>, is exactly the object both <code>deploy</code> and <code>rollback</code> are declared to consume — System C&#x27;s structure, unchanged — so the product&#x27;s output <em>is</em> the coproduct&#x27;s input, and <code>ship</code> composes both structures through the one shared object at the seam.</p>
+<p>The seam is also where a new class of mistake becomes possible that neither System B nor System C could exhibit alone: declaring <code>rollback</code>&#x27;s domain as <code>Signal</code> instead of <code>Verdict</code> — plausible, since <code>rollback</code> also reads suite signals in its own prompt text — is caught not as a product mismatch (all three suites still answer their declared <code>Signal</code>) and not as an isolated coproduct mismatch either, but as a disagreement between <code>deploy</code> and <code>rollback</code>&#x27;s own two cases: one consumes <code>Verdict</code>, the other <code>Signal</code>, and <code>%</code>&#x27;s two branches no longer agree on what they each consume, exactly where the two structures actually meet.</p>
+<h2>29. System F — combining structures: a coproduct of strategies</h2>
+<p>System D showed a morphism passed as a value where a signature declares a function type. Combining that with a coproduct — the case actually selected is itself one of several interchangeable <em>strategies</em>, chosen at run time rather than fixed at the call site — is what a genuinely adaptive system needs, and it type-checks because a bare reference to a declared macro types as that macro&#x27;s own signature (§21&#x27;s closing point), the same fact System D&#x27;s own <code>run</code> relies on.</p>
+<pre><code>(
+  (_ recover-with-backoff (-&gt; Task Result) Task)
+  (_ recover-with-fallback (-&gt; Task Result) Task)
+  (_ run-with-recovery (-&gt; (-&gt; Task Result) Task) Result)
+  (_ attempt Task Result)
+  (_ is-flaky Task Signal)
+
+  (~ is-flaky (task)
+    &#x27;(-&gt; ,task
+         &quot;Has this task failed for a transient reason before — a timeout, 
+          a lock, a busy resource — as opposed to a defect in the task 
+          itself? Answer 1 or 0.&quot;))
+
+  (~ choose-recovery (task)
+    &#x27;(= flaky (is-flaky ,task)
+        (% flaky recover-with-backoff recover-with-fallback)))
+
+  (~ run (task)
+    &#x27;(run-with-recovery (choose-recovery ,task) ,task))
+)</code></pre>
+<p><code>choose-recovery</code>&#x27;s two branches are bare references, not calls — neither <code>recover-with-backoff</code> nor <code>recover-with-fallback</code> is <em>applied</em> here, each is passed as the value it names — so each branch types as that macro&#x27;s own signature read as a morphism object (§21&#x27;s closing point again): both are <code>(-&gt; Task Result) → Task</code>, structurally identical, and <code>%</code>&#x27;s coproduct check (§12, §21 item 3) confirms the two cases agree without needing either strategy to actually run. <code>run-with-recovery</code>&#x27;s own declared domain, <code>(-&gt; (-&gt; Task Result) Task)</code>, is exactly the shape either branch of <code>choose-recovery</code> can supply, so the two structures compose cleanly at that seam.</p>
+<p>Introducing a third candidate, <code>recover-by-escalating-to-human</code>, declared <code>(-&gt; Task Result) → Ticket</code> rather than <code>→ Task</code> — a plausible design, since escalating to a person is a genuinely different kind of recovery than retrying automatically — and swapping it into <code>choose-recovery</code> in place of one of the two existing branches is caught exactly the way System C&#x27;s moderation pipeline catches a codomain disagreement between two cases: <code>recover-with-backoff</code> still answers (as a value) the morphism type ending in <code>Task</code>, <code>recover-by-escalating-to-human</code> answers one ending in <code>Ticket</code>, and the two branches of <code>choose-recovery</code> no longer name the same object — reported before <code>run-with-recovery</code> is ever reached, at the definition where the two candidate strategies were declared interchangeable and, structurally, are not.</p>
+<h2>30. System G — scaling the coproduct: three cases from two</h2>
+<p><code>%</code> is binary — exactly two cases, no more — and a decision that genuinely needs three or more outcomes is built the ordinary way any binary coproduct scales to a larger one: by nesting. This is not a workaround the checker merely tolerates; it is the same construction category theory itself uses to build an <code>n</code>-ary coproduct from repeated binary ones, and Rebis&#x27;s checker verifies each nesting level exactly the way it verifies any other <code>%</code>, with no special case for depth.</p>
+<pre><code>(
+  (_ is-critical Incident Signal)
+  (_ is-at-least-moderate Incident Signal)
+  (_ page-immediately Incident Plan)
+  (_ schedule-response Incident Plan)
+  (_ file-for-later Incident Plan)
+
+  (~ is-critical (incident)
+    &#x27;(-&gt; ,incident &quot;Answer 1 if this incident is critical, 0 otherwise.&quot;))
+  (~ is-at-least-moderate (incident)
+    &#x27;(-&gt; ,incident &quot;Answer 1 if at least moderate severity, 0 if low.&quot;))
+
+  (~ page-immediately (incident)
+    &#x27;(-&gt; ,incident &quot;Page on-call now. Report who was paged and when.&quot;))
+  (~ schedule-response (incident)
+    &#x27;(-&gt; ,incident &quot;Schedule a response within four hours. Report the owner and deadline.&quot;))
+  (~ file-for-later (incident)
+    &#x27;(-&gt; ,incident &quot;File this for the weekly review. Report the ticket number.&quot;))
+
+  (~ triage (incident)
+    &#x27;(% (is-critical ,incident)
+        (page-immediately ,incident)
+        (% (is-at-least-moderate ,incident)
+           (schedule-response ,incident)
+           (file-for-later ,incident))))
+)</code></pre>
+<p><code>triage</code>&#x27;s outer <code>%</code> has two branches: <code>page-immediately</code> on one side, and an entire <em>nested</em> <code>%</code> on the other. The checker&#x27;s coproduct rule (§12, §21 item 3) is applied twice, once at each level, and each application is ordinary: the <em>inner</em> <code>%</code>&#x27;s own two branches, <code>schedule-response</code> and <code>file-for-later</code>, must agree — both are declared <code>Incident → Plan</code>, so they do — which gives the inner <code>%</code> itself an inferred type of <code>Incident → Plan</code>, exactly as if it were a single declared macro. The <em>outer</em> <code>%</code> then compares <code>page-immediately</code>&#x27;s type against the inner <code>%</code>&#x27;s own inferred type, the same comparison it would make between any two ordinary branches. Three leaves, two coproduct checks, no third construct — <code>n</code> cases need <code>n - 1</code> nested <code>%</code> forms and exactly that many applications of the one rule already stated in §12. This is the same move Example 4 makes in the other direction: a monoid&#x27;s binary operation extends to combine any finite sequence of elements by repeated pairwise application, never needing a dedicated <code>n</code>-ary operation of its own. <code>%</code>&#x27;s binary case scales to three outcomes, five, or fifty the identical way — by nesting, not by a new primitive — which is the sense in which &quot;the checker verifies each nesting level exactly the way it verifies any other <code>%</code>&quot; is not merely a convenience of this particular implementation, but a direct consequence of what an associative binary operation already gives for free.</p>
+<p>Changing <code>file-for-later</code>&#x27;s declared codomain to <code>Ticket</code> is caught at the <em>inner</em> level, independent of the outer one entirely: the inner <code>%</code>&#x27;s two branches, <code>schedule-response : Incident → Plan</code> and <code>file-for-later : Incident → Ticket</code>, disagree, and the diagnostic names that disagreement before the outer <code>%</code> is ever reached — because the inner <code>%</code> is checked as its own complete coproduct, not merely as a piece of the outer one&#x27;s own larger structure. Depth changes nothing about which rule applies.</p>
+<figure class="full"><img src="assets/49_nested_coproduct.svg" alt=""><figcaption>A three-way decision built from two nested binary coproducts: every leaf, at every depth, is still required to answer the one shared object — the same rule applied twice, not a third construct.</figcaption></figure>
+<h2>31. System H — a complete regulated pipeline: drug-safety case processing</h2>
+<p>Systems A through G each isolate one structure. This one uses all of them at once, on a domain where the cost of getting it wrong is not hypothetical.</p>
+<h3>31.1 The domain</h3>
+<p>When a patient or a clinician reports a suspected adverse reaction to a medicine, the manufacturer is legally obliged to turn that report into a regulatory case. The obligations are specific, and they are the reason this example is worth typing:</p>
+<ul>
+<li>Every reaction must be coded to a controlled vocabulary, not left as free text, because regulators aggregate across cases and free text does not aggregate.</li>
+<li>Seriousness determines a reporting clock. A serious case is expedited on a statutory deadline; a non-serious one goes into a periodic aggregate report. Getting this branch wrong is a compliance failure, not a bug.</li>
+<li>Causality must be assessed by a named, auditable method — Naranjo, WHO-UMC — and in practice by more than one, reconciled.</li>
+<li>Different regulators take different submissions, and none of them may be skipped.</li>
+<li>The whole file is auditable, so provenance travels with the data.</li>
+</ul>
+<p>Each of those obligations is a statement about <em>shape</em>, and each is therefore something a type system can hold. The last one — provenance travelling with the data — is the case for generality: the same attestation applies to a coded case, to a causality score, and to a filed dossier, and writing it three times would be three chances to write it differently.</p>
+<h3>31.2 The type vocabulary</h3>
+<p>The leaf objects are the domain&#x27;s own nouns:</p>
+<table><thead><tr><th>Object</th><th>What it is</th></tr></thead><tbody><tr><td>Report</td><td>the raw inbound text, unstructured</td></tr><tr><td>Narrative, Reporter, Product</td><td>the three things extracted from it</td></tr><tr><td>Term, Seriousness</td><td>a controlled-vocabulary code and its severity determination</td></tr><tr><td>Score, Rationale</td><td>a causality assessment and its justification</td></tr><tr><td>Clock, Receipt</td><td>the statutory deadline and the transmission record</td></tr><tr><td>Acknowledgement</td><td>what a regulator returns</td></tr></tbody></table>
+<p>The composite objects are where the domain&#x27;s structure lives, and they nest because the domain nests:</p>
+<table><thead><tr><th>Object</th><th>Reading</th></tr></thead><tbody><tr><td>([Intake] Narrative Reporter Product)</td><td>the three extractions, as one product</td></tr><tr><td>(* Triaged ([Intake] ...))</td><td>that product, marked as having passed triage</td></tr><tr><td>([Reaction] Term Seriousness)</td><td>one coded reaction</td></tr><tr><td>([Case] Narrative ([Reaction] Term Seriousness))</td><td>a case: narrative plus coded reaction</td></tr><tr><td>(* Coded ([Case] ...))</td><td>that case, marked as coded</td></tr><tr><td>(* Scored ([Causality] Score Rationale))</td><td>an assessment, marked as scored</td></tr></tbody></table>
+<p>The deepest declaration in the system is <code>adjudicate</code>&#x27;s domain, five constructors down: an <code>Assessment</code>-tagged <strong>product</strong> of three factors, the first two of which are <strong>arrows</strong> — causality methods, passed by name and unapplied — whose own codomains are <strong>tagged</strong> <strong>products</strong>. Written out in full, it is a single expression in the language&#x27;s ordinary grammar:</p>
+<pre><code>(_ adjudicate
+   ([Assessment]
+     (-&gt; (* Coded ([Case] Narrative ([Reaction] Term Seriousness)))
+         (* Scored ([Causality] Score Rationale)))
+     (-&gt; (* Coded ([Case] Narrative ([Reaction] Term Seriousness)))
+         (* Scored ([Causality] Score Rationale)))
+     (* Coded ([Case] Narrative ([Reaction] Term Seriousness))))
+   (* Scored ([Causality] Score Rationale)))</code></pre>
+<p>In notation: <code>adjudicate : Assessment⟨(Coded Case⟨Narrative, Reaction⟨Term, Seriousness⟩⟩ → Scored Causality⟨Score, Rationale⟩), (Coded Case⟨Narrative, Reaction⟨Term, Seriousness⟩⟩ → Scored Causality⟨Score, Rationale⟩), Coded Case⟨Narrative, Reaction⟨Term, Seriousness⟩⟩⟩ → Scored Causality⟨Score, Rationale⟩</code>. It says exactly what the domain requires: to reconcile a causality assessment you need two <em>methods</em> and one <em>case</em>, and the methods are things you run, not things you have already run.</p>
+<h3>31.2.1 Naming the types</h3>
+<p>Written that way, the declaration is correct and nearly unreadable — and the same nested object appears six times across the system, which is six chances to write it differently. A <strong>type alias</strong> (§18.1) gives it a name:</p>
+<pre><code>(_ CodedCase   (* Coded ([Case] Narrative ([Reaction] Term Seriousness))))
+(_ ScoredCause (* Scored ([Causality] Score Rationale)))
+(_ Method      (-&gt; CodedCase ScoredCause))</code></pre>
+<p>and the declaration becomes the sentence the domain would have used anyway:</p>
+<pre><code>(_ adjudicate ([Assessment] Method Method CodedCase) ScoredCause)</code></pre>
+<p>Nothing about the checking changes. Aliases are <strong>transparent</strong>: <code>Method</code> and the arrow it names are the same object, so a macro declared over one composes with a macro declared over the other, and the equality checked is still equality of the fully expanded shape. What changes is what a reader — and a diagnostic — has to hold in their head. The system below is written this way throughout.</p>
+<h3>31.3 The system</h3>
+<pre><code>(
+  (_ Triaged     (* Triaged ([Intake] Narrative Reporter Product)))
+  (_ CodedCase   (* Coded ([Case] Narrative ([Reaction] Term Seriousness))))
+  (_ ScoredCause (* Scored ([Causality] Score Rationale)))
+  (_ Method      (-&gt; CodedCase ScoredCause))
+  (_ FiledCase   (* Filed ([Dossier] Clock Receipt)))
+  (_ Regulator   (.. (* FDA FiledCase) (* EMA FiledCase) (* PMDA FiledCase)))
+
+  (_ read-narrative Report Narrative)
+  (_ read-reporter  Report Reporter)
+  (_ read-product   Report Product)
+  (_ triage ([Intake] Narrative Reporter Product) Triaged)
+  (_ code-reaction Triaged CodedCase)
+
+  (_ naranjo CodedCase ScoredCause)
+  (_ who-umc CodedCase ScoredCause)
+  (_ adjudicate ([Assessment] Method Method CodedCase) ScoredCause)
+
+  (_ expedite  ScoredCause FiledCase * 6)
+  (_ aggregate ScoredCause FiledCase * 1)
+  (_ route     ScoredCause FiledCase * 2)
+
+  (_ submit-fda  FiledCase Acknowledgement)
+  (_ submit-ema  FiledCase Acknowledgement)
+  (_ submit-pmda FiledCase Acknowledgement)
+  (_ file-with   Regulator Acknowledgement)
+
+  (_ attest (? A) (* Attested (? A)))
+
+  (~ read-narrative (r) &#x27;(-&gt; ,r &quot;Extract the clinical narrative only.&quot;))
+  (~ read-reporter  (r) &#x27;(-&gt; ,r &quot;Extract the reporter&#x27;s qualification only.&quot;))
+  (~ read-product   (r) &#x27;(-&gt; ,r &quot;Extract the suspect product only.&quot;))
+  (~ triage (parts) &#x27;(-&gt; ,parts &quot;Assemble one case record.&quot;))
+  (~ code-reaction (c) &#x27;(-&gt; ,c &quot;Code the reaction to a controlled term.&quot;))
+  (~ naranjo (c) &#x27;(-&gt; ,c &quot;Score causality by the Naranjo algorithm.&quot;))
+  (~ who-umc (c) &#x27;(-&gt; ,c &quot;Score causality by WHO-UMC categories.&quot;))
+  (~ adjudicate (panel) &#x27;(-&gt; ,panel &quot;Reconcile the two causality scores.&quot;))
+  (~ attest (x) &#x27;(-&gt; ,x &quot;Stamp with reporter, timestamp, and method.&quot;))
+  (~ submit-fda  (d) &#x27;(-&gt; ,d &quot;Transmit to FDA FAERS.&quot;))
+  (~ submit-ema  (d) &#x27;(-&gt; ,d &quot;Transmit to EMA EudraVigilance.&quot;))
+  (~ submit-pmda (d) &#x27;(-&gt; ,d &quot;Transmit to PMDA.&quot;))
+
+  (~ file-with (d)
+    &#x27;(% (is-fda)
+        (submit-fda ,d)
+        (% (is-ema) (submit-ema ,d) (submit-pmda ,d))))
+
+  (~ expedite (s)
+    &#x27;(-&gt; ,s
+         ([submit] &quot;Draft the 15-day expedited narrative.&quot;
+                   &quot;Confirm the reporting clock start date.&quot;
+                   &quot;Assemble the regulator submission package.&quot;
+                   &quot;Validate every mandatory field.&quot;
+                   &quot;Record the transmission receipt.&quot;)))
+
+  (~ aggregate (s) &#x27;(-&gt; ,s &quot;Add one line to the periodic aggregate report.&quot;))
+  (~ route (s) &#x27;(% (is-serious) (expedite ,s) (aggregate ,s)))
+
+  (~ intake (r)
+    &#x27;([(triage)] (read-narrative ,r) (read-reporter ,r) (read-product ,r)))
+
+  (~ process (r)
+    &#x27;(-&gt; ([(adjudicate)] naranjo who-umc (code-reaction (intake ,r)))
+         (route)))
+
+  (process &quot;Patient reports rash 3 days after starting therapy.&quot;)
+)</code></pre>
+<h3>31.4 Reading it</h3>
+<p><strong>Intake is a product.</strong> <code>intake</code> fans one report out to three extractors that must not see each other&#x27;s work — the narrative reader must not be influenced by the reporter&#x27;s qualification — and converges them through <code>triage</code>, whose domain declares the three factors in the order the branches supply them. This is System B&#x27;s structure on a domain that genuinely requires the isolation.</p>
+<p><strong>Assessment is a product with morphisms in it.</strong> <code>process</code> hands <code>adjudicate</code> two methods, by name and unapplied, alongside one coded case. Because a bare reference to a declared macro types as that macro&#x27;s own signature (§21), <code>naranjo</code> and <code>who-umc</code> are legal in factor positions that declare arrow types, and the third branch — an actual call — supplies the case. Swapping a method for the case, or supplying a method with the wrong shape, is a factor mismatch at a named position.</p>
+<p><strong>Routing is a coproduct.</strong> <code>route</code> commits to exactly one of expedited or periodic handling. Both are declared over the same domain and the same codomain, which is §12&#x27;s requirement and, here, a regulatory one: whatever reads a filed case downstream must not need to know which clock it came in on.</p>
+<p><strong>Filing uses an n-ary tagged sum.</strong> <code>file-with</code> declares three variants. Its predicates and coverage remain program obligations; counting leaves in its <code>%</code>-tree cannot establish which tags it handles.</p>
+<p><strong>Attestation is generic.</strong> <code>attest : ∀A. A → Attested A</code> is declared once and instantiated fresh wherever it is used (§20.3), so the same audit stamp applies to a coded case and to a filed dossier without either use constraining the other, and without the obligation being written twice.</p>
+<h3>31.5 What the checker catches</h3>
+<p>Three structural mistakes are reported before any model call is made. Predicate coverage remains outside the static guarantee.</p>
+<p><strong>A dropped regulator is not proved statically.</strong> Removing a handler may still leave a total boolean conditional. The predicates must be validated against their intended tags; a matching branch count is insufficient.</p>
+<p><strong>A method whose own answer drifted.</strong> Declaring <code>who-umc</code> to answer <code>(* Scored ([Causality] Score Certainty))</code> rather than <code>Rationale</code> — one leaf, five constructors deep, inside an arrow, inside a product:</p>
+<pre><code>type mismatch in `[]`: mediator `adjudicate`&#x27;s product
+Assessment⟨Method, Method, CodedCase⟩ expects Method at position 2
+(counting from 1), found
+CodedCase → Scored Causality⟨Score, Certainty⟩</code></pre>
+<p>Nothing about the signature being large hides the one leaf that disagrees, and the diagnostic names the position rather than leaving a reader to compare two long objects by eye. Note which side folds back to a name and which does not: the <em>expected</em> factor is exactly <code>Method</code>, so it prints as <code>Method</code>; the <em>found</em> one matches no alias, because it is precisely the thing that drifted, so it prints expanded — showing the disagreement at the leaf where it happened. An alias says what was wanted; the expansion says what went wrong.</p>
+<p><strong>Two paths that stopped agreeing.</strong> Changing <code>aggregate</code>&#x27;s codomain to a <code>Queued</code> batch — an entirely reasonable refactor in isolation, and a coproduct violation in context:</p>
+<pre><code>type mismatch in `%`: the two branches of a conditional must answer with
+the same object, since only one of them actually runs — found
+Filed Dossier⟨Clock, Receipt⟩ when the condition holds and
+Queued Batch⟨Clock, Receipt⟩ when it does not</code></pre>
+<p><strong>A budget that no longer holds.</strong> Tightening <code>expedite</code>&#x27;s declared ceiling to four while its body is a five-branch product:</p>
+<pre><code>budget exceeded in `expedite`: declared to fire at most 4 model call(s),
+but its own structure guarantees at least 5 — this is a floor, not an
+estimate; the program cannot avoid spending it.</code></pre>
+<h3>31.6 What it costs</h3>
+<p>This is the system where Part III earns its place, because the two structures price differently inside one program and the difference is large. The checker reports:</p>
+<table><thead><tr><th>Macro</th><th>Structure</th><th>Floor</th></tr></thead><tbody><tr><td>intake</td><td>product of three extractors, plus a mediator</td><td>4 calls</td></tr><tr><td>expedite</td><td>product of five submission steps</td><td>5 calls</td></tr><tr><td>aggregate</td><td>one line into a periodic report</td><td>1 call</td></tr><tr><td>route</td><td>coproduct over expedite and aggregate</td><td>1 call</td></tr><tr><td>process</td><td>the whole pipeline</td><td>7 calls</td></tr></tbody></table>
+<p><code>intake</code> costs <code>4</code> because a product runs everything: three extractors and the mediator that converges them, and no execution avoids any of them (§14.2). <code>route</code> costs <code>1</code> — despite containing <code>expedite</code>, a five-call branch — because a coproduct runs exactly one branch, and the floor is what every execution must spend, which is the cheaper one (§14.3). The expensive path is real, and on a serious case it will be taken; it is simply not <em>guaranteed</em>, and a floor reports only what is.</p>
+<p>That distinction is the practical content of the enrichment. A checker that summed the coproduct would price <code>route</code> at <code>6</code> and refuse the declaration <code>(_ route … * 2)</code> — pushing an author to either raise a budget that is not actually being spent or abandon the construct that is saving the money. The correct arithmetic is not a nicety; it is what makes a declared budget something an author can write honestly.</p>
+<p>The whole pipeline&#x27;s floor of <code>7</code> is likewise a claim about what cannot be avoided: four for intake, one to code the reaction, one to adjudicate, one for the cheaper routing path. Every serious case will cost more. No case will cost less, and that is the sentence a budget can be written against.</p>
+<h3>31.7 What it demonstrates</h3>
+<p>Every mechanism in this paper appears here, in one program, on one domain: sequential composition, a product, a product containing morphisms, a binary coproduct, an n-ary tagged coproduct, a generic signature instantiated at more than one type, inferred signatures for the macros left undeclared, and both budget kinds. Nothing needed to be added to the type system to reach this scale — the same object constructors and the same checked shapes that handled System A&#x27;s two-stage chain handle a five-deep declaration without extension.</p>
+<p>What changes with scale is not the machinery but the value of it. In System A a reader can verify the composition by looking at it. Here, <code>adjudicate</code>&#x27;s domain does not fit on one line, three of the objects differ only in a leaf several levels down, and the difference between a case that is filed and one that is queued is invisible in the prose of a prompt. That is the point at which a type system stops being a formality and starts being the only practical way to know the pipeline is wired correctly — and the point at which knowing what it will cost, before it is run, stops being a curiosity.</p>
+<h1>Part VI — Context and Reproducibility</h1>
+<h2>32. Notation</h2>
+<p>Rebis&#x27;s own grammar is deliberately, entirely ASCII. This paper&#x27;s own notation departs from that on purpose — a mathematical claim is communicated as mathematics, not as a request to be typed back into a program — and the correspondence is fixed:</p>
+<table><thead><tr><th>Rebis source</th><th>Notation</th><th>Read as</th></tr></thead><tbody><tr><td>(-&gt; A B)</td><td>A -&gt; B</td><td>the type of a morphism from A to B</td></tr><tr><td>(&lt;- B A)</td><td>A -&gt; B</td><td>the same object, &lt;-&#x27;s dual spelling</td></tr><tr><td>([Tag] A B)</td><td>Tag&lt;A, B&gt;</td><td>a Tag-labeled categorical product</td></tr><tr><td>(* Tag A)</td><td>Tag A</td><td>A under a unary type-level marker</td></tr><tr><td>^</td><td>syntax involution</td><td>not a typed dagger or an Object constructor</td></tr></tbody></table>
+<p>Every diagnostic this checker reports follows one shape — what was expected, what was actually found, and a one-line hint naming the fix — rather than a flat sentence:</p>
+<pre><code>type mismatch in `-&gt;`: expected `Report` (what the next stage consumes),
+found `Verdict` (what the producer answers) — hint: the two sides of a
+composition must name the same object; declare a matching signature, or
+route through a stage that converts one into the other</code></pre>
+<h2>33. Relation to other type disciplines</h2>
+<p>Rebis&#x27;s checker is a structural type system with unification-based inference and let-polymorphism — in the ML family by mechanism — carrying one component no member of that family has: a cost, checked statically alongside the shape.</p>
+<p>Two things distinguish it operationally. The first is where the type language comes from: there is no separate grammar for types, parsed by different code, living beside the language&#x27;s own expression grammar the way a type-declaration file lives beside an implementation file elsewhere. An object is read by reinterpreting the same expression a <code>-&gt;</code>/<code>[]</code>/<code>*</code>-headed sub-program already parses to, in a position the interpreter is not asked to run it. The type language is exactly as powerful, and exactly as constrained, as the fragment of Rebis&#x27;s own expression grammar this reading recognizes. The second is Part III: a signature states a price as well as a shape, and both are enforced before the program runs.</p>
+<figure class="full"><img src="assets/51_comparison.svg" alt=""><figcaption>Four disciplines, one question each: what is checked, when, and what counts as &quot;the same type&quot; — Hindley-Milner inference, nominal subtyping, design-by-contract, and Rebis&#x27;s own enriched check.</figcaption></figure>
+<p><strong>Against Hindley-Milner-style inference.</strong> The mechanism is now largely shared: constraints are generated and solved by unification with an occurs check, undeclared bindings receive inferred types, and generalization happens at the binding rather than at each use (§20). Three differences remain. Rebis solves in dependency order over a call graph of top-level macros rather than over nested <code>let</code> bindings, because Rebis has no nested binding forms to generalize at. Its objects are nominal at the leaves — a <code>Tag</code> is part of the shape compared, not a structural row — so two objects with identical factors and different tags are as unequal as two with nothing in common. And a Rebis signature carries a cost component, which has no counterpart in the ML family: HM asks what type an expression has, never what it will spend to produce a value of that type.</p>
+<p><strong>Against nominal subtyping.</strong> A system with nominal subtyping (Java, C#) lets a value of a declared subtype flow anywhere its supertype is expected, tracking a hierarchy between named types. Rebis has no hierarchy at all: two objects agree only when their entire nested structure is identical, with no notion of &quot;close enough&quot; or &quot;more specific.&quot; Variables (§20) provide the flexibility that subtyping provides elsewhere, and they provide it in the other direction — by leaving an object unspecified until a use fixes it, rather than by admitting a range of objects at a fixed position.</p>
+<p><strong>Against design-by-contract.</strong> A contract system (Eiffel&#x27;s pre- and postconditions) checks a predicate about runtime behavior, often only on the executions a test suite happens to exercise. A <code>(_ f A B)</code> declaration checks something narrower and checks it before any execution: not &quot;does <code>f</code> behave correctly,&quot; but &quot;does <code>f</code>&#x27;s declared shape agree with how it is composed.&quot;</p>
+<p>The comparison is more interesting for the <em>budgets</em>, because there Rebis sits on both sides at once, and the split is principled rather than accidental. The character ceiling <code>MAX</code> is genuinely a contract: it is a predicate about an answer, and an answer does not exist until the program runs, so it is checked then. The firing ceiling <code>FIRES</code> looks like the same kind of promise but is not — it is a property of the program&#x27;s structure, derivable before anything runs, and so it is checked statically, with the type. §16 makes the argument; the general form is that enrichment turns a class of resource claims from contracts into types.</p>
+<p><strong>Against effect systems.</strong> The closest relative to Part III is the effect-and-coeffect literature: type systems tracking what a computation <em>does</em> or <em>requires</em> alongside what it returns, and graded monads, where a type is annotated by an element of a monoid that composition multiplies out. Rebis&#x27;s cost is a graded structure of exactly that kind. What differs is the grading&#x27;s direction and its motive. Most effect systems over-approximate — an effect annotation is a ceiling, a promise that nothing outside it happens — whereas §15 argues that for an unbounded, generative, model-calling language the implemented analysis supplies a floor. This supports rejecting ceilings already contradicted by syntax; it is not an upper-bound effect system.</p>
+<h2>34. Reproducing the implementation checks</h2>
+<p>The source of truth for syntax and limits is <a href="../docs/CATEGORY.md">CATEGORY</a> and the implementation in <code>src/category.rs</code> and <code>src/category/kernel.rs</code>. The regression suites <code>tests/category_properties.rs</code>, the categorical kernel tests, and <code>tests/module_edge_cases.rs</code> exercise structural inference, alias validation, componentwise costs, core equations and import diagnostics. Finite examples and generated tests provide regression evidence; they do not constitute a proof of the implementation&#x27;s metatheory.</p>
+<pre><code>cargo test
+python3 paper/check-listings.py
+kaos rebis check examples/typed-incident.rebis</code></pre>
+<p>The listing script parses fenced Rebis source. A successful parse is not a successful type check or model execution. The pure listings in §23.1 can also be checked by <code>kaos rebis check</code> without model calls. Worked effectful examples in Part V include deliberately invalid edits and illustrative diagnostics; check the complete unmodified program when reproducing a typing result. Cost tables describe lower bounds, not measurements of actual model spending.</p>
+<p>Loki&#x27;s integration can be reproduced from its checkout with <code>./bin/loki check</code>. It checks the installed host and entry/module sources using temporary host state. Tests use isolated state and no live model or trading calls. These checks do not establish factual correctness of any model answer.</p>
+<p>Rebuild the HTML and PDFs after changing this paper or the appended reference material. Kaos&#x27;s vendored copy and compiled <code>KAOS_REBIS_KNOWLEDGE</code> must be refreshed from the same source; build instructions are in <a href="README.md">paper/README</a>.</p>
+<h2>Conclusion</h2>
+<p>Rebis now has an executable pure categorical core and a separate contract checker for effectful macros. Products, tagged sums, functions and explicit equality certificates make categorical structure checkable where the terms are pure. Rank-one inference and imported contracts expose composition errors in larger programs without claiming that generated prose is a formal proof.</p>
+<p>The cost analysis supplies a second, directional check: a provable lower bound can already contradict a declared ceiling. Passing that check leaves runtime limits necessary. Keeping these boundaries explicit lets the same language support checked pure computation, model-driven workflows and offline validation without confusing their guarantees.</p>
+<h2>Further reading</h2>
+<p>Every definition in Part I is standard and can be found, stated more completely and with proofs this paper omits as out of scope, in any of the usual references: Saunders Mac Lane&#x27;s <em>Categories for the Working Mathematician</em> is the classical, terse treatment the field measures itself against; Steve Awodey&#x27;s <em>Category Theory</em> is a gentler, more example-driven introduction covering the same ground as Part I and considerably further, including the limits and colimits §4&#x27;s extension only gestures at, and adjoint functors, which this paper does not develop at all; Emily Riehl&#x27;s <em>Category Theory in Context</em> is a modern treatment aimed at readers who already know some abstract algebra or topology, with the concrete examples in §1 and §2 drawn from exactly the areas it assumes.</p>
+<p>Part III&#x27;s enrichment has its own literature, and two references carry it. F. William Lawvere&#x27;s <em>Metric spaces, generalized logic, and closed categories</em> (1973) is the paper that observed metric spaces are categories enriched over the non-negative reals — the observation §6.3 and §13 are built on, and the reason a triangle inequality and a composition axiom turn out to be the same statement. G. M. Kelly&#x27;s <em>Basic Concepts of Enriched Category Theory</em> (1982) is the standard systematic treatment, and covers the monoidal and quantale machinery §6 states without proof. Readers coming from programming languages rather than from mathematics may find the graded-monad and effect-system literature a more familiar entry to the same structure, though §33 notes where its direction differs from this one&#x27;s.</p>
+<p>None of the Rebis material in Parts II through V has an external reference — it is checked directly against the real interpreter, as §34 states — but the category theory it is built on has been settled mathematics for decades, and reading it from a source written for its own sake, rather than for the sake of one language&#x27;s type checker, is worth doing regardless of what brought a reader to this paper.</p></article></body></html>

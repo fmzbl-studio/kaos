@@ -1,0 +1,6 @@
++ - * / = < > <= >= abs modulo quotient remainder even? odd? zero?
+not equal? eq? eqv? boolean? number? integer? string? symbol? vector?
+pair? null? list? procedure? cons car cdr list length append reverse
+list-ref member string=? string-length string-append substring
+string->number number->string symbol->string string->symbol
+string-upcase string-downcase vector vector-length vector-ref list->vector apply

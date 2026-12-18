@@ -1,0 +1,262 @@
+; std/list — the sequence, and what you do with one.
+;
+; `'(a b c)` is a list, `'()` is the empty one, and both are ordinary values: a
+; name holds one, `$` appends them, `^` reverses one, `,` spreads one into
+; arguments and gathers arguments back into one.
+;
+; Nothing in this module is a primitive. Every macro below is written in Rebis
+; out of operators that were already there — which is the whole claim the list
+; work was making, and this file is where it is either true or it is not.
+;
+; ── Where each piece comes from ─────────────────────────────────────────────
+;
+;   `'(…)`      a list, written              `$`   append, `'()` the identity
+;   `,xs`       spread into arguments        `^`   reverse — the involution
+;   `(a ,rest)` gather arguments             `+`   put something before each
+;   `[count]`   how many                     `[empty]`  none? — 0 or 1
+;
+; `car` and `cdr` are not operators and never needed to be: a parameter list
+; already destructures, so taking a head and a tail is what `(a ,more)` does.
+;
+; ── Cost ────────────────────────────────────────────────────────────────────
+;
+; Everything here is FREE. Lists are syntax, and reading syntax fires nothing.
+; A std-map over ten elements costs whatever the mapped macro costs ten times
+; and not one call more; a `std-length` costs nothing at all.
+; Context integration: std-context-charges, std-context-spans.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/measure)
+
+  ; ── taking one apart ────────────────────────────────────────────────────
+
+  ; (std-first xs) — the head.
+  ;
+  ;   a       the first element, which is what this answers.
+  ;   ,more   gathers the rest. A gathering parameter asks for elements, so a
+  ;           list handed to one arrives spread whether or not `,` is written.
+  ;
+  ; Written with a gathering parameter, because that is the language's
+  ; destructuring: `a` takes the first argument and `,more` takes the rest.
+  ; Spread the list at the call site — `(std-first ,xs)` — so the elements
+  ; arrive as arguments.
+  ;
+  ; Cost: nothing.
+  (_ std-first ([First] (? A) (? R)) (? A))
+  (~ std-first (a ,more) a)
+
+  ; (std-rest xs) — everything after the head, as a list.
+  ;
+  ;   a       the head, discarded.
+  ;   ,more   gathers the rest, which is what this answers.
+  ;
+  ; Cost: nothing.
+  (_ std-rest ([Rest] (? A) (? R)) (? R))
+  (~ std-rest (a ,more) more)
+
+  ; (std-length xs) — how many.
+  ;
+  ;   xs   the list.
+  ;
+  ; Cost: nothing.
+  (_ std-length (? L) Number)
+  (~ std-length (xs) '|([count] ,xs)|)
+
+  ; (std-empty xs) — none? Answers 0 or 1, so `%` reads it unchanged.
+  ;
+  ;   xs   the list.
+  ;
+  ; Cost: nothing.
+  (_ std-empty (? L) Verdict)
+  (~ std-empty (xs) '|([empty] ,xs)|)
+
+  ; (std-reversed xs) — the same elements, the other way round.
+  ;
+  ;   xs   the list.
+  ;
+  ; `^` is an involution wherever it is written — orientation in the text
+  ; plane, sign in the numeric one, order here — so reversing twice is the
+  ; list you started with.
+  ;
+  ; Cost: nothing.
+  (_ std-reversed (? L) (? L))
+  (~ std-reversed (xs) '(^ ,xs))
+
+  ; (std-joined a b) — one list after the other.
+  ;
+  ;   a b   the two lists.
+  ;
+  ; Cost: one firing. The assembly itself is free — `$` builds the text
+  ; without asking anything — but the result stands in execution position, so
+  ; it fires exactly once, as a written prompt would.
+  (_ std-joined ([Joined] (? L) (? L)) (? L))
+  (~ std-joined (a b) '($ ,a ,b))
+
+  ; ── walking one ─────────────────────────────────────────────────────────
+
+  ; ── NOT here yet: map, fold, filter ─────────────────────────────────────
+  ;
+  ; They need one thing that does not exist, and it is worth writing down
+  ; because it is not the thing the plan expected.
+  ;
+  ; Lists compose by consing onto a result: `($ (f head) (map f tail))`. That
+  ; asks `$` whether its second operand is a list — and `$` INTERPOLATES its
+  ; operands rather than running them, which is load-bearing: a text constant
+  ; is a macro whose body is a prompt, and `$` reads it without firing. So `$`
+  ; cannot see that `(map f tail)` is going to produce a list; it sees a call,
+  ; falls back to assembling text, and fires.
+  ;
+  ; Everything else was in place. `'()`, `,` gathering and spreading, `$` as
+  ; append, `^` as reverse, and anonymous `~` all work, and a lambda applies in
+  ; both planes. What is missing is a way to build a list out of computed
+  ; parts, which is a decision about `$`'s evaluation strategy rather than a
+  ; missing operator — and changing it would touch what every text-plane
+  ; program costs.
+  ;
+  ; Until that is settled, fold over a list with a mediator, which does take
+  ; computed branches: `|([sum] ,xs)|` and `std-total` below.
+
+  ; (std-tagged tag xs) — `tag` in front of every element.
+  ;
+  ;   tag   what goes in front of each one.
+  ;   xs    the list.
+  ;
+  ; `+` framing, over a list. A framing reaches everything inside its scope,
+  ; and a list's insides are its elements — the same sentence as every prompt
+  ; sees it and every quantity is shifted, with a list's values in it.
+  ;
+  ; Example:
+  ;   (std-tagged 'checked '(a b))          ; ((checked a) (checked b))
+  ;
+  ; Cost: nothing.
+  (_ std-tagged ([Tagging] (? T) (? L)) (? L))
+  (~ std-tagged (tag xs) '(+ ,tag ,xs))
+
+  ; ── statistics that needed a list ───────────────────────────────────────
+
+  ; (std-total xs) — the sum of a list of quantities.
+  ;
+  ;   xs   the list.
+  ;
+  ; Cost: nothing.
+  (_ std-total (? L) Number)
+  (~ std-total (xs) '|([sum] ,xs)|)
+
+  ; (std-mean-of xs) — the arithmetic mean of a list.
+  ;
+  ;   xs   the list.
+  ;
+  ; std/sample's std-mean takes a total and a count because there was no list
+  ; to take. This takes the list, and neither the caller nor the macro has to
+  ; know how long it is.
+  ;
+  ; Cost: nothing.
+  (_ std-mean-of (? L) Number)
+  (~ std-mean-of (xs) '(std-divide (std-total ,xs) (std-length ,xs)))
+
+  ; (std-largest xs) — the greatest element.
+  ;
+  ;   xs   the list.
+  ;
+  ; Cost: nothing.
+  (_ std-largest (? L) Number)
+  (~ std-largest (xs) '|([max] ,xs)|)
+
+  ; (std-smallest xs) — the least element.
+  ;
+  ;   xs   the list.
+  ;
+  ; Cost: nothing.
+  (_ std-smallest (? L) Number)
+  (~ std-smallest (xs) '|([min] ,xs)|)
+
+  ; ── the three that build a list rather than reduce one ──────────────────
+  ;
+  ; These were the last of the Lisp still missing, and the obstacle was never
+  ; `$` (see `docs/PLAN_LISP.md` §0c). Building a list of unknown length needs
+  ; a cons, and every way of writing one in source goes through a quote —
+  ; `'(,head ,tail)` — where the quote makes everything inside it data, so
+  ; neither end substitutes. `[cons]` is a mediation, and a mediation RUNS its
+  ; operands, which is exactly what `$` declines to do. So the constructor
+  ; costs no token and `$`'s strategy is untouched.
+  ;
+  ; All three are written on a gathered parameter, so the caller writes the
+  ; elements rather than a list, and all three are free: nothing here fires.
+  ; Reach for `,` at the call site to hand one an existing list.
+
+  ; (std-map f a ,rest) — `f` applied to every element, as a list.
+  ;
+  ;   f      a one-argument caller macro or lambda. Applied once per element.
+  ;   a      the first element. There is always one: mapping over nothing is
+  ;          the empty list, which a caller writes directly.
+  ;   rest   the remaining elements, gathered. Spread into the recursive call.
+  ;
+  ; Cost: one application of `f` per element, and nothing else. Free when `f`
+  ; is, which in this plane it always is.
+  ;
+  ; Example:
+  ;   |(std-map tenfold 1 2 3)|                      ; (10 20 30)
+  (_ std-map ([Mapping] (-> (? A) (? B)) (? A) (? R)) (? C))
+  (~ std-map (f a ,rest)
+    '|(% ([empty] ,rest)
+         ([cons] (,f ,a) '())
+         ([cons] (,f ,a) (std-map ,f ,rest)))|)
+
+  ; (std-filter keep a ,rest) — the elements `keep` answers 1 for, as a list.
+  ;
+  ;   keep   a one-argument caller macro answering 0 or 1. Fired once per
+  ;          element, and written twice per element in the recursive arm — `%`
+  ;          is lazy, so only the selected branch runs and it still fires once.
+  ;   a      the first element.
+  ;   rest   the remaining elements, gathered.
+  ;
+  ; Cost: one application of `keep` per element.
+  ;
+  ; Example:
+  ;   |(std-filter over-two 1 3 2 5)|                 ; (3 5)
+  (_ std-filter ([Filtering] (-> (? A) Verdict) (? A) (? R)) (? C))
+  (~ std-filter (keep a ,rest)
+    '|(% ([empty] ,rest)
+         (% (,keep ,a) ([cons] ,a '()) '())
+         (% (,keep ,a) ([cons] ,a (std-filter ,keep ,rest)) (std-filter ,keep ,rest)))|)
+
+  ; (std-fold step a ,rest) — the elements reduced left to right by `step`.
+  ;
+  ;   step   a two-argument caller macro: the answer so far, then the next
+  ;          element. Applied once per element after the first.
+  ;   a      the first element, and the seed. A fold with no seed and no
+  ;          elements has no answer, so there is always one.
+  ;   rest   the remaining elements, gathered.
+  ;
+  ; std/sample says its fold is written at the call site because there was no
+  ; list form to take one. This is that form.
+  ;
+  ; Cost: one application of `step` per element after the first.
+  ;
+  ; Example:
+  ;   |(std-fold added 1 2 3 4)|                      ; 10
+  (_ std-fold ([Folding] (-> ([Pair] (? A) (? A)) (? A)) (? A) (? R)) (? A))
+  (~ std-fold (step a ,rest)
+    '|(% ([empty] ,rest) ,a (,step ,a (std-fold ,step ,rest)))|)
+  ; (std-context-charges scope) — Expose per-node charge as an exact numeric list, without rendering text.
+  ;
+  ;   scope   bound tree, pure selection expression, or pure selection macro.
+  ;
+  ; Example:
+  ;   (std-context-charges scope)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-charges (scope)
+    '|([context-charges]
+      ,scope)|)
+
+  ; (std-context-spans scope) — Expose occupied token counts as an exact numeric list in selection order.
+  ;
+  ;   scope   bound tree, pure selection expression, or pure selection macro.
+  ;
+  ; Example:
+  ;   (std-context-spans scope)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-spans (scope)
+    '|([context-spans]
+      ,scope)|)
+)

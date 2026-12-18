@@ -1,0 +1,32 @@
+; platform/sre — how this company runs services, as rites of the Pleroma.
+;
+; A service Archon imports this and receives the house Fate without deciding
+; it again: what an SLO means here, who keeps the pager, how an incident runs.
+(
+  (# pleroma)
+
+  ; (slo name objective threshold) — a service-level objective as a Fate, and
+  ; an Angel set to watch it that stays silent while it holds.
+  (_ slo ([Slo] Name Text Text) Angel)
+  (~ slo (name objective threshold)
+    ((decree ($ "slo-" name) (gate ($ "that " name " meets its objective") ($ "a measurement showing " objective " at or above " threshold)))
+     (watcher ($ name " SLO") "900"
+       ($ "Measure " objective " for " name ". If it is at or above " threshold ", answer exactly nothing. Otherwise report the measurement, the trend, and the most likely cause."))))
+
+  ; (on-call service primary secondary) — two Angels sharing the pager for
+  ; `service`, yoked in covenant and told the same terms.
+  (_ on-call ([OnCall] Text Name Name) Seal)
+  (~ on-call (service primary secondary)
+    (covenant
+      (emanate primary ($ "Keep the pager for " service ": acknowledge alerts, triage, and hand to the secondary after thirty minutes."))
+      (emanate secondary ($ "Stand behind the pager for " service ": take over when the primary hands on or falls silent."))
+      ($ "Share the pager for " service ". Hand over in writing.")))
+
+  ; (service-archon name service test-command) — an Archon for one service,
+  ; with the company's engineering Fate, CI, and a pager.
+  (_ service-archon ([ServiceArchon] Name Text Text) Archon)
+  (~ service-archon (name service test-command)
+    (in-archon (software-org name ($ "Own the " service " service end to end.") test-command)
+      ((on-call service "Primary" "Secondary")
+       (ordain "postmortems" (obligation "write a blameless postmortem for every incident that reached a user")))))
+)

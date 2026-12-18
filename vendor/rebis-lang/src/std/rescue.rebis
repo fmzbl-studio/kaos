@@ -1,0 +1,153 @@
+; std/rescue — the `%?` operator: an attempt, and what runs when it answers
+; nothing.
+;
+; `%` chooses on a verdict. `%?` chooses on whether there was an answer at all:
+; the attempt runs, and only when it answered nothing does the repair run — with
+; the diagnostics the attempt raised as its INPUT, so it reads the failure it is
+; repairing. When the attempt declined without a diagnostic, the repair receives
+; exactly what the attempt was given, which is what makes `(%? (.) seed)` read
+; the value I was handed, or a seed.
+;
+; Caught failures are HANDLED: they leave the run's diagnostics and appear in
+; the trace as a Rescued event. A `</>` or a refused `@` inside an attempt is
+; not a failure and passes straight through.
+;
+; Cost is always readable: an attempt, plus its repair at most. Every macro here
+; states the worst case too, because a rescue ladder's worst case is the sum of
+; its rungs.
+;
+; Structural module: no prompt text — attempts and repairs are caller
+; parameters.
+; Context integration: std-rescue-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+
+  ; (std-rescued attempt repair) — the attempt, or the repair given its failure.
+  ;
+  ;   attempt   complete expression. Its answer is the answer whenever it has one.
+  ;   repair    complete expression run only when `attempt` answered nothing. It
+  ;             receives the attempt's diagnostics as INPUT — write it to read
+  ;             them — or, when there were none, the attempt's own input.
+  ;
+  ; `%?` by name, for a program that reads better as a sentence.
+  ;
+  ; Cost: the attempt; the repair only when the attempt failed.
+  ;
+  ; Example:
+  ;   (std-rescued (migrate schema) (explain-and-hold schema))
+  (_ std-rescued ([Rescued] (? A) (? A)) (? A))
+  (~ std-rescued (attempt repair) '(%? ,attempt ,repair))
+
+  ; (std-quietly attempt) — the answer, or nothing; a failure is handled silently.
+  ;
+  ;   attempt   complete expression.
+  ;
+  ; Lisp's ignore-errors. The failure still reaches the trace as a Rescued
+  ; event, so nothing is hidden from the person reading the run — only from the
+  ; run's diagnostics, which is where a host decides whether a run failed.
+  ;
+  ; Cost: the attempt.
+  ;
+  ; Example:
+  ;   (std-quietly (optional-enrichment record))
+  (_ std-quietly (? A) (? A))
+  (~ std-quietly (attempt) '(%? ,attempt nothing))
+
+  ; (std-failure-of attempt) — the answer, or the failure itself as text.
+  ;
+  ;   attempt   complete expression.
+  ;
+  ; The identity as a repair: `(.)` passes the diagnostics through, so a program
+  ; that wants to REPORT what went wrong — to a person, to a later stage, to a
+  ; `*` correction — gets the words the runtime used.
+  ;
+  ; Cost: the attempt. Reporting the failure fires nothing.
+  ;
+  ; Example:
+  ;   (-> (std-failure-of (deploy build)) summarize-for-the-channel)
+  (_ std-failure-of (? A) (? A))
+  (~ std-failure-of (attempt) '(%? ,attempt (.)))
+
+  ; (std-retry-once attempt) — once more, reading why the first try failed.
+  ;
+  ;   attempt   complete expression. Spliced twice: the second copy runs only
+  ;             when the first answered nothing, and receives the failure as
+  ;             INPUT, so a prompt inside it sees what went wrong.
+  ;
+  ; Cost: the attempt; at worst twice.
+  ;
+  ; Example:
+  ;   (std-retry-once (>< generate-the-parser))
+  (_ std-retry-once (? A) (? A))
+  (~ std-retry-once (attempt) '(%? ,attempt ,attempt))
+
+  ; (std-first-answer a b c) — the first of three that answers.
+  ;
+  ;   a   first attempt, complete expression.
+  ;   b   second attempt, run only when `a` answered nothing; reads a's failure.
+  ;   c   last attempt, run only when `b` answered nothing; reads b's failure.
+  ;
+  ; A ladder: each rung is tried only when every rung above it failed, and each
+  ; reads why the one above it did.
+  ;
+  ; Cost: `a`; at worst `a`, `b` and `c`.
+  ;
+  ; Example:
+  ;   (std-first-answer (cheap-model task) (strong-model task) (ask-a-person task))
+  (_ std-first-answer ([First-Answer] (? A) (? A) (? A)) (? A))
+  (~ std-first-answer (a b c) '(%? ,a (%? ,b ,c)))
+
+  ; (std-first-of first ,rest) — the first of any number that answers.
+  ;
+  ;   first   the attempt tried first.
+  ;   ,rest   gathers the remaining attempts, tried in order, each only when all
+  ;           before it answered nothing.
+  ;
+  ; The variadic ladder, by recursion over the gathered list: `%` on emptiness
+  ; ends it, so the last attempt is tried plain.
+  ;
+  ; Cost: the first attempt; at worst every attempt once. Deciding emptiness is
+  ; the numeric plane and fires nothing.
+  ;
+  ; Example:
+  ;   (std-first-of (from-cache key) (from-index key) (from-source key))
+  (~ std-first-of (first ,rest)
+    '(% |([empty] ,rest)|
+        ,first
+        (%? ,first (std-first-of ,rest))))
+
+  ; (std-carried seed) — what this form was handed, or a seed.
+  ;
+  ;   seed   complete expression run only when nothing was handed in.
+  ;
+  ; `(.)` answers the input an arrow or a re-entry delivered; on a first pass
+  ; there is none, the identity declines without a diagnostic, and the seed
+  ; runs with exactly the input the identity had — none. This is the state
+  ; cell of a program that loops by re-entering itself (see std/source's
+  ; std-self-loop).
+  ;
+  ; Cost: nothing when a value was handed in; the seed otherwise.
+  ;
+  ; Example:
+  ;   (= draft (std-carried write-the-first-draft) …)
+  (_ std-carried (? A) (? A))
+  (~ std-carried (seed) '(%? (.) ,seed))
+
+  ; (std-rescue-context scope query attempt repair) — a rescue whose repair is
+  ; framed by what the archive holds on the subject.
+  ;
+  ;   scope     already-bound context tree; bind a selection before passing it here.
+  ;   query     pure lexical query text; interpolated, never fired.
+  ;   attempt   complete expression, run unframed.
+  ;   repair    complete expression, run only on failure and framed by the
+  ;             selected context, so it repairs with what the run already knows.
+  ;
+  ; Cost: the attempt; the repair only when the attempt failed. Selection is free.
+  ;
+  ; Example:
+  ;   (std-rescue-context scope retry-queue (fix-it) (explain-what-failed))
+  (~ std-rescue-context (scope query attempt repair)
+    '(%? ,attempt
+         (= selected (std-select ,scope ,query) (+ selected ,repair))))
+)

@@ -1,0 +1,76 @@
+[package]
+name = "kaos-visual"
+version = "0.0.1"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "The Kaos visual editor: a native egui window over the shared Kaos core."
+
+[lib]
+name = "kaos_visual"
+path = "src/lib.rs"
+
+# The editor stands alone: this binary is the whole application, and it links
+# nothing from the terminal app.
+[[bin]]
+name = "kaos-visual"
+path = "src/main.rs"
+
+[dependencies]
+# Shared meaning comes from the core; screen-neutral source/block behavior from
+# the workspace; credentials and model rites from the agent. No ratatui
+# frontend is linked, so this remains a standalone native application.
+kaos-core = { path = "../kaos-core" }
+kaos-plugin = { path = "../kaos-plugin" }
+kaos-universe = { path = "../kaos-universe", features = ["api"] }
+# Reading the open web: the web pane and the watch toggle. Optional and
+# dependency-free, matching the terminal app.
+kaos-browser = { path = "../kaos-browser", optional = true }
+kaos-agent = { path = "../kaos-agent", features = ["api"] }
+kaos-workspace = { path = "../kaos-workspace" }
+# The system framework, hosted as a first-class Kaos Visual tab. It supplies
+# the system canvas while Kaos remains the owner of the window, the run desk
+# and the shared runtime. The framework itself does not need this dependency
+# — see `kaos-system`'s `studio` feature.
+kaos-system = { path = "../kaos-system" }
+rebis-lang.workspace = true
+serde_json = "1"
+# Use the operating system's timezone rules without a subprocess per message.
+libc = "0.2"
+eframe = { version = "0.29", default-features = false, features = [
+    "glow",
+    "default_fonts",
+] }
+rfd = "0.14.1"
+# Rasterises the embedded SVG icon set and the brand mark into egui textures.
+# Already in the build through svg2pdf, so this adds no new crate.
+resvg = { version = "0.45", default-features = false }
+svg2pdf = { version = "0.13.0", default-features = false, features = ["text"] }
+# Not used here. A version BOUND on something svg2pdf pulls in for us
+# (svg2pdf -> fontdb/usvg/resvg -> tinyvec).
+#
+# tinyvec 1.13.0 does not compile: it writes `use alloc::vec::{self, Vec}`,
+# which shadows the `vec!` macro with the `vec` MODULE, so `TinyVec::Heap(vec![
+# A::Item::default(); len])` no longer resolves. Nothing here can work around
+# it, and 1.13.0 is currently the newest release, so there is nothing to
+# upgrade to either.
+#
+# `Cargo.lock` already pins the working 1.12.0, which is why every build in
+# this tree is fine — but `cargo install` RE-RESOLVES unless it is passed
+# `--locked`, so a plain `cargo install --path .` walked straight up to the
+# broken release and failed on a crate nobody here has heard of. A bound is
+# the only thing that holds for a resolution that ignores the lockfile.
+#
+# Widen this the moment a fixed 1.13.x is published.
+tinyvec = ">=1.12, <1.13"
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+eframe = { version = "0.29", default-features = false, features = [
+    "wayland",
+    "x11",
+] }
+
+[features]
+browser = ["dep:kaos-browser", "kaos-agent/browser"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["x11", "wayland"] }

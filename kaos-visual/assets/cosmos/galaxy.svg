@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="0.12" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="0.35" stop-color="#ffffff" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="haze" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="128" cy="128" r="124" fill="url(#haze)"/>
+  <g fill="none" stroke="#ffffff" stroke-linecap="round">
+    <path d="M128 128 C 150 96, 196 100, 206 140 C 214 176, 176 214, 128 214 C 70 214, 34 168, 42 116" stroke-width="7" stroke-opacity="0.55"/>
+    <path d="M128 128 C 106 160, 60 156, 50 116 C 42 80, 80 42, 128 42 C 186 42, 222 88, 214 140" stroke-width="7" stroke-opacity="0.55"/>
+    <path d="M128 128 C 160 118, 176 146, 164 170 C 150 196, 104 198, 86 170" stroke-width="4" stroke-opacity="0.4"/>
+    <path d="M128 128 C 96 138, 80 110, 92 86 C 106 60, 152 58, 170 86" stroke-width="4" stroke-opacity="0.4"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="196" cy="118" r="2.6" opacity="0.9"/><circle cx="62" cy="150" r="2.2" opacity="0.8"/>
+    <circle cx="150" cy="206" r="2" opacity="0.8"/><circle cx="104" cy="48" r="2.4" opacity="0.8"/>
+    <circle cx="176" cy="180" r="1.6" opacity="0.7"/><circle cx="80" cy="76" r="1.6" opacity="0.7"/>
+    <circle cx="210" cy="160" r="1.4" opacity="0.6"/><circle cx="46" cy="100" r="1.4" opacity="0.6"/>
+  </g>
+  <circle cx="128" cy="128" r="64" fill="url(#core)"/>
+</svg>

@@ -1,0 +1,219 @@
+; std/divine-geometry — proportion, and figures that generate themselves.
+;
+; std/geometry names figures with a fixed number of vertices, laid out in
+; advance. The classical sacred constructions are different in kind: each is a
+; rule about ratio applied to its own output, so the figure grows from a seed
+; instead of being drawn. The vesica is that seed — two circles, each passing
+; through the other's centre — and everything else here is the same overlap
+; repeated, bounded, or divided.
+;
+; The names are the ones these constructions have carried for two thousand
+; years, and they are load-bearing rather than decorative: each one already
+; means a specific relationship between parts, which is exactly what an
+; orchestration topology is. Nothing mystical reaches the runtime — every macro
+; expands to the same squares and arrows as the rest of std.
+;
+; Structural module: no prompt text — workings, judges, and the parts of a cut
+; are caller parameters.
+;
+; Judge convention, as everywhere in std: a SYMBOL reconciler mediates
+; deterministically and fires no model; a prompt or program reconciler mediates
+; conventionally and costs one call.
+; Context integration: std-context-section.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  ; (std-next a b) — the Fibonacci recurrence, as text composition.
+  ;
+  ;   a   the earlier rung; any text-yielding operand (a symbol, a text-constant
+  ;       macro, or a nested std-next).
+  ;   b   the later rung, likewise.
+  ;
+  ; The recurrence belongs here because of where it goes: successive Fibonacci
+  ; ratios converge on the same proportion std-section and std-golden cut by, so
+  ; the growing ladder and the shrinking cut are one construction read in two
+  ; directions. std/spiral, which schedules restarts along that ladder,
+  ; re-exports this macro rather than defining its own.
+  ;
+  ; Budgets are LENGTHS, not numerals: the successor of two rungs is the two
+  ; rungs written next to each other. The language has no arithmetic, and this is
+  ; how a growing schedule is expressed without it — a host that enforces a step
+  ; budget reads the rung's length.
+  ;
+  ; Cost: one firing. The assembly itself is free — `$` builds the text
+  ; without asking anything — but the result stands in execution position, so
+  ; it fires exactly once, as a written prompt would.
+  ; expansion with no model call at all.
+  ;
+  ; Example, with tally seeds supplied by the caller:
+  ;   (std-next eight thirteen)      ; the twenty-one rung, no model call
+  (_ std-next ([Next] (? A) (? A)) (? A))
+  (~ std-next (a b) '($ ,a ,b))
+
+  ; (std-vesica reconcile a b) — the vesica piscis: two circles, each drawn
+  ; through the other's centre. Four branches converge — each working alone,
+  ; and each working read through the other — so the reconciler receives both
+  ; wholes and both overlaps, and the lens is what they agree on.
+  ;
+  ;   reconcile   mediator over the four branches.
+  ;   a           the first working. Appears alone, as the producer of one
+  ;               overlap, and as the consumer of the other.
+  ;   b           the second working, symmetrically.
+  ;
+  ; Distinct from std/dialectic's std-diamond, which converges the two
+  ; orientations of ONE edge and nothing else. Here the wholes are branches in
+  ; their own right, so a claim that appears only inside the overlap — true of
+  ; neither working alone — is visible as such instead of being silently
+  ; credited to both.
+  ;
+  ; Cost: four firings — each whole once, and each overlap reading once — plus
+  ; the mediation if the reconciler is a prompt.
+  ;
+  ; The wholes are bound, and the figure depends on it: a claim visible only
+  ; inside the overlap is evidence about the two workings only if the `a` in the
+  ; overlap is the `a` standing alone beside it. Derived separately, the two
+  ; differ by ordinary model variation and the overlap reports that instead. The
+  ; CONSUMERS keep their expressions — a working reading another's answer as
+  ; INPUT is a different call from the same working reading nothing, so those
+  ; two cannot be shared.
+  ;
+  ; Example:
+  ;   (std-vesica shared-ground read-the-spec read-the-implementation)
+  (_ std-vesica ([Vesica] (? J) (? A) (? A)) (? A))
+  (~ std-vesica (reconcile a b)
+    '(= whole-a ,a
+        (= whole-b ,b
+           ([,reconcile] whole-a whole-b (-> whole-a ,b) (-> whole-b ,a)))))
+
+  ; (std-triquetra reconcile a b c) — the generating cell of the flower: every
+  ; pair of three workings overlapped as a vesica, then the three lenses
+  ; converged. The figure a program wants when three sources must agree pairwise
+  ; before they are allowed to agree at all.
+  ;
+  ;   reconcile   mediator, used FOUR times: once inside each of the three
+  ;               vesicas and once over their results. Pass a symbol unless the
+  ;               mediation genuinely needs a model at every level.
+  ;   a           first working; appears in the a-b and c-a vesicas.
+  ;   b           second working; appears in the a-b and b-c vesicas.
+  ;   c           third working; appears in the b-c and c-a vesicas.
+  ;
+  ; Pairwise-first is the point. A three-branch square lets one dominant reading
+  ; carry the mediation; requiring each pair to close on its own overlap first
+  ; means a source that agrees with nobody cannot ride along.
+  ;
+  ; Cost: expensive by construction — each working sits in two vesicas and fires
+  ; three times in each, so eighteen firings before the outer mediation, plus
+  ; four mediations if the reconciler is a prompt. Prefer std/geometry's
+  ; std-triangle (nine firings) when pairwise overlap is not required.
+  ;
+  ; Example:
+  ;   (std-triquetra shared-ground read-the-spec read-the-code read-the-tests)
+  (_ std-triquetra ([Triquetra] (? J) (? A) (? A) (? A)) (? A))
+  (~ std-triquetra (reconcile a b c)
+    '([,reconcile]
+      (std-vesica ,reconcile ,a ,b)
+      (std-vesica ,reconcile ,b ,c)
+      (std-vesica ,reconcile ,c ,a)))
+
+  ; (std-inscribe outer inner work) — bounded construction: the inner seed flows
+  ; into the work, and the whole is pinned to the outer frame.
+  ;
+  ;   outer   the containing frame, and the value of the whole figure. Written
+  ;           first, so the shape downstream mediators judge is the frame the
+  ;           caller wrote rather than whatever the work's tail happened to say.
+  ;   inner   the contained seed; runs first and flows into the work as INPUT.
+  ;   work    the construction between them; receives `inner`, and its answer
+  ;           flows on into `outer`.
+  ;
+  ; Backflow is doing real work here. Written forward, the deliverable would be
+  ; whatever ended the chain; written with `<-`, the frame is stated up front and
+  ; the grounding hangs behind it, which is the difference between a report that
+  ; answers the question and one that reports where the pipeline stopped.
+  ;
+  ; Cost: three firings, one per operand.
+  ;
+  ; Example:
+  ;   (std-inscribe write-the-migration-plan
+  ;     list-the-constraints derive-the-ordering)
+  (_ std-inscribe ([Inscribe] (? A) (? A) (? A)) (? A))
+  (~ std-inscribe (outer inner work) '(<- ,outer (-> ,inner ,work)))
+
+  ; (std-section combine major minor whole) — one cut. A whole divided into its
+  ; greater and lesser parts, and the two parts recombined.
+  ;
+  ;   combine   mediator over the two parts.
+  ;   major     a one-argument caller macro naming the greater part of a whole.
+  ;   minor     a one-argument caller macro naming the lesser part — the
+  ;             remainder the major deliberately leaves behind.
+  ;   whole     the thing being cut. Fired once per part.
+  ;
+  ; The cut is caller strategy, not model output: the language cannot
+  ; destructure an answer into pieces, so `major` and `minor` are two readings
+  ; of the same whole rather than two halves of a split value. That is the same
+  ; honesty std/map states about static decomposition.
+  ;
+  ; Cost: two firings of the whole, one inside each part, plus the mediation if
+  ; `combine` is a prompt.
+  ;
+  ; Example:
+  ;   (std-section one-account load-bearing-part remainder incident-report)
+  (_ std-section
+     ([Section] (? J) (-> (? W) (? A)) (-> (? W) (? A)) (? W))
+     (? A))
+  (~ std-section (combine major minor whole)
+    '([,combine] (,major ,whole) (,minor ,whole)))
+
+  ; (std-golden combine major minor whole indivisible) — the cut applied to its
+  ; own remainder. Each round finishes the greater part and carries only the
+  ; lesser forward, so attention shrinks by a fixed proportion per round instead
+  ; of being restarted on the whole.
+  ;
+  ;   combine       mediator joining this round's major part to everything the
+  ;                 descent recovers from the remainder.
+  ;   major         one-argument caller macro naming the greater part; its
+  ;                 result is finished at this level and never revisited.
+  ;   minor         one-argument caller macro naming the remainder; becomes the
+  ;                 next round's whole.
+  ;   whole         the current subject. Fired in the judge and again in each
+  ;                 part.
+  ;   indivisible   one-argument 0/1 judge (see std/canon's std-binary, or
+  ;                 std/seam's std-gated-by for a mechanical verdict). Answering
+  ;                 1 means the remainder is small enough to stand as-is and the
+  ;                 descent stops there.
+  ;
+  ; Three neighbours worth distinguishing. std/dialectic's std-anneal deepens the
+  ; ENTIRE structure every round; std/search's std-dnc splits into two halves and
+  ; recurses into both; this recurses into one part only and keeps the other as a
+  ; finished result. Use it when the work has a natural bulk-and-tail shape and
+  ; re-examining the bulk each round is waste.
+  ;
+  ; There is no base case beyond `indivisible`: the runtime's expansion and
+  ; model-call budgets are the hard backstop, as std/loops states.
+  ;
+  ; Cost: per round, one judge call plus one firing of the whole in each part;
+  ; the descent is linear in rounds, not geometric like std-dnc.
+  ;
+  ; Example:
+  ;   (std-golden one-account load-bearing-part remainder
+  ;               incident-report already-minimal)
+  (_ std-golden
+     ([Golden] (-> ([Pair] (? A) (? W)) (? W))
+               (-> (? W) (? A)) (-> (? W) (? W)) (? W)
+               (-> (? W) (? C)))
+     (? W))
+  (~ std-golden (combine major minor whole indivisible)
+    (% (indivisible whole)
+       whole
+       ([combine]
+         (major whole)
+         (std-golden combine major minor (minor whole) indivisible))))
+
+  ; (std-context-section scope) — Expose the occupied Fibonacci children of each node in scope. These are structural partitions, not semantic chunks.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;
+  ; Example:
+  ;   (std-context-section scope)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-section (scope)
+    '?< (within ,scope) < (children) > >)
+)

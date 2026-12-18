@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">The price of every form</title>
+  <desc id="desc">A table giving the cost of each syntactic form: identity and context selection make no model calls, a prompt costs one model call, composition adds its stages, a product sums every branch, and a coproduct takes the minimum of its two branches.</desc>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#261c35" flood-opacity=".12"/></filter>
+    <style>
+      .bg{fill:#f6f1e7}.card{fill:#fffdf8;stroke:#d8cfc0;stroke-width:2}
+      .title{font:700 34px ui-serif,Georgia,serif;fill:#251d30}
+      .subtitle{font:500 16px system-ui,sans-serif;fill:#6d6475}
+      .cell{font:500 15px system-ui,sans-serif;fill:#251d30}
+      .form{font:600 17px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#251d30}
+      .cost{font:600 16px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#087e99}
+      .costg{font:700 16px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#9b6a00}
+      .costm{font:700 16px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#a92a68}
+      .rowh{fill:#087e99}
+      .row{fill:#fffdf8}
+      .rowalt{fill:#f0ebdd}
+      .hwhite{font:700 14px system-ui,sans-serif;fill:#fffdf8}
+    </style>
+  </defs>
+  <rect width="1440" height="900" class="bg"/>
+  <text x="720" y="56" text-anchor="middle" class="title">The price of every form</text>
+  <text x="720" y="82" text-anchor="middle" class="subtitle">Each cost is forced by a semantics already proven — none is chosen for convenience.</text>
+
+  <g transform="translate(60 120)" filter="url(#shadow)">
+    <rect width="1320" height="510" rx="18" class="card"/>
+
+    <rect x="20" y="20" width="1280" height="46" rx="8" class="rowh"/>
+    <text x="44" y="49" class="hwhite">FORM</text>
+    <text x="364" y="49" class="hwhite">COST</text>
+    <text x="764" y="49" class="hwhite">WHY</text>
+
+    <rect x="20" y="66" width="1280" height="70" class="row"/>
+    <text x="44" y="108" class="form">(.)   ?&lt; ... &gt;</text>
+    <text x="364" y="108" class="cost">0</text>
+    <text x="764" y="108" class="cell">identity and selection fire nothing</text>
+
+    <rect x="20" y="136" width="1280" height="70" class="rowalt"/>
+    <text x="44" y="178" class="form">"a prompt"</text>
+    <text x="364" y="178" class="cost">1</text>
+    <text x="764" y="178" class="cell">one model call</text>
+
+    <rect x="20" y="206" width="1280" height="70" class="row"/>
+    <text x="44" y="248" class="form">(-&gt; a b)</text>
+    <text x="364" y="248" class="cost">cost(a) + cost(b)</text>
+    <text x="764" y="248" class="cell">composition runs both stages</text>
+
+    <rect x="20" y="276" width="1280" height="70" class="rowalt"/>
+    <rect x="20" y="276" width="7" height="70" fill="#9b6a00"/>
+    <text x="44" y="318" class="form" fill="#9b6a00">([m] a b)</text>
+    <text x="364" y="318" class="costg">cost(m) + Σ branches</text>
+    <text x="764" y="318" class="cell" font-weight="700">a product runs EVERY branch</text>
+
+    <rect x="20" y="346" width="1280" height="70" class="row"/>
+    <rect x="20" y="346" width="7" height="70" fill="#a92a68"/>
+    <text x="44" y="388" class="form" fill="#a92a68">(% c y n)</text>
+    <text x="364" y="388" class="costm">cost(c) + min(y, n)</text>
+    <text x="764" y="388" class="cell" font-weight="700">a coproduct runs EXACTLY ONE</text>
+
+    <text x="44" y="456" class="cell" font-style="italic">A product sums; a coproduct mins. The duality that governs the objects</text>
+    <text x="44" y="478" class="cell" font-style="italic">governs the prices too.</text>
+  </g>
+</svg>

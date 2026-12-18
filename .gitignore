@@ -1,0 +1,74 @@
+target/
+realbench_*.jsonl
+.env
+.env.*
+!.env.example
+.claude/
+*.pdf
+__pycache__/
+*.py[cod]
+# Cargo's local state (registry caches, credentials) stays out, while the
+# shared fetch configuration remains tracked. `/*` rather than `/`: git does not
+# descend into an ignored directory, so a negation under one never matches.
+/.cargo/*
+!/.cargo/config.toml
+.DS_Store
+
+# The illustrated handbook is a distributed project artifact.
+!/docs/manifesto/Kaos-Manifesto.pdf
+!/docs/papers/**/paper.pdf
+
+# Developer environments and tool caches.
+.venv/
+.venv-*/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+node_modules/
+*.swp
+*.swo
+*~
+
+# Machine-local agent state, experiments, and linked checkouts.
+/.kaos/
+/.agents/
+/.codex/
+/.aws/
+/.aegis-gate-*/
+/.abraxas-unbound-worktree
+/abraxas-worktree
+/pm_bot_link.py
+/pm-lab/
+/scratch/
+/state/
+/context/
+/receipts/
+/watch/
+/.specula/
+**/.pleroma/state/
+/theatron/
+/.pleroma/rehearsal_*/
+/bench/.cache/
+/bench/.work/
+/bench/logs*/
+/ui-artifacts/
+
+# Captured benchmark and conformance artifacts stay local.
+/benchmarks/
+/kaos-conformance/results/
+/docs/performance-audit/
+
+
+# Generated launch media and long verification run trees stay local.
+/artifacts/
+/vendor/rebis-lang/verification/
+
+# Local planning and verification artifacts
+/FINAL.md
+/status.json
+/verification-report.md
+/agents/
+/docs/HOSTS.md
+/docs/TOKEN_EFFICIENCY_HANDOFF.md

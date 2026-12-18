@@ -1,0 +1,17 @@
+agent,repeat,task,model,status,solved,seconds,calls,retried,exit,grader_exit
+kaos,1,py-cache-bug,~deepseek/deepseek-flash-latest,graded,True,20.17,6,,0,0
+opencode,1,py-cache-bug,~deepseek/deepseek-flash-latest,graded,True,66.57,,,0,0
+kaos,1,q-js,~deepseek/deepseek-flash-latest,graded,True,6.56,3,,0,0
+opencode,1,q-js,~deepseek/deepseek-flash-latest,graded,True,42.42,,,0,0
+kaos,1,py-config-rename,~deepseek/deepseek-flash-latest,graded,True,19.93,6,,0,0
+opencode,1,py-config-rename,~deepseek/deepseek-flash-latest,graded,True,34.16,,,0,0
+kaos,1,data-py,~deepseek/deepseek-flash-latest,graded,True,19.42,6,,0,0
+opencode,1,data-py,~deepseek/deepseek-flash-latest,graded,True,28.32,,,0,0
+opencode,2,py-cache-bug,~deepseek/deepseek-flash-latest,graded,True,31.38,,,0,0
+kaos,2,py-cache-bug,~deepseek/deepseek-flash-latest,graded,True,18.56,6,,0,0
+opencode,2,q-js,~deepseek/deepseek-flash-latest,graded,True,23.75,,,0,0
+kaos,2,q-js,~deepseek/deepseek-flash-latest,graded,True,8.51,5,,0,0
+opencode,2,py-config-rename,~deepseek/deepseek-flash-latest,graded,True,34.72,,,0,0
+kaos,2,py-config-rename,~deepseek/deepseek-flash-latest,graded,True,23.25,6,,0,0
+opencode,2,data-py,~deepseek/deepseek-flash-latest,graded,True,33.26,,,0,0
+kaos,2,data-py,~deepseek/deepseek-flash-latest,graded,True,17.72,6,,0,0

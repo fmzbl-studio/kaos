@@ -1,0 +1,195 @@
+; std/spiral — Fibonacci restart scheduling.
+;
+; Solve times are heavy-tailed: a working either converges early or wanders atop
+; its own rot, and a wandering working rarely recovers. Restart theory answers
+; that shape with many short attempts on fresh state, budgets growing
+; geometrically. This module supplies the topology; the schedule's seeds, the
+; gate, and every phrasing stay with the caller.
+;
+; Three properties of the core do the work — no new machinery:
+;   `%`  is lazy       a later rung never expands once a rung is accepted, so
+;                      a first-attempt success costs exactly one attempt;
+;   `$`  is inert      the recurrence is concatenation, assembled during
+;                      expansion with no model call at all;
+;   `^`  is involutive the twin universe is the same working read in the
+;                      opposite orientation — a different draw, not a retry.
+;
+; A note on the two currencies, because the split is what makes the ladder work.
+; `$` carries TEXT and `->` carries VALUES. A budget is text and composes with
+; `$`, which is why the recurrence is free. A distilled verdict is a computed
+; value and contributes nothing to a `$`, so it must travel by arrow — and
+; std-draw keeps the two apart deliberately.
+;
+; Structural module: no prompt text — workers, frames, distillers, and gates are
+; caller parameters.
+; Context integration: std-restart-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; The recurrence itself lives with the proportion it converges to: `std-next`
+  ; is defined in std/divine-geometry, beside std-golden. This is an ordinary
+  ; nested-import re-export — the same mechanism std/tournament uses for
+  ; std/spread — so importing std/spiral still brings `std-next` into scope, and
+  ; brings the rest of that module with it.
+  (# std/divine-geometry)
+
+  ; (std-draw frame work budget crossing) — one banished working.
+  ;
+  ;   frame      a one-argument caller macro composing the directive from the
+  ;              budget. Text-level: it is interpolated, not fired.
+  ;   work       a one-argument worker; receives the framed budget as its
+  ;              directive and the crossing as INPUT.
+  ;   budget     this rung's allowance, as text.
+  ;   crossing   the distilled verdict from the previous attempt — a computed
+  ;              VALUE, which is why it arrives through the arrow rather than
+  ;              through `frame`.
+  ;
+  ; The prior transcript is absent by construction, not by instruction:
+  ; banishment is structural here, because nothing but the crossing is written
+  ; into the new attempt.
+  ;
+  ; Cost: one worker firing. The frame and the budget are text and cost nothing.
+  ;
+  ; Example:
+  ;   (std-draw directive repair eight opening-verdict)
+  (_ std-draw
+     ([Draw] (-> (? B) (? F)) (-> (? F) (? A)) (? B) (? X))
+     (? A))
+  (~ std-draw (frame work budget crossing)
+    '(-> ,crossing (,work (,frame ,budget))))
+
+  ; (std-solar frame distil work gate crossing budget grown) — the cold,
+  ; convergent universe; the first draw.
+  ;
+  ;   frame      one-argument caller macro composing a directive from a budget.
+  ;   distil     one-argument caller macro producing the crossing from a
+  ;              rejected attempt — what survives banishment.
+  ;   work       one-argument worker.
+  ;   gate       one-argument 0/1 judge over the attempt (see std/canon's
+  ;              std-binary, or std/seam's std-gated-by to make the verdict
+  ;              mechanical and free).
+  ;   crossing   the verdict carried in from the previous rung.
+  ;   budget     this rung's allowance.
+  ;   grown      the next rung's allowance; the pair (budget, grown) is the
+  ;              recurrence's state.
+  ;
+  ; The gate judges the attempt; on rejection the working is banished, only the
+  ; distilled verdict crosses the gap, and the lunar twin takes the next rung.
+  ;
+  ; Cost: one evaluated attempt and one gate invocation per rung, plus
+  ; one distil invocation on rejection. The accepted attempt is reused.
+  (_ std-solar
+     ([Solar] (-> (? B) (? F)) (-> (? A) (? X)) (-> (? F) (? A))
+              (-> (? A) (? C)) (? X) (? B) (? B))
+     (? A))
+  (~ std-solar (frame distil work gate crossing budget grown)
+    (= drawn (std-draw frame work budget crossing)
+       (% (gate drawn)
+          drawn
+          (std-lunar frame distil work gate
+                     (distil drawn)
+                     grown (std-next budget grown)))))
+
+  ; (std-lunar frame distil work gate crossing budget grown) — the reverse twin.
+  ;
+  ; Parameters are identical to std-solar; only the orientation differs.
+  ;
+  ; `^` inverts the orientation of the whole working, so the same intent is
+  ; drawn backwards; applying it twice returns the original, which is exactly
+  ; what alternating universes means. The two macros are each other's mirror, so
+  ; mutual recursion carries the polarity with no state to keep.
+  ;
+  ; Cost: identical to std-solar.
+  (_ std-lunar
+     ([Lunar] (-> (? B) (? F)) (-> (? A) (? X)) (-> (? F) (? A))
+              (-> (? A) (? C)) (? X) (? B) (? B))
+     (? A))
+  (~ std-lunar (frame distil work gate crossing budget grown)
+    ; The INVERSION is inside the binding, not outside it: `^` transforms
+    ; syntax, so inverting a bound name would invert nothing at all.
+    (= drawn (^ (std-draw frame work budget crossing))
+       (% (gate drawn)
+          drawn
+          (std-solar frame distil work gate
+                     (distil drawn)
+                     grown (std-next budget grown)))))
+
+  ; (std-spiral frame distil work gate crossing seed grown) — enter the ladder
+  ; solar-first.
+  ;
+  ;   frame      one-argument caller macro composing a directive from a budget.
+  ;   distil     one-argument caller macro producing the crossing.
+  ;   work       one-argument worker.
+  ;   gate       one-argument 0/1 judge over each attempt.
+  ;   crossing   the opening verdict, before any attempt has run.
+  ;   seed       the FIRST rung's allowance.
+  ;   grown      the SECOND rung's allowance. Together with `seed` these are the
+  ;              two Fibonacci seeds, so the caller owns the schedule — an
+  ;              ablation against a plain doubling ladder is a change of
+  ;              arguments, not of this module.
+  ;
+  ; The ladder has no base case: the gate stops it, and the runtime's expansion
+  ; and model-call budgets are the hard backstop — the same contract std/loops
+  ; states.
+  ;
+  ; Cost: per rung, one evaluated attempt and one gate invocation, plus
+  ; one distil invocation on rejection. Caller macros determine model calls.
+  ;
+  ; Example:
+  ;   (std-spiral directive verdict-of repair accepted opening eight thirteen)
+  (_ std-spiral
+     ([Spiral] (-> (? B) (? F)) (-> (? A) (? X)) (-> (? F) (? A))
+               (-> (? A) (? C)) (? X) (? B) (? B))
+     (? A))
+  (~ std-spiral (frame distil work gate crossing seed grown)
+    (std-solar frame distil work gate crossing seed grown))
+
+  ; (std-restart frame distil work gate crossing seed grown) — the spiral
+  ; without polarity: every attempt is drawn in the same orientation.
+  ;
+  ; Parameters are identical to std-spiral.
+  ;
+  ; Keep it for the ablation that asks whether the reverse twin earns its place,
+  ; and for workers whose orientation carries no meaning.
+  ;
+  ; Cost: identical to std-solar, minus the inversion.
+  (_ std-restart
+     ([Restart] (-> (? B) (? F)) (-> (? A) (? X)) (-> (? F) (? A))
+                (-> (? A) (? C)) (? X) (? B) (? B))
+     (? A))
+  (~ std-restart (frame distil work gate crossing seed grown)
+    (= drawn (std-draw frame work seed crossing)
+       (% (gate drawn)
+          drawn
+          (std-restart frame distil work gate
+                       (distil drawn)
+                       grown (std-next seed grown)))))
+
+  ; (std-restart-context scope query frame distil worker gate seed grown) — Start a restart schedule with the selected tree as the initial crossing.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   frame   one-argument macro producing directive text from the rung allowance; interpolated.
+  ;   distil   one-argument macro evaluating a rejected attempt into the next crossing.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;   gate   one-argument gate macro over an evaluated attempt; returns exactly 0 or 1.
+  ;   seed   pure text for the first or second rung allowance; recurrence concatenates it.
+  ;   grown   pure text for the first or second rung allowance; recurrence concatenates it.
+  ;
+  ; Example:
+  ;   (std-restart-context scope query frame distil worker gate seed grown)
+  ; Cost: The restart strategy cost; selection adds zero calls.
+  (~ std-restart-context (scope query frame distil worker gate seed grown)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      std-restart
+      ,frame
+      ,distil
+      ,worker
+      ,gate
+      selected
+      ,seed
+      ,grown)))
+)

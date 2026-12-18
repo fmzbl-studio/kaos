@@ -1,0 +1,110 @@
+; std/gate — guards and fallbacks (the holonomy triangle as control flow).
+;
+; A deterministic mediator is not a correctness oracle; it is a TOPICAL gate. It
+; reflects each accepted answer to its content tokens and round-trips those
+; through the answers' own record onto the mediator's tokens, and the answer
+; that closes best wins. An answer that cannot close at all is refused, and a
+; square whose branches are all refused yields nothing.
+;
+; That refusal is the whole mechanism here. These three macros are what you get
+; by taking it seriously: one branch becomes a guard, two branches become a
+; fallback, and two derivations of the same thing become an audit.
+;
+; These expect a SYMBOL topic or judge, which makes the gating promptless and
+; free; a prompt works too and mediates conventionally at the cost of one call.
+;
+; Structural module: no prompt text — topics, judges, and workings are caller
+; parameters.
+;
+; See std/geometry's std-holonomy for the figure this module is named after,
+; written out with its circuit explicit.
+; Context integration: std-gate-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-gate topic work) — single-branch on-topic guard.
+  ;
+  ;   topic   a symbol naming what the answer must be about. Spell it as ONE
+  ;           hyphenated symbol — the tokenizer splits `verified-root-cause`
+  ;           into three tokens, whereas a parenthesized form parses as an
+  ;           ordinary call mediator.
+  ;   work    the working to guard. Its answer is kept only if it round-trips
+  ;           onto the topic's tokens.
+  ;
+  ; The square yields nothing when the answer drifts, and `nothing` is inert
+  ; downstream — so a drifting stage removes itself from the figure rather than
+  ; poisoning it.
+  ;
+  ; Cost: one firing of `work`; the gating itself is free with a symbol topic.
+  ;
+  ; Example:
+  ;   (std-gate verified-root-cause explain-the-outage)
+  (_ std-gate ([Gate] Topic (? A)) (? A))
+  (~ std-gate (topic work) '([,topic] ,work))
+
+  ; (std-or-else topic primary fallback) — first-choice-with-a-backstop.
+  ;
+  ;   topic      symbol naming the topic both branches are judged against.
+  ;   primary    the preferred working. Wins every tie, because deterministic
+  ;              mediation resolves ties to SOURCE ORDER.
+  ;   fallback   the backstop. Wins only when the primary drifts off topic.
+  ;
+  ; Note what this is not: it is not lazy. Both branches fire, always, and the
+  ; mediator picks afterwards. That is the price of a deterministic decision
+  ; made on the answers themselves. When the fallback must not run unless it is
+  ; needed, use std/search's std-try-else, which gates on `%` instead — and read
+  ; its cost note, because laziness there is paid for elsewhere.
+  ;
+  ; Cost: both branches fire — two firings — plus the mediation if the topic is
+  ; a prompt.
+  ;
+  ; Example:
+  ;   (std-or-else migration-plan derive-from-schema derive-from-changelog)
+  (_ std-or-else ([OrElse] Topic (? A) (? A)) (? A))
+  (~ std-or-else (topic primary fallback) '([,topic] ,primary ,fallback))
+
+  ; (std-audit judge work redo) — converge two independent derivations of the
+  ; same result.
+  ;
+  ;   judge   mediator over the two derivations.
+  ;   work    the first derivation.
+  ;   redo    the second derivation, written independently — a different route
+  ;           to the same claim, not a retry of the first. If both are the same
+  ;           working, use std/spread's std-best-of-two, which says so.
+  ;
+  ; Agreement between two routes is evidence; agreement between one route and
+  ; itself is not. Keeping `work` and `redo` as separate parameters is what
+  ; makes that distinction expressible.
+  ;
+  ; Cost: two firings by construction, plus the mediation if the judge is a
+  ; prompt.
+  ;
+  ; Example:
+  ;   (std-audit agreed-total sum-from-ledger sum-from-invoices)
+  (_ std-audit ([Audit] (? J) (? A) (? A)) (? A))
+  (~ std-audit (judge work redo) '([,judge] ,work ,redo))
+
+  ; (std-gate-context scope query worker missing) — Call worker only for nonempty context; otherwise run missing. Errors do not trigger missing.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;   missing   complete lazy continuation for missing or rejected context.
+  ;
+  ; Example:
+  ;   (std-gate-context scope query worker missing)
+  ; Cost: One chosen continuation; no model gate.
+  (~ std-gate-context (scope query worker missing)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (%
+      |([more]
+        ([context-count]
+          selected)
+        0)|
+      (
+        ,worker
+        selected)
+      ,missing)))
+)

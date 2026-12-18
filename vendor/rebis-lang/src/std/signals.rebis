@@ -1,0 +1,167 @@
+; std/signals.rebis — SIGNALS: the typed records cells exchange, and the
+; reader that takes one field out of a record.
+;
+; Every value that crosses a cell boundary in the release review is one of
+; the four records declared here — request, receipt, decision, event — plus
+; the held record a run answers when its evidence is incomplete. Each is
+; declared with the language's own declaration form, so the shape is written
+; once where a reviewer can read it, and each carries the run header, so a
+; record from another run cannot pass as a record of this one.
+;
+; EXACT SYNTAX RELIED ON (docs/AGENT_GUIDE.md):
+;   (_ Name DOMAIN CODOMAIN [MAX [FIRES]])  a type declaration
+;   (~ f (x...) '(...))                     a structural macro; ,name splices
+;   '(...)  '"text"                         quote: inert text, fires nothing
+;   (? A)                                   a parametric type variable
+;   nothing                                 absence, not the string "nothing"
+;
+; WHAT THESE ARE NOT. Rebis has no runtime record type. A record here is HELD
+; SYNTAX: the constructors build it with a quote, so the shape is inert text
+; that fires nothing. What the declarations buy is that the shape is written
+; down once, in the language. Fields whose value is `nothing` are omitted by
+; the host at serialization — value_ref and artifact_ref of a receipt are
+; never both present, and a fresh run's header omits parent_run.
+;
+; HOST POLICY IS NOT HERE. These are shapes. Who may issue a request, what a
+; budget costs and which provider answers are host decisions supplied through
+; the run header and the host ports the entry program binds.
+
+(# std/canon)
+(# std/regulation)
+
+; ── the reader ─────────────────────────────────────────────────────────────
+;
+; (rr-field record key) — read one named field out of a held record. There is
+; no field primitive in the language and this library will not invent one:
+; extracting a field is a READING of the record, done with std-bearing-on,
+; canon's "return only the parts of the evidence that bear on that question,
+; quoted as they are written". A field read costs one firing and answers
+; quoted text. Where a cell needs a value cheaply, the caller binds it with
+; `=` before quoting the record rather than reading it back out.
+(_ rr-field ([Field] (? R) (? K)) Memory)
+; Cost: one firing — the bearing-on read that quotes the field; the key is inert text.
+(~ rr-field (record key)
+  (std-bearing-on
+    ($ "the field named " ,key " in this record, quoted exactly as written")
+    ,record))
+
+; ── the request ────────────────────────────────────────────────────────────
+;
+; (rr-request header operation_id parent_step scope capability arguments
+;             attempt deadline max_allowance)
+;
+;   operation_id   the identity of the asked work; the receipt must name it.
+;   parent_step    the step this request grew from, or nothing at the root.
+;   scope          what the request is allowed to touch; the decision's
+;                  approved_scope may narrow it and never widens it.
+;   capability     which host capability the request needs, or nothing.
+;   attempt        1 for the first try, 2 for the single bounded retry.
+;                  There is no third: see std/pathways, rr-bounded-retry.
+(_ rr-request ([Request] (? H) (? O) (? P) (? S) (? C) (? A) (? N) (? D) (? M)) Request)
+(~ rr-request (header operation_id parent_step scope capability arguments
+                      attempt deadline max_allowance)
+  '(rr-request
+     (header ,header)
+     (operation_id ,operation_id)
+     (parent_step ,parent_step)
+     (scope ,scope)
+     (capability ,capability)
+     (arguments ,arguments)
+     (attempt ,attempt)
+     (deadline ,deadline)
+     (max_allowance ,max_allowance)))
+
+; ── the receipt ────────────────────────────────────────────────────────────
+;
+; (rr-receipt header operation_id attempt outcome value_ref artifact_ref
+;             diagnostic usage started_at finished_at)
+;
+;   outcome        succeeded | failed | cancelled | uncertain.
+;   value_ref      the reference of what the cell answered, OR
+;   artifact_ref   the reference of what it produced — never both.
+;   diagnostic     present when the outcome is not succeeded; carries the
+;                  stable substrings the release gate greps for.
+;   usage          what the cell spent, as the host reports it.
+(_ rr-receipt ([Receipt] (? H) (? O) (? N) (? O2) (? V) (? A) (? D) (? U) (? S) (? F)) Receipt)
+(~ rr-receipt (header operation_id attempt outcome value_ref artifact_ref
+                      diagnostic usage started_at finished_at)
+  '(rr-receipt
+     (header ,header)
+     (operation_id ,operation_id)
+     (attempt ,attempt)
+     (outcome ,outcome)
+     (value_ref ,value_ref)
+     (artifact_ref ,artifact_ref)
+     (diagnostic ,diagnostic)
+     (usage ,usage)
+     (started_at ,started_at)
+     (finished_at ,finished_at)))
+
+; ── the decision ───────────────────────────────────────────────────────────
+;
+; (rr-decision header outcome policy_revision approved_scope actor expires_at)
+;
+;   outcome         allowed | held | refused — exactly these three.
+;   approved_scope  the scope the decision actually admits; at most the
+;                   requested scope, never more.
+;   expires_at      when the decision lapses, or nothing.
+(_ rr-decision ([Decision] (? H) (? O) (? P) (? S) (? A) (? E)) Decision)
+; Cost: nothing — the decision is assembled as inert text; nothing here fires.
+(~ rr-decision (header outcome policy_revision approved_scope actor expires_at)
+  '(rr-decision
+     (header ,header)
+     (outcome ,outcome)
+     (policy_revision ,policy_revision)
+     (approved_scope ,approved_scope)
+     (actor ,actor)
+     (expires_at ,expires_at)))
+
+; ── the event ──────────────────────────────────────────────────────────────
+;
+; (rr-event header seq causal_parent payload_version durability_status)
+;
+;   seq                the event's place in the run's ordering, host-assigned.
+;   causal_parent      the operation_id or event this one grew from, so the
+;                      trace is a graph and not a list.
+;   durability_status  what the host has durably recorded, e.g. "recorded".
+(_ rr-event ([Event] (? H) (? S) (? P) (? V) (? D)) Event)
+; Cost: nothing — the event is assembled as inert text; nothing here fires.
+(~ rr-event (header seq causal_parent payload_version durability_status)
+  '(rr-event
+     (header ,header)
+     (seq ,seq)
+     (causal_parent ,causal_parent)
+     (payload_version ,payload_version)
+     (durability_status ,durability_status)))
+
+; ── the held record ────────────────────────────────────────────────────────
+;
+; (rr-held header request question)
+;
+; The answer a run gives when its evidence is incomplete: it asks ONCE, for
+; the one log it is missing, and enters the held state. A held run is not a
+; failure and not working time; it is a run the host can still answer. The
+; record names the request it grew from so the resumption can be checked
+; against it (and a resumed run carries parent_run in its header).
+(_ rr-held ([Held] (? H) (? R) (? Q)) Held)
+; Cost: nothing — the held record is composed as data; its `asks 1` is written, not fired.
+(~ rr-held (header request question)
+  '(rr-held
+     (header ,header)
+     (request ,request)
+     (question ,question)
+     (asks 1)))
+
+; ── the match ──────────────────────────────────────────────────────────────
+;
+; (rr-receipt-match request receipt) — 1 only when the receipt is FOR this
+; request: same operation_id, same attempt. A receipt that answers a request
+; it does not name is not a receipt of this run, and the pathway that finds
+; one closes with the unmatched-request diagnostic rather than resuming.
+(_ rr-receipt-match ([Match] (? R) (? R2)) Token)
+; Cost: one firing — the match asks once whether the receipt names this request.
+(~ rr-receipt-match (request receipt)
+  '(>-< ($ "Return exactly one token: 1 only if this receipt names the same "
+           "operation_id and the same attempt as this request; 0 if it names "
+           "anything else.\n\nRequest:\n" ,request
+           "\nReceipt:\n" ,receipt)))

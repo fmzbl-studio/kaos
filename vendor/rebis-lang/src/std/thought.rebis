@@ -1,0 +1,212 @@
+; std/thought — deliberation, and where it is kept.
+;
+; `<->`, `>-<` and `:` are the operators; this is the vocabulary for using them
+; without thinking about them each time.
+;
+; ── the two questions a call answers ──────────────────────────────────────
+;
+; Every model call answers two things at once and only one of them is asked
+; for. There is the ANSWER — the verdict, the finding, the number — and there
+; is the REASONING that produced it. They want opposite treatment, and a
+; runtime that gives them the same treatment gets both wrong.
+;
+; Reasoning is longer than the answer, usually by a lot, and it is about how
+; the answer was reached rather than about the subject. A record that keeps it
+; answers every later flashback with deliberation instead of findings, and
+; every `+` framing pays for all of it again. But throwing it away is how a
+; system stops being able to say why it did what it did — and a self-rewriting
+; one that cannot say why is a system nobody can audit.
+;
+; `<->` keeps both and separates them. `>-<` says this call has nothing to
+; deliberate about.
+;
+; ── where each belongs ────────────────────────────────────────────────────
+;
+; Closed (`>-<`) is right wherever the answer is a token rather than a
+; judgement: a `%` condition, a classifier, a comparator, a format
+; normalisation. A reasoning model shares ONE budget between thinking and
+; answering, so three hundred tokens spent deciding to say `1` are three
+; hundred tokens the reply did not get — and `std/canon`'s protocol asks for
+; exactly one character back.
+;
+; Kept (`<->`) is right wherever a person will later ask why: the adoption of a
+; candidate, a rewrite of the system's own code, a refusal. Those are the
+; moments a run has to be able to account for.
+;
+; Everything else should say nothing and let the host decide, which is what a
+; program that writes neither operator already does.
+;
+; ── and how much of it ────────────────────────────────────────────────────
+;
+; `<->` and `>-<` are the ends of a ladder: the model's own deliberation, and
+; none. `(: level …)` names the steps between — `low`, `medium`, `high`, `max`.
+; It is a different question from where the thinking goes, and the two compose:
+; `(: max (<-> A))` thinks as hard as the model will AND keeps why.
+;
+; Reach for a rung rarely. An effort on every form is the same as an effort on
+; none, and the reason to state one at all is to spend differently on the one
+; node that decides something than on the twenty that do not.
+;
+; Structural module: no prompt text — every working is a caller parameter.
+; Context integration: std-considered-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  (# std/canon)
+
+  ; ── closing deliberation where it buys nothing ──────────────────────────
+
+  ; (std-terse work) — run this without deliberating.
+  ;
+  ;   work   any working whose answer is a token, a name, or a number.
+  ;
+  ; The plain wrapper, named for what it is for rather than for the glyph. A
+  ; gate, a classifier, a comparator: the answer is short by protocol, and
+  ; deliberation before it is budget the answer then does not have.
+  ;
+  ; Cost: exactly what `work` costs. The wrapper is free — what it changes is
+  ; how the call is spent, never how many are made.
+  (_ std-terse (? A) (? A))
+  (~ std-terse (work) '(>-< ,work))
+
+  ; (std-decided question) — a 0/1 verdict, asked the cheap way.
+  ;
+  ;   question   any working whose answer should become a verdict.
+  ;
+  ; `std-binary` normalises a decision into the protocol `%` accepts; this is
+  ; that with deliberation closed, which is what the protocol wanted all along.
+  ; The canonical instruction asks for exactly one token, and a model that
+  ; reasons for a page before emitting it has spent its reply budget on the
+  ; page.
+  ;
+  ; Reach for this rather than `std-binary` at every gate. The only reason to
+  ; prefer the bare form is a decision genuinely worth deliberating over, and
+  ; those are rarer than they look — a hard decision usually wants a better
+  ; question, not a longer think about a vague one.
+  ;
+  ; Cost: two firings, the same as `std-binary`.
+  (~ std-decided (question) '(>-< (std-binary ,question)))
+
+  ; (std-sorted judge left right) — a comparison, asked the cheap way.
+  ;
+  ;   judge   the comparator working.
+  ;   left    the first result.
+  ;   right   the second result.
+  ;
+  ; Cost: two firings plus one mediation.
+  (_ std-sorted ([Sorted] (? J) (? A) (? A)) (? B))
+  (~ std-sorted (judge left right)
+    '(>-< ([,judge] ,left ,right)))
+
+  ; ── keeping deliberation where it will be asked for ─────────────────────
+
+  ; (std-reasoned work) — run this, and keep the reasoning.
+  ;
+  ;   work   the working whose thinking is worth having later.
+  ;
+  ; The answer crosses into the record as it always would; the deliberation is
+  ; kept beside it, where a later question can find it and a later prompt does
+  ; not pay for it.
+  ;
+  ; Cost: exactly what `work` costs.
+  (_ std-reasoned (? A) (? A))
+  (~ std-reasoned (work) '(<-> ,work))
+
+  ; (std-accountable work) — a decision that must be explainable afterwards.
+  ;
+  ;   work   the working that decides something durable.
+  ;
+  ; The same wrapper, named for the obligation rather than the mechanism.
+  ; Adopting a champion, rewriting a file, refusing to start: these are the
+  ; acts where `why did it do that` is asked weeks later, and where the honest
+  ; answer has to come from what the run actually reasoned rather than from a
+  ; summary written afterwards by something that was not there.
+  ;
+  ; Cost: exactly what `work` costs.
+  (_ std-accountable (? A) (? A))
+  (~ std-accountable (work) '(<-> ,work))
+
+  ; ── the shape a whole run wants ─────────────────────────────────────────
+
+  ; (std-considered work gate) — deliberate on the work, not on the gate.
+  ;
+  ;   work   the working worth thinking about.
+  ;   gate   the 0/1 decision taken on its answer.
+  ;
+  ; The composition the two operators exist for, and the one worth reaching for
+  ; by name: an inner wrapper overrides its enclosing one, so the thinking goes
+  ; where the thinking is and stops where the protocol begins. Written out it
+  ; is `(<-> (-> work (>-< gate)))`, which is easy to get subtly wrong by
+  ; wrapping the arrow instead of the stage.
+  ;
+  ; Cost: two firings — the work, then the gate reading its answer.
+  ;
+  ; Example:
+  ;   (std-considered (audit the-patch) (ready-to-ship))
+  (~ std-considered (work gate)
+    '(<-> (-> ,work (>-< ,gate))))
+
+  ; ── how hard, where it is worth it ──────────────────────────────────────
+
+  ; (std-hard work) — spend as much deliberation as the model will.
+  ;
+  ;   work   the working worth the whole budget.
+  ;
+  ; The rung, named for what it is for. Worth writing on the node a run turns
+  ; on — the proposal that gets adopted, the diagnosis the repair is built from
+  ; — and not worth writing anywhere else, because an effort stated everywhere
+  ; states nothing.
+  ;
+  ; Cost: the same call. What changes is what the call is allowed to spend on
+  ; thinking, which on a reasoning model is most of what it spends.
+  (_ std-hard (? A) (? A))
+  (~ std-hard (work) '(: max ,work))
+
+  ; (std-deliberated work) — think as hard as possible, and keep why.
+  ;
+  ;   work   the decisive working.
+  ;
+  ; The two axes together, which is what a decision worth this much effort
+  ; almost always wants: `std-hard` buys the reasoning and `std-accountable`
+  ; keeps it, and buying a page of deliberation only to discard it is the
+  ; expensive way to learn nothing.
+  ;
+  ; Cost: exactly what `work` costs.
+  (_ std-deliberated (? A) (? A))
+  (~ std-deliberated (work) '(: max (<-> ,work)))
+
+  ; (std-panel judge a b c) — three readings deliberated, one verdict not.
+  ;
+  ;   judge   mediator over the three readings.
+  ;   a b c   the readings, each worth thinking about.
+  ;
+  ; Where a panel's cost actually goes: three considered readings are the point
+  ; of asking three, and the mediation between them is a selection rather than
+  ; an argument. A symbol judge makes that mediation free as well as terse.
+  ;
+  ; Cost: three firings, plus the mediation if the judge is a prompt.
+  (_ std-panel ([Panel] (? J) (? A) (? A) (? A)) (? A))
+  (~ std-panel (judge a b c)
+    '(>-< ([,judge] (<-> ,a) (<-> ,b) (<-> ,c))))
+
+  ; (std-considered-context scope query worker gate) — Run a reasoned worker on archived context, then the caller-supplied closing gate.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;   gate   complete closing-gate expression.
+  ;
+  ; Example:
+  ;   (std-considered-context scope query worker gate)
+  ; Cost: Worker cost plus gate cost.
+  (~ std-considered-context (scope query worker gate)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      std-considered
+      (
+        ,worker
+        selected)
+      ,gate)))
+)

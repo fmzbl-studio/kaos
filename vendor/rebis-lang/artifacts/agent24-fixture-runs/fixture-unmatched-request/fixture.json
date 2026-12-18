@@ -1,0 +1,135 @@
+{
+  "fixture": "unmatched-request",
+  "version": 1,
+  "schema": "rebis.fixture/1",
+  "program": "examples/release.rebis",
+  "intent": "A request with no matching handler and no receipt. The fixture must fail; simulate must never invent a receipt to complete it.",
+  "run_header": {
+    "schema_version": 1,
+    "run_id": "release-18",
+    "program_digest": "by-name:examples/release.rebis",
+    "module_digests": {
+      "roles": "by-name:roles.rebis",
+      "signals": "by-name:signals.rebis",
+      "pathways": "by-name:pathways.rebis",
+      "regulation": "by-name:regulation.rebis"
+    },
+    "input_digest": "sha256:unmatched-request-input",
+    "runtime_version": "rebis-lang 0.0.1",
+    "budget_profile": {
+      "max_calls": 6,
+      "max_cells": 4,
+      "max_retries": 1,
+      "deadline_ms": 30000
+    },
+    "parent_run": null
+  },
+  "world": {
+    "capabilities": ["model"],
+    "external_actions": 0,
+    "offline": true,
+    "handlers": ["release.18.investigate", "release.18.review"]
+  },
+  "requests": [
+    {
+      "op_id": "release.18.investigate",
+      "parent_step": "plan.1",
+      "scope": "cell:investigator",
+      "capability": "model",
+      "args": {
+        "failing_test": "tests/queue_stall.rs::stalls_under_load",
+        "patch_summary": "+18 -4 in src/queue.rs"
+      },
+      "attempt": 1,
+      "deadline_ms": 15000,
+      "max_allowance": {"calls": 1}
+    },
+    {
+      "op_id": "release.18.review",
+      "parent_step": "plan.1",
+      "scope": "cell:reviewer",
+      "capability": "model",
+      "args": {
+        "failing_test": "tests/queue_stall.rs::stalls_under_load",
+        "patch_summary": "+18 -4 in src/queue.rs"
+      },
+      "attempt": 1,
+      "deadline_ms": 15000,
+      "max_allowance": {"calls": 1}
+    },
+    {
+      "op_id": "release.18.publish",
+      "parent_step": "plan.2",
+      "scope": "cell:publisher",
+      "capability": "publish",
+      "args": {"target": "pull-request:my-service#482"},
+      "attempt": 1,
+      "deadline_ms": 15000,
+      "max_allowance": {"calls": 1}
+    }
+  ],
+  "decisions": [
+    {
+      "op_id": "release.18.investigate",
+      "status": "allowed",
+      "policy_revision": "policy.1",
+      "scope": "cell:investigator",
+      "actor": "host",
+      "expires_at": "plan.1"
+    },
+    {
+      "op_id": "release.18.review",
+      "status": "allowed",
+      "policy_revision": "policy.1",
+      "scope": "cell:reviewer",
+      "actor": "host",
+      "expires_at": "plan.1"
+    },
+    {
+      "op_id": "release.18.publish",
+      "status": "allowed",
+      "policy_revision": "policy.1",
+      "scope": "cell:publisher",
+      "actor": "host",
+      "expires_at": "plan.2"
+    }
+  ],
+  "receipts": [
+    {
+      "op_id": "release.18.investigate",
+      "attempt": 1,
+      "outcome": "succeeded",
+      "value": {"finding": "defect", "defect": "queue stalls under load"},
+      "diagnostic": null,
+      "usage": {"calls": 1},
+      "started_at": 0,
+      "finished_at": 10
+    },
+    {
+      "op_id": "release.18.review",
+      "attempt": 1,
+      "outcome": "succeeded",
+      "value": {"finding": "defect", "defect": "queue stalls under load"},
+      "diagnostic": null,
+      "usage": {"calls": 1},
+      "started_at": 0,
+      "finished_at": 11
+    }
+  ],
+  "events": [
+    {"seq": 1, "parent": null, "kind": "run.started", "payload_version": 1, "durability": "durable", "payload": {"run_id": "release-18"}},
+    {"seq": 2, "parent": 1, "kind": "request.authorized", "payload_version": 1, "durability": "durable", "payload": {"op_id": "release.18.investigate"}},
+    {"seq": 3, "parent": 2, "kind": "receipt.committed", "payload_version": 1, "durability": "durable", "payload": {"op_id": "release.18.investigate"}},
+    {"seq": 4, "parent": 3, "kind": "request.authorized", "payload_version": 1, "durability": "durable", "payload": {"op_id": "release.18.review"}},
+    {"seq": 5, "parent": 4, "kind": "receipt.committed", "payload_version": 1, "durability": "durable", "payload": {"op_id": "release.18.review"}},
+    {"seq": 6, "parent": 5, "kind": "request.dispatched", "payload_version": 1, "durability": "durable", "payload": {"op_id": "release.18.publish"}}
+  ],
+  "expect": {
+    "outcome": "failed",
+    "failure_kind": "unmatched-request",
+    "unmatched_op_id": "release.18.publish",
+    "must_not_invent_receipt": true,
+    "diagnostic_contains": "unmatched",
+    "external_actions": 0
+  }
+}

@@ -1,0 +1,109 @@
+; std/tournament — bracket reduction and consensus.
+;
+; std/spread judges k attempts at once. A bracket judges them in pairs instead,
+; and the difference matters when the judge is a prompt: comparing two answers
+; is a smaller, more reliable question than ranking four, and a bracket asks
+; only the smaller one. With a symbol judge both are free, and the bracket is
+; simply a different shape over the same attempts.
+;
+; The second axis this module names is selection versus merging. A bracket
+; PICKS a winner and discards the rest; a consensus MERGES them and keeps what
+; they share. Same attempts, opposite treatment of disagreement.
+;
+; Structural module: no prompt text — the working, the judge, and the reconciler
+; are caller parameters.
+;
+; Judge convention, as everywhere in std: a SYMBOL judge mediates
+; deterministically and fires no model; a prompt or program judge mediates
+; conventionally and costs one call per mediation.
+; Context integration: std-context-tournament.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; Re-exported foundation: best-of-k. Nested-import re-export, the same
+  ; mechanism any hypersigil uses — importing std/tournament also brings
+  ; std-best-of-two, std-best-of-three, and std-best-of-five into scope.
+  (# std/spread)
+
+  ; (std-tournament-four judge work) — four attempts, two semifinals, one final.
+  ;
+  ;   judge   mediator, used THREE times: once in each semifinal and once in the
+  ;           final. A symbol keeps the whole bracket promptless.
+  ;   work    the working to attempt. Spliced once per attempt — all four
+  ;           branches are independent attempts at the same working.
+  ;
+  ; With a symbol judge this is four model calls and zero judging calls, which
+  ; is the cheapest four-way selection the library offers.
+  ;
+  ; Cost: `work` fires four times, plus three mediations if the judge is a
+  ; prompt.
+  ;
+  ; Example:
+  ;   (std-tournament-four verified-plan draft-the-migration)
+  (_ std-tournament-four ([Bracket] (? J) (? A)) (? A))
+  (~ std-tournament-four (judge work)
+    '([,judge] (std-best-of-two ,judge ,work) (std-best-of-two ,judge ,work)))
+
+  ; (std-playoff judge semi-a semi-b) — a final over two prepared semifinals.
+  ;
+  ;   judge    mediator over the two finalists.
+  ;   semi-a   the first finalist — typically itself a square, though any
+  ;            expression works.
+  ;   semi-b   the second finalist.
+  ;
+  ; The manual bracket, for when the two halves should be built differently:
+  ; std-tournament-four runs the same working four ways, whereas a playoff can
+  ; pit a best-of-three against a single considered attempt.
+  ;
+  ; Cost: whatever the two semifinals cost, plus the mediation if the judge is a
+  ; prompt.
+  ;
+  ; Example:
+  ;   (std-playoff verified-plan
+  ;     (std-best-of-three verified-plan draft-fast)
+  ;     draft-carefully)
+  (_ std-playoff ([Final] (? J) (? A) (? A)) (? A))
+  (~ std-playoff (judge semi-a semi-b) '([,judge] ,semi-a ,semi-b))
+
+  ; (std-consensus-three reconciler work) — selection's counterpart: three
+  ; attempts MERGED rather than one picked.
+  ;
+  ;   reconciler   mediator that combines rather than selects (see std/canon's
+  ;                std-reconciled). A symbol here would pick a winner and defeat
+  ;                the purpose, so this is the one place in the module where a
+  ;                prompt mediator is usually the right choice.
+  ;   work         the working to attempt, spliced once per branch.
+  ;
+  ; Use it when the attempts are likely to be individually incomplete rather
+  ; than individually wrong — three partial readings that together cover the
+  ; ground.
+  ;
+  ; Cost: `work` fires three times, plus one mediation.
+  ;
+  ; Example:
+  ;   (std-consensus-three std-reconciled list-the-failure-modes)
+  (_ std-consensus-three ([Consensus] (? R) (? A)) (? A))
+  (~ std-consensus-three (reconciler work)
+    '([,reconciler] ,work ,work ,work))
+
+  ; (std-context-tournament scope query judge worker) — Compare four attempts over a single snapshot using the existing bracket.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   judge   mediator expression; a symbol judges locally, an executable mediator may call models.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;
+  ; Example:
+  ;   (std-context-tournament scope query judge worker)
+  ; Cost: Four worker invocations and three judge mediations.
+  (~ std-context-tournament (scope query judge worker)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      std-tournament-four
+      ,judge
+      (
+        ,worker
+        selected))))
+)

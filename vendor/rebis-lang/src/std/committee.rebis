@@ -1,0 +1,131 @@
+; std/committee — structured group deliberation.
+;
+; Three shapes a bare square cannot express: a panel that shares a brief before
+; deliberating, an agreement test that gates what happens next, and a
+; plan-execute-review campaign where each stage inherits the last.
+;
+; The recurring mechanism is that INPUT flows through arrows INTO squares. A
+; square's branches are mutually isolated and cannot see each other, but they
+; CAN all receive the same upstream answer, because the arrow feeding the square
+; feeds every branch inside it. That is what makes a chaired panel possible at
+; all, and it is verified by test.
+;
+; Structural module: no prompt text — chairs, panelists, judges, and
+; continuations are caller parameters. See std/canon for the canonical agreement
+; comparator, std-agreed.
+;
+; Judge convention, as everywhere in std: a SYMBOL judge mediates
+; deterministically and fires no model; a prompt or program judge mediates
+; conventionally and costs one call.
+; Context integration: std-context-panel.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-chaired-panel chair judge a b c task) — the chair sets the terms, and
+  ; every panelist deliberates under them.
+  ;
+  ;   chair   a one-argument caller macro producing the shared brief — criteria,
+  ;           framing, what to weigh. Fired ONCE; its answer reaches every
+  ;           panelist as INPUT through the arrow.
+  ;   judge   mediator over the panelists' results.
+  ;   a       first panelist; a one-argument caller macro.
+  ;   b       second panelist.
+  ;   c       third panelist.
+  ;   task    the subject, read by the chair and by each panelist.
+  ;
+  ; Prefer this to std/geometry's std-radial whenever the shared value is
+  ; expensive: std-radial re-fires its hub once per spoke, while the chair here
+  ; is computed a single time and distributed.
+  ;
+  ; Cost: four firings — one chair, three panelists — plus the mediation if the
+  ; judge is a prompt. The task is read by each.
+  ;
+  ; Example:
+  ;   (std-chaired-panel set-the-criteria one-account
+  ;     read-for-safety read-for-cost read-for-latency the-proposal)
+  (_ std-chaired-panel
+     ([Chaired] (? K) (-> ([Triple] (? A) (? A) (? A)) (? R))
+              (? W) (? W) (? W) (? T))
+     (? R))
+  (~ std-chaired-panel (chair judge a b c task)
+    '(-> (,chair ,task) ([,judge] (,a ,task) (,b ,task) (,c ,task))))
+
+  ; (std-quorum agree proceed abort left right) — a lazy agreement gate.
+  ;
+  ;   agree     a TWO-argument 0/1 comparator over the two positions (see
+  ;             std/canon's std-agreed). Anything but exactly 0 or 1 raises
+  ;             InvalidCondition and runs neither continuation.
+  ;   proceed   complete expression run when the positions agree. Not a macro
+  ;             name to be called — whatever is written here is the branch.
+  ;   abort     complete expression run when they do not.
+  ;   left      the first position.
+  ;   right     the second position.
+  ;
+  ; Only the selected continuation expands, so the abort path costs nothing when
+  ; the committee agrees. This is the shape for making agreement a precondition
+  ; of action rather than a remark about it.
+  ;
+  ; Cost: two firings for the positions plus one comparator call, then exactly
+  ; one continuation.
+  ;
+  ; Example:
+  ;   (std-quorum std-agreed ship-and-write-rollout hold-and-write-evidence
+  ;               implementation-evidence operations-evidence)
+  (_ std-quorum
+     ([Quorum] (-> ([Pair] (? P) (? P)) Verdict) (? A) (? A) (? P) (? P))
+     (? A))
+  (~ std-quorum (agree proceed abort left right)
+    '(% (,agree ,left ,right) ,proceed ,abort))
+
+  ; (std-campaign planner executor reviewer task) — plan, execute against the
+  ; plan, review against the execution.
+  ;
+  ;   planner    a one-argument caller macro producing the plan.
+  ;   executor   a one-argument caller macro; called on the task, receives the
+  ;              plan as INPUT.
+  ;   reviewer   a one-argument caller macro; receives the execution as INPUT.
+  ;              Its answer is the value of the whole.
+  ;   task       the subject, read by all three stages.
+  ;
+  ; A straight chain, deliberately: the point is that review happens with the
+  ; plan and the execution both upstream of it, so a reviewer can see whether
+  ; what was done is what was decided.
+  ;
+  ; Cost: three firings, one per stage.
+  ;
+  ; Example:
+  ;   (std-campaign plan-the-migration run-the-migration
+  ;                 review-the-migration billing-tables)
+  (_ std-campaign
+     ([Campaign] (-> (? T) (? P)) (-> (? T) (? E)) (-> (? T) (? R)) (? T))
+     (? R))
+  (~ std-campaign (planner executor reviewer task)
+    '(-> (,planner ,task) (,executor ,task) (,reviewer ,task)))
+
+  ; (std-context-panel scope query judge first second third) — Give three panelists the same archived snapshot.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   judge   mediator expression; a symbol judges locally, an executable mediator may call models.
+  ;   first   one-argument worker macro; receives the selected tree.
+  ;   second   one-argument worker macro; receives the selected tree.
+  ;   third   one-argument worker macro; receives the selected tree.
+  ;
+  ; Example:
+  ;   (std-context-panel scope query judge first second third)
+  ; Cost: One invocation per panelist, plus judge mediation.
+  (~ std-context-panel (scope query judge first second third)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) ([,judge]
+      (
+        ,first
+        selected)
+      (
+        ,second
+        selected)
+      (
+        ,third
+        selected))))
+)

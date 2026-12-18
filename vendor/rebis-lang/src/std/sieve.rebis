@@ -1,0 +1,161 @@
+; std/sieve — short-circuit gating over several judges.
+;
+; std/control gives one condition its branches. Nothing there composes two
+; judgements, and the honest reason is worth stating: the language cannot
+; synthesize a bare 0 or 1, so there is no std-and that RETURNS a decision.
+; What can be composed is control. Each combinator nests `%` so the second judge
+; expands only when the first left the decision open — conjunction and
+; disjunction as topology, short-circuiting for free because `%` is lazy.
+;
+; A rejected sieve costs one judge call, not all of them; that is the whole
+; point of ordering the cheap, decisive judge first.
+;
+; Every judge here is a ONE-ARGUMENT 0/1 judge over the shared value (see
+; std/canon's std-binary for the protocol, or std/seam's std-gated-by when the
+; verdict should come from the host rather than a model). Anything but exactly 0
+; or 1 raises InvalidCondition and runs neither branch.
+;
+; Structural module: no prompt text — every judge is a caller parameter, and
+; `nothing` is the language's inert no-output symbol.
+; Context integration: std-sieve-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; The recurring notion in this module: a one-argument judge over the shared
+  ; value, answering the 0/1 protocol.
+  (_ SieveJudge (-> (? V) (? C)))
+
+  ; (std-when-both first second value body) — run `body` only when both judges
+  ; answer 1.
+  ;
+  ;   first    the first 0/1 judge. Always runs.
+  ;   second   the second 0/1 judge. Never fires if `first` rejects.
+  ;   value    the subject, read by each judge that runs.
+  ;   body     complete expression run when both accept. The rejection path is
+  ;            silent — it yields `nothing`, which is inert downstream.
+  ;
+  ; Cost: one judge call on rejection by the first, two otherwise, plus `body`
+  ; only when selected.
+  ;
+  ; Example:
+  ;   (std-when-both compiles tested patch (ship patch))
+  (_ std-when-both ([Sieve] SieveJudge SieveJudge (? V) (? A)) (? A))
+  (~ std-when-both (first second value body)
+    '(% (,first ,value) (% (,second ,value) ,body nothing) nothing))
+
+  ; (std-when-either first second value body) — run `body` when either judge
+  ; answers 1.
+  ;
+  ;   first    the first 0/1 judge. Always runs.
+  ;   second   the second 0/1 judge. Fires only when `first` rejects.
+  ;   value    the subject, read by each judge that runs.
+  ;   body     complete expression, written into BOTH accepting branches — it is
+  ;            expanded once, in whichever branch is selected.
+  ;
+  ; Cost: one judge call on acceptance by the first, two otherwise, plus `body`
+  ; only when selected.
+  ;
+  ; Example:
+  ;   (std-when-either owner-approved deadline-passed patch (ship patch))
+  (_ std-when-either ([Sieve] SieveJudge SieveJudge (? V) (? A)) (? A))
+  (~ std-when-either (first second value body)
+    '(% (,first ,value) ,body (% (,second ,value) ,body nothing)))
+
+  ; (std-guard-both first second value accepted rejected) — the three-way form
+  ; of std-when-both: both judges must accept, and one shared rejection
+  ; continuation covers either failure.
+  ;
+  ;   first      the first 0/1 judge. Always runs.
+  ;   second     the second 0/1 judge. Never fires if `first` rejects.
+  ;   value      the subject, read by each judge that runs.
+  ;   accepted   complete expression run when both accept.
+  ;   rejected   complete expression run when either refuses. Written into both
+  ;              rejection positions; expanded once, in whichever is selected.
+  ;
+  ; Cost: one or two judge calls, then exactly one continuation.
+  ;
+  ; Example:
+  ;   (std-guard-both compiles tested patch (ship patch) (open-issue patch))
+  (_ std-guard-both ([Sieve-Guard] SieveJudge SieveJudge (? V) (? A) (? A)) (? A))
+  (~ std-guard-both (first second value accepted rejected)
+    '(% (,first ,value) (% (,second ,value) ,accepted ,rejected) ,rejected))
+
+  ; (std-guard-either first second value accepted rejected) — accepted when
+  ; either judge accepts; rejected only when both refuse.
+  ;
+  ;   first      the first 0/1 judge. Always runs.
+  ;   second     the second 0/1 judge. Fires only when `first` rejects.
+  ;   value      the subject, read by each judge that runs.
+  ;   accepted   complete expression run when either accepts.
+  ;   rejected   complete expression run only when both refuse.
+  ;
+  ; Cost: one judge call on acceptance by the first, two otherwise, then exactly
+  ; one continuation.
+  ;
+  ; Example:
+  ;   (std-guard-either owner-approved deadline-passed patch
+  ;                     (ship patch) (hold patch))
+  (_ std-guard-either ([Sieve-Guard] SieveJudge SieveJudge (? V) (? A) (? A)) (? A))
+  (~ std-guard-either (first second value accepted rejected)
+    '(% (,first ,value) ,accepted (% (,second ,value) ,accepted ,rejected)))
+
+  ; (std-sieve-three first second third value body) — three gates in series.
+  ;
+  ;   first    the first 0/1 judge. Always runs.
+  ;   second   the second; fires only if `first` accepts.
+  ;   third    the third; fires only if the first two accept.
+  ;   value    the subject, read by each judge that runs.
+  ;   body     complete expression run when all three accept; otherwise the
+  ;            sieve is silent and yields `nothing`.
+  ;
+  ; Order them cheapest-and-most-decisive first: the sieve pays only for the
+  ; judges it reaches. Arity family rather than a numeral, as elsewhere in std.
+  ;
+  ; Cost: one to three judge calls, plus `body` only when all three accept.
+  ;
+  ; Example:
+  ;   (std-sieve-three compiles tested reviewed patch (ship patch))
+  (_ std-sieve-three ([Sieve-Three] SieveJudge SieveJudge SieveJudge (? V) (? A)) (? A))
+  (~ std-sieve-three (first second third value body)
+    '(% (,first ,value)
+        (% (,second ,value)
+           (% (,third ,value) ,body nothing)
+           nothing)
+        nothing))
+
+  ; (std-sieve-context scope query first second worker missing) — Require nonempty context and two exact 0/1 checks, short-circuiting missing cases.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   first   one-argument gate macro over the tree; must return exactly 0 or 1.
+  ;   second   one-argument gate macro over the tree; must return exactly 0 or 1.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;   missing   complete lazy continuation for missing or rejected context.
+  ;
+  ; Example:
+  ;   (std-sieve-context scope query first second worker missing)
+  ; Cost: At most two judge invocations and worker once; missing runs only on rejection.
+  (~ std-sieve-context (scope query first second worker missing)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (%
+      |([more]
+        ([context-count]
+          selected)
+        0)|
+      (%
+        (
+          ,first
+          selected)
+        (%
+          (
+            ,second
+            selected)
+          (
+            ,worker
+            selected)
+          ,missing)
+        ,missing)
+      ,missing)))
+)

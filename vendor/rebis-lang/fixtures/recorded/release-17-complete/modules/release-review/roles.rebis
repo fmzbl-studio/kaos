@@ -1,0 +1,246 @@
+; portable/release-review/roles.rebis
+;
+; THE CELLS. Each role is a one-argument caller macro: it takes the task it was
+; woken for and expands to the calls that do it. A pathway (pathways.rebis)
+; decides which of these runs, in what order, and with what attached.
+;
+; EXACT SYNTAX RELIED ON (docs/AGENT_GUIDE.md):
+;
+;   (~ f (x...) '(...))     a structural macro; a macro parameter that is
+;                           itself a macro name is spliced as executable syntax
+;   (-> a b c)              route each answer into the next stage
+;   ([m] a b ...)           independent branches; the mediator receives
+;                           RESULT 1, RESULT 2, ... in source order
+;   (% c yes no)            lazy binary branch; `c` yields one 0-or-1 token
+;   (%? try repair)         try; the repair reads the failure as INPUT
+;   ($ a b ...)             compose one prompt from inert text/values; fire once
+;   (>-< expr)              suppress reasoning for terse gates
+;   (: level expr...)       think at low/medium/high/max over a subtree
+;   (&)                     host input, bound with `(= port (&) body)`
+;   nothing                 absence, not the string "nothing"
+;
+; WHY EVERY ROLE IS A CALLER MACRO. The guide's warning is exact: "Macros
+; substitute syntax, so repeating a parameter repeats an executable argument
+; and may multiply calls." Here that is the point — `rr-bounded-retry` splices
+; the author twice because the retry IS a second firing by the same cell — but
+; it is also the trap, so each role below fires exactly once per expansion and
+; says so in its comment. Count the firings and you can price the run.
+
+(# std/canon)
+(# release-review/records)
+(# release-review/budget)
+
+; ── the investigator ───────────────────────────────────────────────────────
+;
+; (rr-investigator header evidence) — inspect the failing test and the patch
+; summary, and answer in the shape of a receipt.
+;
+; Firings: one, plus the `>-<` completeness gate below, which is the second.
+; The gate is `>-<` because its whole job is one digit about material the cell
+; has already been handed; `(: max ...)` is deliberately NOT used, since
+; inspecting a failure is not the node that decides the run.
+;
+; `evidence` is handed in, not fetched. This cell reads no file, runs no test
+; and touches no network: it is handed the failing test and the patch summary
+; and accounts for them. That is what makes the library portable — the same
+; program runs under any host that can supply those two texts.
+(_ rr-investigator ([rr-investigator-dom] (? H) (? E)) Receipt)
+(~ rr-investigator (header evidence)
+  '(= rr-account
+       ($ "You are the investigator on a release review. A test is failing and "
+          "a patch has been proposed.\n\nRead the failing test and the patch "
+          "summary below and give ONE account of the defect they support.\n\n"
+          "Failing test and patch summary:\n" ,evidence "\n\n"
+          "Report: (a) the single defect you believe is responsible, stated so "
+          "that another cell could look for the same thing; (b) the exact "
+          "evidence you are relying on, quoted as written; (c) whether you had "
+          "everything you needed to reach that account. If you did not, say "
+          "precisely what is missing and say so plainly — a missing log is a "
+          "useful answer and inventing one is not. Do not propose a fix, do "
+          "not publish anything, and do not describe what you would do next.")
+     (= rr-complete
+        (std-binary
+          ($ "Did the investigator have everything it needed, or does it report "
+             "something missing? Return 1 if it had everything, 0 if anything "
+             "was missing.\n\nInvestigator account:\n" rr-account))
+     (rr-receipt ,header
+                (rr-field ,header "run-id")
+                investigator
+                rr-account
+                (rr-field rr-account "the single defect responsible, as written")
+                (rr-field rr-account "the evidence quoted, or nothing")
+                rr-complete))))
+
+; ── the second cell, reviewing independently ───────────────────────────────
+;
+; (rr-reviewer header evidence) — a second cell reaches its own account from
+; the same material WITHOUT being shown the investigator's account.
+;
+; Firings: two, as above.
+;
+; The independence is structural, not promised: the reviewer is a branch of the
+; same square as the investigator (see pathways.rebis, `rr-independent-accounts`)
+; and is handed `evidence` only. The guide is explicit that branches must not
+; "merely paraphrase one another" and that "diversity should come from
+; different evidence, methods, assumptions, tools, sources, or failure models".
+; A reviewer shown the first account would be a second copy of it, and the
+; mediator's comparison would then be comparing an account with itself. So the
+; reviewer is given a different method instead: it is told to try to falsify the
+; failure's obvious cause before accepting it.
+(_ rr-reviewer ([rr-reviewer-dom] (? H) (? E)) Receipt)
+(~ rr-reviewer (header evidence)
+  '(= rr-account
+       ($ "You are the second cell on a release review, working independently. "
+          "A test is failing and a patch has been proposed. You have NOT been "
+          "shown any other cell's account, and you must not ask for one.\n\n"
+          "Failing test and patch summary:\n" ,evidence "\n\n"
+          "Work by falsification: first state the most obvious cause a hurried "
+          "reader would name, then try to show that it is wrong — look for "
+          "another change in the patch that would produce the same failing "
+          "test, or a cause outside the patch entirely. Only then give ONE "
+          "account of the defect the material supports.\n\n"
+          "Report: (a) the single defect you believe is responsible; (b) the "
+          "evidence you rely on, quoted as written; (c) what you tried to "
+          "falsify and what happened. If you had everything you needed say so; "
+          "if something was missing, name it. Do not propose a fix and do not "
+          "publish anything.")
+     (= rr-complete
+        (std-binary
+          ($ "Did this second cell have everything it needed, or does it report "
+             "something missing? Return 1 if it had everything, 0 if anything "
+             "was missing.\n\nSecond cell's account:\n" rr-account))
+     (rr-receipt ,header
+                (rr-field ,header "run-id")
+                reviewer
+                rr-account
+                (rr-field rr-account "the single defect responsible, as written")
+                (rr-field rr-account "the evidence quoted, or nothing")
+                rr-complete))))
+
+; ── the mediator ───────────────────────────────────────────────────────────
+;
+; (rr-mediator header) — a mediator over two receipts already in scope.
+;
+; Firings: one mediation. This macro does NOT fire the two cells; it takes
+; their results, so it can be handed to `std-agreed` (canon's two-argument
+; comparator, itself a square whose mediator asks for a 0/1 verdict) without
+; paying for the accounts twice.
+;
+; The question is the requirement, verbatim: do the two accounts support the
+; SAME defect? Not "are they similar", not "is either plausible" — the same
+; defect. A mediator asked a looser question will answer the looser question.
+(_ rr-mediator ([rr-mediator-dom] (? H)) Decision)
+(~ rr-mediator (header)
+  '(>-< ($ "Two cells reviewed the same failing test and patch independently. "
+           "Answer exactly one token: 1 if both accounts support the SAME "
+           "defect — the same cause, of the same failure, in the same place — "
+           "and 0 otherwise. Two accounts that name different causes, or the "
+           "same cause for different failures, are 0. Do not reconcile them "
+           "and do not choose a winner: this is a question about whether they "
+           "agree, not a request to merge them.\n\n"
+           "Return only 1 or 0.")))
+
+; (rr-decide header verdict accounts) — turn the mediator's token into a typed
+; decision, with both accounts attached.
+;
+; `rr-kind` is derived from the token rather than from prose, so a decision
+; record can never claim `agreed` while carrying a 0.
+(_ rr-decide ([Decide] (? H) (? V) (? A)) Decision)
+(~ rr-decide (header verdict accounts)
+  '(= rr-kind (% (>-< ($ "Return exactly one token: the word agreed if this "
+                        "verdict is 1, and the word disagreed if it is 0.\n\n"
+                        "Verdict:\n" ,verdict))
+                 '"agreed"
+                 '"disagreed")
+     (rr-decision ,header
+                  independent-accounts
+                  rr-kind
+                  ,verdict
+                  (rr-field ,accounts "the two accounts, quoted")
+                  ,accounts)))
+
+; ── the author, and the one bounded retry ──────────────────────────────────
+;
+; (rr-author header evidence prior-attempt) — the author is the investigator,
+; woken a second time. It is the SAME cell, which is why the retry is a return
+; to the author rather than a new cell: a new cell would be a second opinion,
+; and the requirement asks for one more attempt by the party responsible.
+;
+; Firings: two, like the investigator.
+;
+; `prior-attempt` is the first attempt, handed over as INPUT. The retry is not
+; a restart: the author sees what it said the first time and what was missing,
+; which is the whole value of a bounded retry. A retry that did not carry the
+; first attempt would just be a repeat.
+(_ rr-author ([rr-author-dom] (? H) (? E) (? P)) Receipt)
+(~ rr-author (header evidence prior-attempt)
+  '(= rr-account
+       ($ "You are the investigator on a release review, and this is your ONE "
+          "retry. Your first attempt is below, together with what was missing "
+          "or what the independent review found wrong with it.\n\n"
+          "Failing test and patch summary:\n" ,evidence "\n\n"
+          "Your first attempt and the reason for this retry:\n" ,prior-attempt
+          "\n\nGive ONE account of the defect the material supports. If your "
+          "first attempt was right, say so and say why the objection does not "
+          "change it — a retry is not a request to change your mind. If it was "
+          "wrong, correct it and say what you had misread. Report the defect, "
+          "the evidence quoted as written, and whether you had everything you "
+          "needed. Do not propose a fix and do not publish anything.")
+     (= rr-complete
+        (std-binary
+          ($ "Did the author have everything it needed on this retry? Return 1 "
+             "if it did, 0 if anything was still missing.\n\n"
+             "Author's second attempt:\n" rr-account))
+     (rr-receipt ,header
+                (rr-field ,header "run-id")
+                author
+                rr-account
+                (rr-field rr-account "the single defect responsible, as written")
+                (rr-field rr-account "the evidence quoted, or nothing")
+                rr-complete))))
+
+; ── the review that closes a second failure ────────────────────────────────
+;
+; (rr-closing-review header first second) — a review cell that is handed BOTH
+; attempts and neither is dropped.
+;
+; Firings: one. This cell is the end of the retry pathway, and it is a review,
+; not a fix: the requirement is that a second failure "ends in review with both
+; attempts attached". So it reports; it does not act, and it does not publish.
+(_ rr-closing-review ([rr-closing-review-dom] (? H) (? A) (? B)) Decision)
+(~ rr-closing-review (header first second)
+  '($ "A release review has failed twice. Two attempts by the same investigator "
+      "are attached below, in order, and neither has been discarded.\n\n"
+      "First attempt:\n" ,first "\n\nSecond attempt:\n" ,second "\n\n"
+      "Report, as one account for a human reviewer: what the two attempts agree "
+      "on, where they differ, and what evidence is still missing. State plainly "
+      "that this review has failed twice and that no attempt should be taken as "
+      "settled. Do NOT propose a fix, do NOT open a release, and do NOT publish "
+      "anything — whether this patch may be published is a host decision taken "
+      "outside this program."))
+
+; ── the module that needs a capability this host may not have ──────────────
+;
+; (rr-desktop-module header) — an example of the capability discipline, kept in
+; the library because the release gate exercises it.
+;
+; Firings: zero. This module needs a desktop and does not get one, so it
+; returns a capability diagnostic and takes NO external action: no window, no
+; tool call, no model call. The refusal is a value, not an error, so the run
+; can report it and stop honestly instead of failing.
+;
+; The capability is named as a symbol in the record, so the diagnostic is
+; machine-readable. Nothing in the language decides whether the capability is
+; present — that is the host's answer, delivered through the `&` port that
+; pathways.rebis leaves open. Keeping the host's answer outside the language is
+; the point: this file must run unchanged on a host with no desktop at all.
+(_ rr-desktop-module ([rr-desktop-module-dom] (? H)) Capability)
+(~ rr-desktop-module (header)
+  (rr-capability ,header
+                 desktop-capture
+                 desktop
+                 '"This module renders the review for a desktop surface. The "
+                 '"host answered that no desktop capability is available, so "
+                 '"the module returns this diagnostic and takes no external "
+                 '"action. The review itself is unaffected: it is complete "
+                 '"without a surface."))

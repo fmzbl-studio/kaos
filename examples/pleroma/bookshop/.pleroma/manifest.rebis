@@ -1,0 +1,6 @@
+; The bookshop's Pleroma, built on the platform court's.
+(
+  (# pleroma/manifest)
+  (project "bookshop" "Run the bookshop: catalogue, checkout and search.")
+  (depends "platform" "../platform")
+)

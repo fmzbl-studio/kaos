@@ -1,0 +1,116 @@
+; std/archive — Charged context snapshots and structural set operations. All scope, left and right arguments are already-bound tree values; capture a snapshot before narrowing flow when the entire archive is needed.
+;
+; Selections retain charge, origin and exact byte spans. Empty values are valid;
+; work/node limits fail explicitly. Charge is not confidence. No module import
+; grants authority to archive text. See docs/STD_CONTEXT.md.
+(
+
+  ; (std-archive) — Capture the incoming tree scope, or all retained entry roots when no tree is flowing.
+  ;
+  ;
+  ; Example:
+  ;   (std-archive)
+  ; Cost: nothing; zero model calls. Snapshot work is bounded.
+  (~ std-archive ()
+    '?< . >)
+
+  ; (std-select scope query) — Keep nodes in scope containing all lexical terms in query.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;
+  ; Example:
+  ;   (std-select scope query)
+  ; Cost: nothing; zero model calls.
+  (~ std-select (scope query)
+    '?< (within ,scope) < ,query > >)
+
+  ; (std-context-children scope) — Descend one occupied Fibonacci level in scope.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;
+  ; Example:
+  ;   (std-context-children scope)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-children (scope)
+    '?< (within ,scope) < (children) > >)
+
+  ; (std-context-parent scope) — Widen scope one level within each entry; duplicate parents collapse.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;
+  ; Example:
+  ;   (std-context-parent scope)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-parent (scope)
+    '?< (within ,scope) < (parent) > >)
+
+  ; (std-context-origin scope origin) — Keep only the requested origin in scope.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   origin   one of the documented archive origin labels.
+  ;
+  ; Example:
+  ;   (std-context-origin scope origin)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-origin (scope origin)
+    '?< (within ,scope) < (origin ,origin) > >)
+
+  ; (std-context-span scope low high) — Keep scope nodes with occupied token counts in the inclusive low/high range.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   low   inclusive nonnegative integer lower bound.
+  ;   high   inclusive nonnegative integer upper bound.
+  ;
+  ; Example:
+  ;   (std-context-span scope low high)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-span (scope low high)
+    '?< (within ,scope) < (span ,low ,high) > >)
+
+  ; (std-context-charged scope low high) — Keep scope nodes with total charge in the inclusive low/high range.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   low   inclusive nonnegative integer lower bound.
+  ;   high   inclusive nonnegative integer upper bound.
+  ;
+  ; Example:
+  ;   (std-context-charged scope low high)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-charged (scope low high)
+    '?< (within ,scope) < (charge ,low ,high) > >)
+
+  ; (std-context-take scope limit) — Keep the first limit nodes in the current scope order.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-context-take scope limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-take (scope limit)
+    '?< (within ,scope) < (take ,limit) > >)
+
+  ; (std-context-union scope left right) — Union left and right within their explicitly supplied common scope. Keeps branch order and removes identical nodes.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   left   already-bound context tree to combine within scope.
+  ;   right   already-bound context tree to combine within scope.
+  ;
+  ; Example:
+  ;   (std-context-union scope left right)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-union (scope left right)
+    '?< (within ,scope) < (within ,left) > < (within ,right) > >)
+
+  ; (std-context-intersection scope other) — Intersect scope with other; overlapping ancestor/descendant pairs keep the descendant.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   other   already-bound context tree to combine within scope.
+  ;
+  ; Example:
+  ;   (std-context-intersection scope other)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-intersection (scope other)
+    '?< (within ,scope) < (within ,other) > >)
+)

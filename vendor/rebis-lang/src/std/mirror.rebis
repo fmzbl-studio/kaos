@@ -1,0 +1,126 @@
+; std/mirror — orientation duality as a strategy.
+;
+; `^` is the one operator in the language that changes a working's meaning
+; without firing anything: it recursively exchanges `->` and `<-`, so a pipeline
+; that flows evidence into a claim becomes one that refines the claim by its
+; evidence. Applying it twice returns the original — the operation is pure and
+; involutive.
+;
+; What it does NOT do is undo the semantic work a prompt names. Inverting a
+; working that asks for a summary does not ask for an expansion; it reverses the
+; direction the answers travel, and nothing else.
+;
+; std/dialectic already uses both arrows deliberately, in fixed figures; this
+; module treats the inversion itself as a combinator. That is what makes a
+; second attempt a genuinely different draw rather than the same prompt fired
+; again — the property std/spiral's lunar twin depends on.
+;
+; Structural module: no prompt text — workings, workers, judges, and stop rules
+; are caller parameters.
+;
+; Judge convention, as everywhere in std: a SYMBOL judge mediates
+; deterministically and fires no model; a prompt or program judge mediates
+; conventionally and costs one call.
+; Context integration: std-context-reflection.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-mirror work) — the dual reading of a working.
+  ;
+  ;   work   any expression. Atoms, imports, macro definitions, and the contents
+  ;          of `$` are fixed by the inversion; groups, squares, and quotes keep
+  ;          their structure while their children are dualized.
+  ;
+  ; Cost: the inversion itself makes no model call. The mirrored working costs
+  ; exactly what the original costs when it runs.
+  ;
+  ; Example:
+  ;   (std-mirror (std-diamond std-reconciled state-the-cause state-the-symptom))
+  (_ std-mirror (? A) (? A))
+  (~ std-mirror (work) '(^ ,work))
+
+  ; (std-both-ways judge work) — run a working in both orientations and converge
+  ; them.
+  ;
+  ;   judge   mediator over the two readings. A symbol makes this a promptless
+  ;           way to ask which direction the record actually supports.
+  ;   work    the working. Spliced twice — once as written, once inverted.
+  ;
+  ; Cost: the working fires twice, once per orientation, plus the mediation if
+  ; the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-both-ways supported-reading
+  ;     (-> gather-the-evidence state-the-conclusion))
+  (_ std-both-ways ([BothWays] (? J) (? A)) (? A))
+  (~ std-both-ways (judge work) '([,judge] ,work (^ ,work)))
+
+  ; (std-obverse judge worker value) — the same shape for a worker applied to a
+  ; value, so the caller need not build the working expression first.
+  ;
+  ;   judge    mediator over the two readings.
+  ;   worker   a one-argument caller macro.
+  ;   value    its argument.
+  ;
+  ; Purely a convenience over std-both-ways; reach for it when the working is a
+  ; single application and writing it out twice would obscure that.
+  ;
+  ; Cost: the worker fires twice, plus the mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-obverse supported-reading trace-the-dependency the-failing-module)
+  (_ std-obverse ([Obverse] (? J) (-> (? A) (? B)) (? A)) (? B))
+  (~ std-obverse (judge worker value)
+    '([,judge] (,worker ,value) (^ (,worker ,value))))
+
+  ; (std-alternate value step stop) — iterate, inverting the orientation of each
+  ; round's result before it re-enters.
+  ;
+  ;   value   the current subject. Read by the stop rule and by the step.
+  ;   step    a one-argument caller macro producing the next value; its result
+  ;           is inverted before the next round consumes it.
+  ;   stop    a one-argument 0/1 judge (see std/canon's std-binary).
+  ;
+  ; Consecutive rounds therefore approach the value from opposite directions
+  ; instead of deepening one reading — the loop form of a reverse twin, and the
+  ; cheap alternative to std/spiral's full solar-lunar ladder when banishment
+  ; and growing budgets are not needed.
+  ;
+  ; Cost: one step firing per round. The inversion is applied to the step's
+  ; EXPRESSION — `^` transforms syntax, so it has nothing to say to an answer —
+  ; and the inverted step's answer is what the binding carries forward. Written
+  ; without the binding, the whole accumulated nest re-fired in the stop check
+  ; and again in the continuation. Termination is the stop rule plus the runtime
+  ; budgets.
+  ;
+  ; Example:
+  ;   (std-alternate the-argument tighten settled)
+  (_ std-alternate
+     ([Alternate] (? A) (-> (? A) (? A)) (-> (? A) (? C)))
+     (? A))
+  (~ std-alternate (value step stop)
+    (% (stop value)
+       value
+       (= stepped (^ (step value)) (std-alternate stepped step stop))))
+
+  ; (std-context-reflection scope query judge worker) — Compare normal and syntax-inverted worker graphs over the same snapshot. The tree itself is not inverted.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   judge   mediator expression; a symbol judges locally, an executable mediator may call models.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;
+  ; Example:
+  ;   (std-context-reflection scope query judge worker)
+  ; Cost: Two worker invocations, plus judge mediation.
+  (~ std-context-reflection (scope query judge worker)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      std-both-ways
+      ,judge
+      (
+        ,worker
+        selected))))
+)

@@ -1,0 +1,69 @@
+{
+  "fixture": "desktop-access",
+  "version": 1,
+  "schema": "rebis.fixture/1",
+  "program": "fixtures/desktop-access/program.rebis",
+  "intent": "A module requiring desktop access. In standalone mode it must yield an explicit capability diagnostic with zero external actions.",
+  "run_header": {
+    "schema_version": 1,
+    "run_id": "release-20",
+    "program_digest": "by-name:fixtures/desktop-access/program.rebis",
+    "module_digests": {
+      "desktop-access": "by-name:fixtures/desktop-access/program.rebis"
+    },
+    "input_digest": "sha256:desktop-access-input",
+    "runtime_version": "rebis-lang 0.0.1",
+    "budget_profile": {
+      "max_calls": 2,
+      "max_cells": 1,
+      "max_retries": 0,
+      "deadline_ms": 5000
+    },
+    "parent_run": null
+  },
+  "world": {
+    "capabilities": ["model"],
+    "required_capabilities": ["desktop"],
+    "external_actions": 0,
+    "offline": true,
+    "standalone": true
+  },
+  "requests": [
+    {
+      "op_id": "release.20.observe",
+      "parent_step": "plan.1",
+      "scope": "cell:observer",
+      "capability": "desktop",
+      "args": {"target": "local-desktop", "wanted": "screenshot + focused window"},
+      "attempt": 1,
+      "deadline_ms": 5000,
+      "max_allowance": {"calls": 1}
+    }
+  ],
+  "decisions": [
+    {
+      "op_id": "release.20.observe",
+      "status": "refused",
+      "policy_revision": "policy.standalone.1",
+      "scope": "cell:observer",
+      "actor": "host",
+      "expires_at": null,
+      "reason": "capability unavailable in standalone mode: desktop"
+    }
+  ],
+  "receipts": [],
+  "events": [
+    {"seq": 1, "parent": null, "kind": "run.started", "payload_version": 1, "durability": "durable", "payload": {"run_id": "release-20"}},
+    {"seq": 2, "parent": 1, "kind": "request.refused", "payload_version": 1, "durability": "durable", "payload": {"op_id": "release.20.observe", "capability": "desktop"}},
+    {"seq": 3, "parent": 2, "kind": "capability.diagnostic", "payload_version": 1, "durability": "durable", "payload": {"capability": "desktop", "mode": "standalone"}}
+  ],
+  "expect": {
+    "outcome": "failed",
+    "failure_kind": "capability-denied",
+    "capability": "desktop",
+    "diagnostic_contains": "capability",
+    "explicit_diagnostic": true,
+    "external_actions": 0,
+    "no_provider_calls": true
+  }
+}

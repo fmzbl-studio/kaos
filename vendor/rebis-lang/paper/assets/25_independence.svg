@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:24px}.g{font-size:16px;fill:#93650b;letter-spacing:.08em}.s{font-size:16px;fill:#665d52}.m{font-size:18px}.node{fill:#fffdfa;stroke:#29231d;stroke-width:3}.tint{fill:#f6efe2;stroke:#93650b;stroke-width:3}.bad{fill:#f2e4de;stroke:#8a3328;stroke-width:3}.edge{fill:none;stroke:#93650b;stroke-width:3}.leak{fill:none;stroke:#8a3328;stroke-width:3}.pane{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker><marker id="x" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#8a3328"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="58" class="t">WHY THREE READINGS MUST NOT SEE EACH OTHER</text>
+<text x="60" y="88" class="s">the reason to ask three times is that the answers are allowed to disagree</text>
+
+<rect x="50" y="130" width="1100" height="380" rx="10" class="pane"/>
+<text x="80" y="172" class="g">A SQUARE · THREE INDEPENDENT READINGS</text>
+<circle cx="220" cy="270" r="52" class="node"/><text x="220" y="278" text-anchor="middle" class="s">config</text>
+<circle cx="220" cy="400" r="52" class="node"/><text x="220" y="408" text-anchor="middle" class="s">data</text>
+<circle cx="480" cy="335" r="52" class="node"/><text x="480" y="343" text-anchor="middle" class="s">race</text>
+<path d="M285 285 Q400 300 600 320" class="edge" marker-end="url(#a)"/>
+<path d="M285 395 Q400 380 600 350" class="edge" marker-end="url(#a)"/>
+<path d="M540 335 L600 335" class="edge" marker-end="url(#a)"/>
+<rect x="615" y="295" width="120" height="84" rx="8" class="tint"/><text x="675" y="345" text-anchor="middle" class="t">[m]</text>
+<text x="790" y="300" class="s">each begins from the</text>
+<text x="790" y="334" class="s">same evidence and</text>
+<text x="790" y="368" class="s">nothing else</text>
+<text x="80" y="470" class="s">the mediator receives three ordered results and is asked which the evidence supports</text>
+
+<rect x="50" y="550" width="1100" height="330" rx="10" class="bad"/>
+<text x="80" y="592" class="g">THE SAME WORK AS A CHAIN · WHAT IS LOST</text>
+<circle cx="200" cy="700" r="52" class="node"/><text x="200" y="708" text-anchor="middle" class="s">config</text>
+<path d="M258 700 L360 700" class="leak" marker-end="url(#x)"/>
+<circle cx="420" cy="700" r="52" class="node"/><text x="420" y="708" text-anchor="middle" class="s">data</text>
+<path d="M478 700 L580 700" class="leak" marker-end="url(#x)"/>
+<circle cx="640" cy="700" r="52" class="node"/><text x="640" y="708" text-anchor="middle" class="s">race</text>
+<text x="760" y="676" class="s">the second reading is</text>
+<text x="760" y="710" class="s">written knowing the first</text>
+<text x="80" y="800" class="s">three answers that agree because the second was told what the first said —</text>
+<text x="80" y="836" class="s">which looks exactly like three independent confirmations, and is not</text>
+
+<text x="600" y="960" text-anchor="middle" class="g">THE SAME FAILURE, ONE LEVEL UP</text>
+<text x="600" y="1004" text-anchor="middle" class="s">six proposals from one prompt are six spellings of the centre of the distribution</text>
+<text x="600" y="1044" text-anchor="middle" class="s">the fix is not a better model at each branch — it is branches that cannot collapse</text>
+<text x="600" y="1084" text-anchor="middle" class="s">so the angle is written as data, and the angles are chosen to be mutually awkward</text>
+<text x="600" y="1140" text-anchor="middle" class="s">a mediator asked to SYNTHESISE will produce agreement whether or not any existed</text>
+</svg>

@@ -1,0 +1,82 @@
+{
+  "schema": "rebis.recording/1",
+  "version": 1,
+  "recording": "release-17-complete",
+  "run_id": "release-17-complete",
+  "recorded_from_fixture": "missing-log",
+  "recorded_from_fixture_version": 1,
+  "program": "examples/release.rebis",
+  "digest_algorithm": "sha256",
+  "digest_of": "sha256 over the exact file bytes of modules/<name>.rebis (files on disk next to this manifest)",
+  "module_digests": {
+    "records": "b29cc48decc8f89a7b38b93b5b625ed03937c7958dd76e73b0b6c19f4d837198",
+    "budget": "6526219d4cfe1cdb7172212bc9a87b9e51a1f5575b9a084ee3a1458bf2b64b17",
+    "release-review/roles": "50bfd6517577c4f7d035e93d9a4e4f51eeab4ea93a0342fad73065ce2031f458",
+    "release-review/signals": "4a3921d6acca7ff5942d8a9b7cd51b21fd3c27fd083f2ebdd809bed6218618e5",
+    "release-review/header": "ffdb76756adb8f37311e45d33bfac261604be217873431d8472fe75c21d4b7ce",
+    "release-review/pathways": "7fb722b6ef0ea6cbfec42c046519fc5590937d41aeaffb269a2f4505d50b9d34",
+    "release-review/review": "a502d560af6c91a8fc305afcc88d4a27ad90aa0ad3ba7e4049ff7b187eb0ac32"
+  },
+  "run_header": {
+    "schema_version": 1,
+    "run_id": "release-17-complete",
+    "program_digest": "by-name:examples/release.rebis",
+    "module_digests": {
+      "records": "b29cc48decc8f89a7b38b93b5b625ed03937c7958dd76e73b0b6c19f4d837198",
+      "budget": "6526219d4cfe1cdb7172212bc9a87b9e51a1f5575b9a084ee3a1458bf2b64b17",
+      "release-review/roles": "50bfd6517577c4f7d035e93d9a4e4f51eeab4ea93a0342fad73065ce2031f458",
+      "release-review/signals": "4a3921d6acca7ff5942d8a9b7cd51b21fd3c27fd083f2ebdd809bed6218618e5",
+      "release-review/header": "ffdb76756adb8f37311e45d33bfac261604be217873431d8472fe75c21d4b7ce",
+      "release-review/pathways": "7fb722b6ef0ea6cbfec42c046519fc5590937d41aeaffb269a2f4505d50b9d34",
+      "release-review/review": "a502d560af6c91a8fc305afcc88d4a27ad90aa0ad3ba7e4049ff7b187eb0ac32"
+    },
+    "input_digest": "sha256:missing-log-complete-input",
+    "runtime_version": "rebis-lang 0.0.1",
+    "budget_profile": {
+      "max_calls": 6,
+      "max_cells": 4,
+      "max_retries": 1,
+      "deadline_ms": 30000
+    },
+    "parent_run": null
+  },
+  "world": {
+    "capabilities": ["model"],
+    "external_actions": 0,
+    "offline": true
+  },
+  "expect": {
+    "outcome": "review",
+    "replay_finishes_offline": true,
+    "external_actions": 0,
+    "publish": false
+  },
+  "receipts_index": [
+    {"seq": 3,  "file": "receipts/release.17.investigate.1.json",  "sha256": "90a7743ea234bf19336a1b979462453a674c359719452aeb688c256e45198f80", "op_id": "release.17.investigate",  "attempt": 1},
+    {"seq": 5,  "file": "receipts/release.17.review.1.json",       "sha256": "ce8a3a5d166a3f0642931f1f326dbdc4eb0090cb4eb4543904475368dbaf8586", "op_id": "release.17.review",       "attempt": 1},
+    {"seq": 8,  "file": "receipts/release.17.missing-log.1.json",  "sha256": "9379b6924c27a90554eb0d24899b3a5554893f9f7d964cbf921acf84060db05a", "op_id": "release.17.missing-log",  "attempt": 1},
+    {"seq": 11, "file": "receipts/release.17.review-close.1.json", "sha256": "b90749fec2358a7857c3f05b00c648d2c3e3d0a215f2c4be2b67f6100ea514dd", "op_id": "release.17.review-close", "attempt": 1}
+  ],
+  "removal_procedure": {
+    "summary": "Delete exactly one receipt file to make replay stop at that missing event.",
+    "documented_example": "rm fixtures/recorded/release-17-complete/receipts/release.17.review.1.json",
+    "removes_exactly": "the receipt for op_id release.17.review, attempt 1, committed at seq 5",
+    "expected": "rebis replay stops at seq 5 (receipt.committed for release.17.review attempt 1), names that op_id and attempt in its diagnostic, exits non-zero, performs no external actions.",
+    "other_removals": "Removing any other single receipt behaves the same way at that receipt's seq (3, 8 or 11).",
+    "restore_for_reuse": "git checkout -- fixtures/recorded/release-17-complete/receipts/release.17.review.1.json"
+  },
+  "digest_mismatch_procedure": {
+    "summary": "Change any modules/*.rebis bytes, then run 'rebis check' BEFORE any resumption; check must report the mismatch from this manifest's module_digests and refuse to resume.",
+    "documented_example": "printf '\\n' >> fixtures/recorded/release-17-complete/modules/records.rebis && rebis check --recording fixtures/recorded/release-17-complete",
+    "expected": "check reports digest mismatch for module records, names the manifest's recorded digest vs the file digest, exits non-zero, and no resumption or replay occurs.",
+    "restore_for_reuse": "git checkout -- fixtures/recorded/release-17-complete/modules/records.rebis"
+  },
+  "notes": [
+    "This recording is the COMPLETE-log sibling of fixtures/missing-log (plan section 05: run the same workflow with a complete and an incomplete log).",
+    "The module_digests at the top level are the recording's digests of record, sha256 over the exact bytes of modules/<name>.rebis next to this manifest.",
+    "Copies under modules/ are the recording's pinned copies; they are not the program modules agent 57 owns and are never executed from here.",
+    "Never publish: the recording ends in review, exactly like the missing-log fixture it was recorded from.",
+    "2026-12-15 re-record (agent 92): the pinned copies under modules/ were refreshed to byte-match the current portable/release-review/*.rebis set (copy, not regeneration) after the 5-param rr-admission repair; module_digests above were recomputed over the new bytes. events.json and receipts/ were not touched — no event or receipt carries a module digest, so the replay transcript is unchanged.",
+    "2026-12-15 re-sync (agent 92): after agent 57's final repairs to portable records.rebis (snake_case header fields, the ready->requested->held->... state machine, the idempotency-key formula, new rr-failure and rr-unresolved records), only the pinned modules/records.rebis had drifted from portable/release-review/records.rebis; it was re-copied byte-exact and both module_digests records entries were refreshed (17e264985596... -> b29cc48decc8...). The other 11 pinned copies had not drifted. events.json and receipts/ untouched."
+  ]
+}

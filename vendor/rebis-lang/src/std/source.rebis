@@ -1,0 +1,167 @@
+; std/source — the shapes a program takes when it is about itself.
+;
+; `<>` is the program, as syntax. That makes three things possible that no other
+; form can express, and this module is the structural vocabulary for them:
+;
+;   READING     hand the program to a worker, or frame work with it
+;   RECALLING   ask what the run has learned about the program
+;   RE-ENTERING run the whole program again
+;
+; The third is the one with no precedent. Every loop the library had before
+; this was a MACRO calling itself: a named piece of a program, re-expanded.
+; `<>` re-enters the program entire, so a run can iterate on its own whole
+; behaviour rather than on a part of it — and, because `@` resolves against the
+; root at run time, on the behaviour it actually has rather than a copy taken
+; when the loop was written.
+;
+; Self-application has no base case of its own and is charged to the macro
+; expansion budget, exactly as recursive macros are. Every re-entering macro
+; here therefore takes a gate. A gate that never accepts is an unbounded
+; program, and the budget is the backstop rather than the design.
+;
+; Nothing here phrases anything: this module is prompt-free like the rest of
+; the structural tier, and asks its caller for every worker, judge and framing.
+; Context integration: std-source-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/memory)
+
+  ; (std-reflected worker) — hand the program to a worker.
+  ;
+  ;   worker   a one-argument caller macro. Receives the program itself, so a
+  ;            prompt worker reads its canonical text and a structural one may
+  ;            do anything a syntax value allows.
+  ;
+  ; The general shape, and the one the others are special cases of. What the
+  ; worker does with the program is entirely the caller's business — explain
+  ; it, criticise it, rewrite it, count its prompts.
+  ;
+  ; Example:
+  ;   (std-reflected explain-in-one-paragraph)
+  ;
+  ; Cost: whatever `worker` costs. Reading the program is free.
+  (_ std-reflected (-> Program (? A)) (? A))
+  (~ std-reflected (worker) '(,worker <>))
+
+  ; (std-self-framed body) — every prompt inside sees the program.
+  ;
+  ;   body   complete expression. Runs normally; each prompt in it is prefaced
+  ;          with the program's own text.
+  ;
+  ; Framing rather than routing, so the program reaches every prompt in the
+  ; body without being threaded through arrows by hand. `+` interpolates its
+  ; context once and fires nothing, so the framing itself is free — but it
+  ; reaches EVERY prompt inside, and the program is as long as it is, so a
+  ; wide body pays for the text once per call.
+  ;
+  ; Example:
+  ;   (std-self-framed (diagnose the-failure))
+  ;
+  ; Cost: exactly what `body` costs, in calls. In tokens, one program per call.
+  (_ std-self-framed (? A) (? A))
+  (~ std-self-framed (body) '(+ <> ,body))
+
+  ; (std-self-recall) — what has this run learned about this program?
+  ;
+  ; The program is the topic. Recall is topical rather than addressed, so this
+  ; answers with the evidence the run holds that the program's own vocabulary
+  ; reaches — which, for a program whose prompts are about its subject, is a
+  ; reasonable reading of what it has found out so far.
+  ;
+  ; Free, like every flashback, and empty until something has been answered.
+  ;
+  ; Cost: nothing.
+  (~ std-self-recall () '(? <>))
+
+  ; (std-until gate value) — run the program again until a gate accepts.
+  ;
+  ;   gate    a one-argument 0/1 judge over the value. std/canon's std-binary
+  ;           wraps an ordinary question into that protocol; std/seam's
+  ;           std-gated-by makes the verdict mechanical and free.
+  ;   value   what the gate judges. Fires ONCE per pass — bound before the
+  ;           gate, so the value judged is the value returned.
+  ;
+  ; Whole-program iteration. On acceptance the value CLOSES the run with `</>`:
+  ; it is the answer, and nothing written after this form runs. On rejection
+  ; the program re-enters from the top, and the next pass sees everything the
+  ; last one added to the record — which is the only thing that makes a second
+  ; pass different from the first. std-self-loop carries the value itself into
+  ; the next pass instead.
+  ;
+  ; Prefer a mechanical gate. A model asked whether its own program has
+  ; finished will usually say yes, and this is a loop whose stop condition is
+  ; the whole of its termination argument.
+  ;
+  ; Example:
+  ;   (std-until good-enough (draft-the-section))
+  ;
+  ; Cost: per pass, the value once and the gate once, plus a re-entry on
+  ; rejection. Bounded by the gate, and by the expansion budget behind it.
+  (_ std-until ([Until] (-> (? A) (? C)) (? A)) (? A))
+  (~ std-until (gate value)
+    '(= settled ,value
+        (% (,gate settled) (</> settled) <>)))
+
+  ; (std-self-loop seed step gate) — a whole-program loop that carries its value.
+  ;
+  ;   seed   complete expression: the first value. Runs only on the first pass,
+  ;          when the program was not re-entered with one.
+  ;   step   a one-argument caller macro producing the next value.
+  ;   gate   a one-argument 0/1 judge; 1 closes the run with the value.
+  ;
+  ; The state rides the re-entry: `(-> (step current) <>)` hands the stepped
+  ; value to the program's next pass as its input, and std/rescue's
+  ; std-carried shape — `(%? (.) seed)` — reads it back, or seeds on the first
+  ; pass. `</>` leaves the moment the gate accepts, so nothing after this form
+  ; is paid for.
+  ;
+  ; Put it last, or alone: the whole program re-enters, and forms before it run
+  ; again on every pass with the carried value as their input.
+  ;
+  ; Example:
+  ;   (std-self-loop write-the-first-draft tighten short-enough)
+  ;
+  ; Cost: the seed once; then per pass the gate once and, on rejection, the
+  ; step once and a re-entry. Bounded by the gate and the expansion budget.
+  (_ std-self-loop ([Self-Loop] (? A) (-> (? A) (? A)) (-> (? A) Verdict)) (? A))
+  (~ std-self-loop (seed step gate)
+    '(= current (%? (.) ,seed)
+        (% (,gate current) (</> current) (-> (,step current) <>))))
+
+  ; (std-first-pass topic body) — run the body only the first time round.
+  ;
+  ;   topic   what the body establishes. Interpolated, never fired.
+  ;   body    complete expression, run only while nothing is known about the
+  ;           topic yet.
+  ;
+  ; The base case a re-entering program needs. std-until re-enters the program
+  ; ENTIRE, so anything written beside the loop runs again on every pass; this
+  ; is how a program does its setup once and its loop many times.
+  ;
+  ; It asks the RECORD, not the program. An earlier version of this macro
+  ; gated on `<>` and was wrong twice over: the program is the same text on
+  ; every pass, so it cannot tell one from another — and a judge that puts its
+  ; argument in an executable position re-enters the program, which is an
+  ; unbounded loop wearing a base case. What differs between passes is what the
+  ; run has learned, so that is what the question is about.
+  ;
+  ; Example:
+  ;   (std-first-pass the-migration (establish-the-baseline))
+  ;
+  ; Cost: one firing for the gate, plus the body when it is selected. The
+  ; recall itself is free.
+  (_ std-first-pass ([First-Pass] Topic (? A)) (? A))
+  (~ std-first-pass (topic body)
+    '(std-recalled ,topic nothing ,body))
+  ; (std-source-context scope query limit) — Inspect retained program source without executing it.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-source-context scope query limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-source-context (scope query limit)
+    '?< (within ,scope) < (origin source) < ,query < (take ,limit) > > > >)
+)

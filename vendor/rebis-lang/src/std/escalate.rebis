@@ -1,0 +1,162 @@
+; std/escalate — mediators that can write their own way out of a disagreement.
+;
+; std/harness judges a panel with a fixed instruction: pick, or explain and
+; pick. This module is one composition instead: `><` is an ordinary
+; expression, so it may fill a mediator's bracket like any other —
+; `[(>< writing)]` — and because a mediator's firing there answers with
+; REBIS, which then RUNS, a mediator built this way can, on the attempts
+; that actually need it, write and run a whole verification or repair
+; program instead of being limited to prose. On the attempts that agree, the
+; cheapest thing it can write is a program that just restates the answer, so
+; nothing is paid that a plain judge would not also have paid.
+;
+; This is the point of the shape, not a caveat: std-attempt pays a fixed cost
+; whether the attempts agree or not, because every question passes through the
+; same wording. A generative mediator can spend more ONLY on the questions its
+; own read of the disagreement says need it, and nothing this module defines
+; can make it spend less than one firing — the same floor a prompt judge has.
+;
+; ── why `writing` and not `judge` ────────────────────────────────────────────
+;
+; Every macro here takes `writing`, not `judge`: what is spliced is the
+; generation prompt handed to `><`, worded to ask for a PROGRAM, not an answer.
+; A caller who passes ordinary judgment wording here gets a judgment-shaped
+; program back and has spent an extra firing writing it — see std/meta's own
+; warning that `><` costs whether or not what comes back does anything a
+; simpler form would have. std/harness remains the right choice when a fixed
+; judge is all the question needs.
+;
+; Structural module: no prompt text — `writing`, leads, briefs, and tasks are
+; all caller parameters, per the library's rule.
+; Context integration: std-arbitrate-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-arbitrated writing a b) — two branches, a mediator that may generate.
+  ;
+  ;   writing   the mediator's generation prompt. Reaches the model with the
+  ;             two results as INPUT, exactly as any other mediator's prompt
+  ;             does; ask it to decide, and to write a program that returns
+  ;             what it decided (or, when the two disagree, to write one that
+  ;             actually checks).
+  ;   a         first branch, a complete expression.
+  ;   b         second branch.
+  ;
+  ; The primitive this module is built from. Reach for it directly when the
+  ; two candidates are already complete expressions — the differing branches
+  ; of a std/flow fan, say — rather than a lead prefixed onto a shared task.
+  ;
+  ; Cost: two branch firings, one mediator generation call, plus whatever the
+  ; generated program itself fires — one call at minimum, when it only
+  ; restates a result.
+  ;
+  ; Example:
+  ;   (std-arbitrated decide-and-write-it-back (approach-one x) (approach-two x))
+  (_ std-arbitrated ([Arbitration] (? W) (? A) (? A)) (? A))
+  (~ std-arbitrated (writing a b)
+    '([(>< ,writing)] ,a ,b))
+
+  ; (std-arbitrated-three writing a b c) — the same, over three branches.
+  ;
+  ; Example:
+  ;   (std-arbitrated-three decide-and-write-it-back
+  ;     (approach-one x) (approach-two x) (approach-three x))
+  ;
+  ; Cost: three branch firings, one generation call, plus the generated
+  ; program's own.
+  (_ std-arbitrated-three ([Arbitration-Three] (? W) (? A) (? A) (? A)) (? A))
+  (~ std-arbitrated-three (writing a b c)
+    '([(>< ,writing)] ,a ,b ,c))
+
+  ; (std-arbitrated-attempt writing lead-a lead-b lead-c task) — std/harness's
+  ; std-attempt, judged by a mediator that may generate instead of just
+  ; choosing.
+  ;
+  ;   writing   the mediator's generation prompt, as in std-arbitrated.
+  ;   lead-a    first approach: text placed before the task.
+  ;   lead-b    second approach.
+  ;   lead-c    third approach.
+  ;   task      the problem, read verbatim by each attempt.
+  ;
+  ; Same shape as std-attempt with the judge position replaced; compare them
+  ; directly when deciding which one a question wants.
+  ;
+  ; Cost: three attempts, one generation call, plus the generated program's
+  ; own firing or firings.
+  ;
+  ; Example:
+  ;   (std-arbitrated-attempt decide-and-write-it-back
+  ;     step-by-step second-method restate-constraints the-question)
+  (_ std-arbitrated-attempt
+     ([Arbitrated] (? W) (? L) (? L) (? L) (? T))
+     (? C))
+  (~ std-arbitrated-attempt (writing lead-a lead-b lead-c task)
+    '([(>< ,writing)]
+      ($ ,lead-a ,task)
+      ($ ,lead-b ,task)
+      ($ ,lead-c ,task)))
+
+  ; (std-briefed-arbitration brief writing lead-a lead-b lead-c task) —
+  ; std-arbitrated-attempt under a shared reading of the problem.
+  ;
+  ;   brief   text placed before the task to produce the shared reading. Fired
+  ;           ONCE; its answer reaches every attempt AND the mediator as INPUT.
+  ;           Extract, do not solve — see std-briefed-attempt's own warning;
+  ;           the reason is unchanged by the judge being able to generate.
+  ;
+  ; Cost: the brief, three attempts, one generation call, plus the generated
+  ; program's own firing or firings.
+  (_ std-briefed-arbitration
+     ([Briefed-Arbitration] (? B) (? W) (? L) (? L) (? L) (? T))
+     (? C))
+  (~ std-briefed-arbitration (brief writing lead-a lead-b lead-c task)
+    '(-> ($ ,brief ,task)
+         (std-arbitrated-attempt ,writing ,lead-a ,lead-b ,lead-c ,task)))
+
+  ; (std-arbitrated-solve brief writing lead-a lead-b lead-c task) — read,
+  ; attempt three ways, and let the mediator decide whether picking is enough
+  ; or the disagreement is worth a program.
+  ;
+  ; std-solve's shape is brief, three attempts, judge, verify, gate, repair —
+  ; eight firings on every call, because a fixed judge cannot tell the two
+  ; cases apart before paying for both. Nothing here can make one call decide
+  ; three approaches; what changes is that the fourth call is a program
+  ; instead of a verdict, so the verify-gate-repair tail std-solve always pays
+  ; for is instead something the mediator writes for itself, and only on the
+  ; questions its own read says need it.
+  ;
+  ; Cost: the brief, three attempts, one generation call, plus the generated
+  ; program's own firing or firings — never fewer than std-arbitrated-attempt,
+  ; and on an attempt the mediator judges settled, several fewer than
+  ; std-solve.
+  ;
+  ; Example:
+  ;   (std-arbitrated-solve set-the-terms decide-and-write-it-back
+  ;     step-by-step second-method restate-constraints the-question)
+  (_ std-arbitrated-solve
+     ([Arbitrated-Solve] (? B) (? W) (? L) (? L) (? L) (? T))
+     (? C))
+  (~ std-arbitrated-solve (brief writing lead-a lead-b lead-c task)
+    '(std-briefed-arbitration ,brief ,writing ,lead-a ,lead-b ,lead-c ,task))
+
+  ; (std-arbitrate-context scope query writing left right) — Frame generative arbitration with archived context while retaining its ordinary generation limits.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   writing   caller text or prompt composition; interpolated by the enclosing operation.
+  ;   left   complete independently evaluated branch expression.
+  ;   right   complete independently evaluated branch expression.
+  ;
+  ; Example:
+  ;   (std-arbitrate-context scope query writing left right)
+  ; Cost: Costs left and right, generation, and whatever generated code executes.
+  (~ std-arbitrate-context (scope query writing left right)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (+ selected (
+      std-arbitrated
+      ,writing
+      ,left
+      ,right))))
+)

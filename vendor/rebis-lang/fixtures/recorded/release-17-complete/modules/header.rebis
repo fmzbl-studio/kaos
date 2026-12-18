@@ -1,0 +1,192 @@
+; portable/release-review/header.rebis
+;
+; THE RUN HEADER, AND THE THREE DIGEST RULES.
+;
+; The header is declared in records.rebis and built by `rr-header`. This file
+; holds the RULES about it: what has to be in it, what a digest is a digest of,
+; and what happens when a record arrives without one. The rules are the part
+; that makes a trace replayable, so they are written down as forms rather than
+; described in prose.
+;
+; EXACT SYNTAX RELIED ON (docs/AGENT_GUIDE.md):
+;
+;   <>                     the current program as canonical syntax
+;   '"text"                held text: answers its words, never fires
+;   (%? try repair)        try; if it answered nothing, repair reads why
+;   (>-< ($ ...))          a gate: one digit, no deliberation
+;   (</> a)                answer a and end the enclosing {} or the run, now
+;
+; THE THREE DIGESTS, AND WHY EACH IS SEPARATE.
+;
+;   program-digest  The digest of `<>` — the canonical syntax of the program
+;                   that is running. Recorded once, at the top of the run, so a
+;                   replay can answer "is this the same program?" before it
+;                   spends anything.
+;
+;   module-digests  The digest of EACH imported module, as (name digest) pairs.
+;                   This is deliberately not one digest for the whole library.
+;                   The release gate requires that a module changed after
+;                   recording reports the digest mismatch BEFORE resumption, and
+;                   that report has to name the module. A single library-wide
+;                   digest can only say "something changed", which is not a
+;                   diagnostic a reader can act on. So `rr-module-digest` takes
+;                   a name and each import gets its own line in the header.
+;
+;   input-digest    The digest of the INPUT the run was started on — the failing
+;                   test and the patch summary — not of the record the run
+;                   produced. Two runs on the same program and the same input
+;                   are the same run and may be replayed against each other; a
+;                   run whose input digest differs is a different run even if
+;                   every word of the program is identical.
+;
+; WHAT A DIGEST IS NOT. Nothing here computes a digest. The language has no
+; hash primitive and this library does not pretend to one: the digest is
+; supplied by the host, as text, and these rules are about WHICH BYTES each one
+; must cover and WHEN each is checked. Saying so plainly matters — a library
+; that appeared to compute digests while actually comparing strings the host
+; handed it would be lying about what it verified.
+;
+; HOST-SPECIFIC POLICY IS NOT HERE. Which digest algorithm, where the module
+; files live, and who is allowed to declare a mismatch fatal are all host
+; decisions. This file only says: the header carries these five things, each
+; digest covers this, and a record that cannot be matched to a header is not
+; resumed.
+
+(# std/canon)
+(# release-review/records)
+(# release-review/budget)
+
+; ── what must be in a header ───────────────────────────────────────────────
+;
+; (rr-header-complete header) — 1 only when all five fields are present.
+;
+; An absent field is `nothing`, which is not the string "nothing" and not an
+; empty string. The gate is asked for a token over the header as written, so a
+; header missing its budget profile is refused at the top of the run rather
+; than at the moment a budget is needed.
+(_ rr-header-complete ([rr-header-complete-dom] (? H)) Token)
+(~ rr-header-complete (header)
+  '(>-< ($ "Return exactly one token: 1 only if this run header carries all "
+           "five of run-id, program-digest, module-digests, input-digest and "
+           "budget-profile, each with a real value and none absent; 0 "
+           "otherwise.\n\nHeader:\n" ,header)))
+
+; (rr-header-required header body) — refuse to run without a complete header.
+;
+; `%?` is the rescue: the body runs when the header check answers nothing. Here
+; the check answers a token rather than nothing, so the refusal is written as
+; an ordinary branch and the `%?` repair covers the case where the check itself
+; could not be answered — an unanswerable header is not a licence to proceed.
+(_ rr-header-required ([Required] (? H) (? B)) (? B))
+(~ rr-header-required (header body)
+  '(% ,(rr-header-complete header)
+      ,body
+      (</> '"refused: this run's header is incomplete, so no cell was woken "
+           '"and nothing was spent. A run whose header cannot name its run id, "
+           '"program digest, module digests, input digest and budget profile "
+           '"cannot be matched to a trace and must not be started.")))
+
+; ── the digests ────────────────────────────────────────────────────────────
+;
+; (rr-program-digest) — the digest the header must record for the program.
+;
+; `<>` is the current program as canonical syntax, so the value handed to the
+; host for digesting is the program itself, not a rendering of it. A host that
+; digests `<>` and records it in the header gets a program digest that a replay
+; can compare against the program it is replaying.
+(_ rr-program-digest ([rr-program-digest-dom] Nothing) Program)
+(~ rr-program-digest ()
+  '<>)
+
+; (rr-module-digest module digest) — one (name digest) pair.
+;
+; The pair is the unit because the requirement is per-module. A host records
+; one of these for each import: roles, signals, pathways, budget, records,
+; header. Written with the name FIRST so a trace sorted by name reads as the
+; library's own file list.
+(_ rr-module-digest ([rr-module-digest-dom] (? M) (? D)) Pair)
+(~ rr-module-digest (module digest)
+  '(module-digest (name ,module) (digest ,digest)))
+
+; (rr-module-digests pairs) — the list the header's `module-digests` field holds.
+(_ rr-module-digests ([Digests] (? P)) Modules)
+(~ rr-module-digests (pairs)
+  '(module-digests ,pairs))
+
+; (rr-digest-match name recorded current) — 1 when a module is unchanged.
+;
+; The comparison is between the digest recorded when the run was traced and the
+; digest of the module as it is now. The name is an argument so the answer can
+; name the module, which is the whole point of per-module digests: "signals
+; changed after recording" is a diagnostic, "the library changed" is not.
+(_ rr-digest-match ([rr-digest-match-dom] (? N) (? R) (? C)) Token)
+(~ rr-digest-match (name recorded current)
+  '(>-< ($ "Return exactly one token: 1 if the digest recorded for the module "
+           "named " ,name " is byte-identical to the digest of that module as "
+           "it is now, and 0 if they differ. Compare them as written and do "
+           "not normalise either.\n\nRecorded: " ,recorded
+           "\nNow: " ,current)))
+
+; (rr-digest-check header module now-digest body) — the resumption gate.
+;
+; This is the form the release gate names: a module changed after recording
+; reports the digest mismatch BEFORE resumption. So the check runs, and only
+; its 1 branch contains `body` — the resumed work. The 0 branch answers the
+; mismatch and closes the run, so nothing downstream of the changed module is
+; executed against it. There is no third branch: a mismatch is never a warning.
+; The 0 branch's diagnostic is fixed wording, agreed with the host:
+; "digest mismatch: <module> recorded <x> actual <y>" — the module named, the
+; digest recorded at run time, the digest of the module as it is now, and
+; nothing after it, because the run has already ended.
+;
+; THE AGREED DIGEST SCHEME, recorded here and computed by the host: the
+; program digest covers the entry program's raw file bytes; each module
+; digest covers that module's raw source bytes, keyed by module id in the
+; order the imports appear in the entry program; the input digest covers the
+; canonicalized input — sorted-key compact JSON, UTF-8, no trailing newline.
+; The library computes none of these; it records and compares what the host
+; supplies, which is why the comparison above is a gate over host-supplied
+; text and not a hash call.
+(_ rr-digest-check ([rr-digest-check-dom] (? H) (? M) (? D) (? B)) (? B))
+(~ rr-digest-check (header module now-digest body)
+  '(% ,(rr-digest-match module
+                        (rr-field ,header ,module)
+                        now-digest)
+      ,body
+      (</> ($ "digest mismatch: " ,module " recorded "
+              ,(rr-field ,header ,module)
+              " actual " ,now-digest))))
+
+; (rr-input-digest inputs) — the digest the header must record for the input.
+;
+; The input is the failing test and the patch summary, as handed to the
+; investigator. The digest covers those two texts, not the accounts they
+; produced, so a replay can be pointed at the same failure rather than at the
+; same conversation about it.
+(_ rr-input-digest ([rr-input-digest-dom] (? I)) Input)
+(~ rr-input-digest (inputs)
+  '(input-digest (of ,inputs)))
+
+; ── the header as the host supplies it ─────────────────────────────────────
+;
+; (rr-host-header) — the header as the host fills it in.
+;
+; This is the one place a host value enters the library, and it is deliberately
+; a port rather than a literal: `&` receives host input and the guide says to
+; bind it with `(= port (&) body)`. The host answers with the five fields —
+; run id, the digest of `<>`, the per-module digests, the input digest, and the
+; budget profile — and everything downstream carries that value in the header
+; field of every record. Nothing in this library reads a path, a clock, a
+; network or a credential; the host's answers arrive here and nowhere else.
+;
+; A host that supplies nothing gets `nothing`, and `rr-header-required` refuses
+; the run. That is the intended behaviour: this library must be usable with Kaos
+; absent, and the absence of a host is not an error in the language.
+(_ rr-host-header ([rr-host-header-dom] Nothing) Header)
+(~ rr-host-header ()
+  '(= rr-run-header (&)
+      (rr-header (rr-field rr-run-header "run-id")
+                 (rr-field rr-run-header "program-digest")
+                 (rr-field rr-run-header "module-digests")
+                 (rr-field rr-run-header "input-digest")
+                 (rr-field rr-run-header "budget-profile"))))

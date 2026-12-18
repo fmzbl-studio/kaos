@@ -1,0 +1,35 @@
+[package]
+name = "kaos-universe"
+version = "0.0.1"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "The Kaos Universe: Gods and their beings as Rebis incarnations, laws, vigils, and the ritual framework every front end shares."
+
+# No window and no terminal. The visual God workspace, `kaos universe` and the
+# TUI's `/universe` are three hosts over this one model, so a ritual planned in
+# a shell is byte-for-byte the ritual a window would plan.
+[features]
+# The HTTP model routes. The terminal and the window turn this on; the library
+# builds without it, where a dispatch to a hosted mind reports itself instead
+# of reaching for the wire.
+api = ["kaos-agent/api", "dep:ureq"]
+
+[dependencies]
+ureq = { version = "2", features = ["tls"], optional = true }
+# Concurrent dispatch: a pass's taken turns are model calls waiting on the
+# network, not CPU work, so they run on the pool rather than one after
+# another.
+rayon = "1"
+# The run log's records are part of the frozen §06 contract: they serialize
+# with serde derives, independently of the JSON wire layer.
+serde = { version = "1", features = ["derive"] }
+kaos-core = { path = "../kaos-core" }
+# Model resolution, so the roles a chaos program names are model variables
+# everywhere a fresh session is created — including the background host.
+kaos-agent = { path = "../kaos-agent" }
+# The plugin seam: budget and other laws are read from installed plugins
+# (kaos-scheme + capabilities) instead of being hardcoded in the dispatcher.
+kaos-plugin = { path = "../kaos-plugin" }
+kaos-scheme = { path = "../kaos-scheme" }
+rebis-lang.workspace = true
+serde_json = { version = "1", features = ["preserve_order"] }

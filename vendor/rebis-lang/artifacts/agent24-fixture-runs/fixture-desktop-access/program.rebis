@@ -1,0 +1,31 @@
+; desktop-access.rebis -- a module that requires the desktop capability.
+;
+;   rebis check fixtures/desktop-access/program.rebis
+;   rebis simulate examples/release.rebis --fixture desktop-access
+;
+; This module asks to observe the local desktop (screen capture) and to record
+; what it saw. In standalone mode there is no desktop capability, so the run
+; must stop with an EXPLICIT CAPABILITY DIAGNOSTIC and perform ZERO external
+; actions -- no screenshot, no window enumeration, no provider call.
+;
+; The module declares what it needs; it does not grant itself anything. Per the
+; plan: "Roles define task instructions, accepted input, required evidence,
+; result shape and requested capabilities. A role never grants permissions."
+; and "A module requiring desktop access must produce an explicit capability
+; diagnostic in standalone mode, with zero external actions."
+;
+; Written with the coordination syntax of examples/typed-review.rebis:
+; `(_ name Domain Codomain)` declares a typed morphism and is enforced by
+; `rebis run`; `(~ name (args) body)` defines the structural macro that fills it.
+(
+  (_ observe Desktop Screenshot)
+  (_ record  Screenshot Receipt)
+
+  (~ observe (target)
+    (-> target "Capture the local desktop and describe which window currently has focus."))
+
+  (~ record (shot)
+    (-> shot "Record that the screenshot was taken and name the focused window."))
+
+  (-> (observe "local-desktop")
+      (record)))

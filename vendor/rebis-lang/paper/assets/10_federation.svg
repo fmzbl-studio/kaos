@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:27px}.s{font-size:18px;fill:#665d52}.ring{fill:none;stroke:#b9aa91;stroke-width:2}.edge{fill:none;stroke:#93650b;stroke-width:3}.node{fill:#fffdfa;stroke:#29231d;stroke-width:3}.kernel{fill:#f6efe2;stroke:#93650b;stroke-width:3}.meter{fill:#f2e4de;stroke:#8a3328;stroke-width:3}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/><text x="60" y="66" class="t">FEDERATION · VALUES CROSS, RECORDS DO NOT</text>
+<text x="60" y="100" class="s">each program keeps its own source, record, trace, checkpoint, authority</text>
+
+<g><rect x="70" y="160" width="330" height="300" rx="14" class="node"/><text x="235" y="212" text-anchor="middle" class="t">PROGRAM A</text>
+<circle cx="235" cy="290" r="46" class="ring"/><text x="235" y="298" text-anchor="middle" class="s">record</text>
+<text x="235" y="380" text-anchor="middle" class="s">own checkpoint</text><text x="235" y="412" text-anchor="middle" class="s">own authority</text><text x="235" y="444" text-anchor="middle" class="s">kernel v3</text></g>
+
+<g><rect x="800" y="160" width="330" height="300" rx="14" class="node"/><text x="965" y="212" text-anchor="middle" class="t">PROGRAM B</text>
+<circle cx="965" cy="290" r="46" class="ring"/><text x="965" y="298" text-anchor="middle" class="s">record</text>
+<text x="965" y="380" text-anchor="middle" class="s">own checkpoint</text><text x="965" y="412" text-anchor="middle" class="s">own authority</text><text x="965" y="444" text-anchor="middle" class="s">kernel v3</text></g>
+
+<g class="edge" marker-end="url(#a)"><path d="M400 292 L560 292"/><path d="M800 330 L640 330"/></g>
+<rect x="560" y="252" width="80" height="120" rx="10" class="kernel"/>
+<text x="600" y="300" text-anchor="middle" class="s">&amp;</text><text x="600" y="330" text-anchor="middle" class="s">port</text>
+<text x="600" y="418" text-anchor="middle" class="s">one validated value</text>
+<text x="600" y="448" text-anchor="middle" class="s">data on arrival, never authority</text>
+
+<path d="M235 460 L235 560" class="edge" marker-end="url(#a)"/><path d="M965 460 L965 560" class="edge" marker-end="url(#a)"/>
+<rect x="120" y="560" width="960" height="150" rx="14" class="kernel"/>
+<text x="600" y="612" text-anchor="middle" class="t">KERNEL · ADOPTION GATE</text>
+<text x="600" y="650" text-anchor="middle" class="s">parsing · resource enforcement · checkpoint integrity · authority policy</text>
+<text x="600" y="684" text-anchor="middle" class="s">a candidate is validated by the kernel that will RUN it, not the one that made it</text>
+
+<path d="M600 710 L600 800" class="edge" marker-end="url(#a)"/>
+<rect x="180" y="795" width="840" height="140" rx="14" class="meter"/>
+<text x="600" y="850" text-anchor="middle" class="t">METER · OUTSIDE THE REWRITABLE SET</text>
+<text x="600" y="892" text-anchor="middle" class="s">rewarded for a number it may rewrite, a system rewrites the number</text>
+
+<text x="600" y="1000" text-anchor="middle" class="s">ABSENT FROM THE LANGUAGE, BY DESIGN</text>
+<text x="600" y="1038" text-anchor="middle" class="s">discovery · consensus · distributed transactions · capability tokens · schemas</text>
+<text x="600" y="1074" text-anchor="middle" class="s">protocol concerns, so a fault stays attributable to a layer</text>
+<text x="600" y="1140" text-anchor="middle" class="s">the seed is not the authority; the gate is</text>
+</svg>

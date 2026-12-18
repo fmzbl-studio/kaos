@@ -1,0 +1,36 @@
+@page { size: A4; margin: 19mm 18mm 21mm 20mm; @bottom-right { content: counter(page); font: 8pt monospace; color: #777; } }
+:root { --ink:#171512; --muted:#68635b; --line:#cec7bb; --paper:#fffdfa; --gold:#966408; }
+* { box-sizing:border-box; }
+html { background:#e9e5de; color:var(--ink); font:10.2pt/1.5 Georgia, serif; }
+body { width:210mm; margin:20px auto; background:var(--paper); }
+article { padding:18mm 20mm; }
+h1,h2,h3,h4 { break-after:avoid; page-break-after:avoid; font-weight:500; line-height:1.13; }
+h1 { margin:0 0 8mm; font-size:29pt; letter-spacing:-.03em; }
+h1:not(:first-child) { break-before:page; page-break-before:always; padding-top:4mm; }
+h2 { margin:9mm 0 3mm; padding-top:3mm; border-top:.5pt solid var(--line); font-size:18pt; }
+h3 { margin:6mm 0 2mm; font-size:13.5pt; }
+h4 { margin:4mm 0 1.5mm; font-size:11.5pt; }
+p { margin:0 0 3.2mm; orphans:3; widows:3; text-align:justify; hyphens:auto; }
+ul,ol { margin:2mm 0 4mm 6mm; padding-left:5mm; }
+li { margin:0 0 1.3mm; }
+code,pre { font-family:SFMono-Regular,Menlo,Consolas,monospace; }
+code { color:#704b06; font-size:.88em; }
+pre { margin:3mm 0 5mm; padding:3.5mm; border:.5pt solid var(--line); border-left:2pt solid var(--gold); background:#f6f1e8; font-size:8pt; line-height:1.35; white-space:pre-wrap; break-inside:avoid; page-break-inside:avoid; }
+.table-source { margin:0; padding:1.2mm 2mm; border-left:.5pt solid var(--line); }
+table { width:100%; border-collapse:collapse; margin:3mm 0; font-size:8.4pt;
+        break-inside:avoid; page-break-inside:avoid; }
+thead th { text-align:left; font-weight:700; padding:1.4mm 2mm;
+           border-bottom:.9pt solid var(--ink); vertical-align:bottom; }
+tbody td { text-align:left; padding:1.3mm 2mm; vertical-align:top;
+           border-bottom:.35pt solid var(--line); }
+tbody tr:last-child td { border-bottom:none; }
+table code { font-size:7.9pt; }
+figure.full { break-before:page; page-break-before:always; break-after:page; page-break-after:always; min-height:245mm; margin:0; display:flex; flex-direction:column; justify-content:center; }
+figure.full img { display:block; width:100%; max-height:222mm; object-fit:contain; }
+figure.full figcaption { margin:5mm auto 0; max-width:150mm; color:var(--muted); font:8.5pt/1.45 monospace; text-align:center; }
+a { color:inherit; text-decoration-color:var(--gold); }
+.appendix-label { break-before:page; page-break-before:always; margin-bottom:5mm; color:var(--gold); font:700 8pt/1.2 monospace; letter-spacing:.12em; text-transform:uppercase; }
+.appendix-label + h1 { break-before:auto; page-break-before:auto; }
+article > h1:first-of-type + h2 { margin-top:5mm; }
+article > h1:first-of-type::after { content:'Technical paper and normative appendices'; display:block; margin-top:5mm; color:var(--muted); font:10pt/1.4 monospace; letter-spacing:.04em; }
+@media print { html,body { background:transparent; } body { width:auto; margin:0; } article { padding:0; } }

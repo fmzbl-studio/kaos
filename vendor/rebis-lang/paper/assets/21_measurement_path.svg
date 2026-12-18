@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:24px}.g{font-size:16px;fill:#93650b;letter-spacing:.08em}.s{font-size:16px;fill:#665d52}.m{font-size:18px}.node{fill:#fffdfa;stroke:#29231d;stroke-width:3}.exact{fill:#f6efe2;stroke:#93650b;stroke-width:3}.no{fill:#f2e4de;stroke:#8a3328;stroke-width:3}.edge{fill:none;stroke:#93650b;stroke-width:3}.bad{fill:none;stroke:#8a3328;stroke-width:3;stroke-dasharray:9 7}.pane{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker><marker id="x" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#8a3328"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="58" class="t">WHERE A NUMBER COMES FROM</text>
+<text x="60" y="88" class="s">a quantity that decides something is never transcribed by a model</text>
+
+<rect x="50" y="130" width="1100" height="290" rx="10" class="pane"/>
+<text x="80" y="172" class="g">THE PATH THE SYSTEM USES</text>
+<rect x="80" y="210" width="200" height="80" rx="8" class="node"/><text x="180" y="248" text-anchor="middle" class="s">a tool runs</text><text x="180" y="276" text-anchor="middle" class="s">the suite</text>
+<path d="M290 250 L370 250" class="edge" marker-end="url(#a)"/>
+<rect x="380" y="210" width="220" height="80" rx="8" class="exact"/><text x="490" y="248" text-anchor="middle" class="m">state/score</text><text x="490" y="276" text-anchor="middle" class="s">87/100 on disk</text>
+<path d="M610 250 L690 250" class="edge" marker-end="url(#a)"/>
+<rect x="700" y="210" width="180" height="80" rx="8" class="exact"/><text x="790" y="258" text-anchor="middle" class="m">&amp;: obtain</text>
+<path d="M890 250 L960 250" class="edge" marker-end="url(#a)"/>
+<rect x="970" y="210" width="150" height="80" rx="8" class="exact"/><text x="1045" y="258" text-anchor="middle" class="m">| |</text>
+<text x="80" y="340" class="s">exact · deterministic · identical on every run · free</text>
+<text x="80" y="378" class="s">the comparison that decides adoption is arithmetic, so it cannot be argued with</text>
+
+<rect x="50" y="460" width="1100" height="250" rx="10" class="no"/>
+<text x="80" y="502" class="g">THE PATH IT REFUSES</text>
+<rect x="80" y="540" width="200" height="80" rx="8" class="node"/><text x="180" y="588" text-anchor="middle" class="s">a tool runs</text>
+<path d="M290 580 L370 580" class="bad" marker-end="url(#x)"/>
+<rect x="380" y="540" width="300" height="80" rx="8" class="node"/><text x="530" y="578" text-anchor="middle" class="s">"read the output and</text><text x="530" y="606" text-anchor="middle" class="s">report the pass rate"</text>
+<path d="M690 580 L770 580" class="bad" marker-end="url(#x)"/>
+<rect x="780" y="540" width="180" height="80" rx="8" class="node"/><text x="870" y="588" text-anchor="middle" class="s">a number</text>
+<text x="80" y="672" class="s">a wrong answer here is well-formed, plausible, and indistinguishable from a right one</text>
+
+<rect x="50" y="750" width="530" height="220" rx="10" class="exact"/>
+<text x="80" y="792" class="g">RATIOS ONLY</text>
+<text x="80" y="838" class="m">87/100</text><text x="290" y="838" class="s">read exactly</text>
+<text x="80" y="882" class="m">0.87</text><text x="290" y="882" class="s">a parse error</text>
+<text x="80" y="936" class="s">a ratio composes without drift</text>
+
+<rect x="620" y="750" width="530" height="220" rx="10" class="pane"/>
+<text x="650" y="792" class="g">WHAT THIS BUYS</text>
+<text x="650" y="838" class="s">a class of silent numeric error</text>
+<text x="650" y="872" class="s">becomes a parse error instead</text>
+<text x="650" y="926" class="s">removed, rather than made less likely</text>
+
+<text x="600" y="1050" text-anchor="middle" class="g">THE RULE THIS GENERALISES TO</text>
+<text x="600" y="1094" text-anchor="middle" class="s">no model is asked to restate a number that decides something</text>
+<text x="600" y="1134" text-anchor="middle" class="s">measurements cross into the program as files, not as sentences</text>
+</svg>

@@ -1,0 +1,101 @@
+; std/capture — the backtick: workers that carry what they were built with.
+;
+; A plain `(~ (x) …)` carries no environment; its free names resolve wherever it
+; is applied. A backtick `` `(…) `` is a quote whose `,name` holes are filled
+; where it runs, so a lambda built with one carries exactly the values its page
+; marks with `,` — lexical capture with nothing hidden. Text arrives as held
+; text, so a captured answer is read, never asked again.
+;
+; Every macro here runs what it captures ONCE, when the worker is built, and
+; answers a lambda. Applying that lambda costs what its worker costs; the
+; captured value is free every time.
+;
+; Structural module: no prompt text — workers and values are caller parameters.
+; Context integration: std-capture-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+
+  ; (std-curried worker first) — a two-argument worker with its first argument
+  ; captured.
+  ;
+  ;   worker   a two-argument caller macro.
+  ;   first    complete expression. Runs once, now; its answer is captured.
+  ;
+  ; Answers a one-argument lambda: `(g second)` is `(worker first second)` with
+  ; `first` already answered.
+  ;
+  ; Cost: `first`, once. Each later application costs the worker.
+  ;
+  ; Example:
+  ;   (= check (std-curried compare-against the-spec) (check draft))
+  (~ std-curried (worker first)
+    (= held first `(~ (second) (,worker ,held second))))
+
+  ; (std-kept value) — a thunk: a lambda that answers a captured answer.
+  ;
+  ;   value   complete expression. Runs once, now.
+  ;
+  ; Calling the thunk answers the captured text again for free. The difference
+  ; from `=` is that a thunk is a VALUE: it can be passed to a macro, stored in
+  ; a list, or returned, and it still answers what it captured.
+  ;
+  ; Cost: `value`, once. Every call of the thunk is free.
+  ;
+  ; Example:
+  ;   (= brief (std-kept read-the-ticket) (hand-off brief))
+  (~ std-kept (value) (= held value `(~ () ,held)))
+
+  ; (std-briefed-worker brief worker) — a worker that keeps the brief it was
+  ; built with.
+  ;
+  ;   brief    complete expression. Runs once; its answer frames every
+  ;            application.
+  ;   worker   a one-argument caller macro.
+  ;
+  ; Answers a one-argument lambda that runs the worker under `+` framing by the
+  ; captured brief. Build several with different briefs and the page still says
+  ; which is which.
+  ;
+  ; Cost: `brief`, once. Each application costs the worker; framing is free.
+  ;
+  ; Example:
+  ;   (= auditor (std-briefed-worker read-the-policy audit)
+  ;      ([merge] (auditor change-one) (auditor change-two)))
+  (~ std-briefed-worker (brief worker)
+    (= held brief `(~ (x) (+ ,held (,worker x)))))
+
+  ; (std-composed-captured first second) — `second` after `first`, as a value.
+  ;
+  ;   first    a one-argument caller macro, applied first.
+  ;   second   a one-argument caller macro, applied to first's answer.
+  ;
+  ; A backtick written as the macro's body is filled at expansion from the
+  ; macro's own parameters, so the composition is built once and handed on as a
+  ; lambda rather than re-expanded at every use.
+  ;
+  ; Cost: nothing to build. Each application costs `first` then `second`.
+  ;
+  ; Example:
+  ;   (= pipeline (std-composed-captured tighten verify) (pipeline draft))
+  (~ std-composed-captured (first second)
+    `(~ (x) (,second (,first x))))
+
+  ; (std-capture-context scope query worker) — a worker that carries a selected
+  ; tree with it.
+  ;
+  ;   scope    already-bound context tree; bind a selection before passing it here.
+  ;   query    pure lexical query text; interpolated, never fired.
+  ;   worker   a one-argument caller macro.
+  ;
+  ; The selection is rendered once and captured as held text, so the lambda
+  ; frames every application with the same excerpts even after the archive has
+  ; grown.
+  ;
+  ; Cost: nothing to build. Each application costs the worker.
+  ;
+  ; Example:
+  ;   (= informed (std-capture-context scope retry-queue fix) (informed the-bug))
+  (~ std-capture-context (scope query worker)
+    (= held (std-select scope query) `(~ (x) (+ ,held (,worker x)))))
+)

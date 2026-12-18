@@ -1,0 +1,11 @@
+; The manifest: what this Pleroma is and what it builds on.
+; It is Rebis, evaluated with no models; each line is a declaration.
+(
+  (# pleroma/manifest)
+  (project "theatron" "What this Pleroma is for, in one line.")
+  ; Build on another Pleroma's modules: its modules/ become importable here.
+  ;   (depends "shared" "../shared")                        a path
+  ;   (depends-git "forge" "https://example.com/forge.git" "<commit>")  pinned
+  ; The machine's rebis collection is not visible unless you say so:
+  ;   (uses-collection)
+)

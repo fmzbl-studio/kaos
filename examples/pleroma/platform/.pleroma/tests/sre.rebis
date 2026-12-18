@@ -1,0 +1,22 @@
+(
+  (# platform/sre)
+
+  (test "an SLO is a Fate and a silent watch"
+    '(in-archon (enthrone "Checkout" "Run checkout.") (slo "checkout" "the p99 latency under 300ms" "99.5%"))
+    '((expect-fate "slo-checkout")
+      (expect-rites "set-watch" "1")
+      (expect-describes "checkout SLO")))
+
+  (test "a service Archon is a software org with a pager, and destroys nothing"
+    '(service-archon "Search" "search" "cargo test")
+    '((expect-rites "enthrone" "1")
+      (expect-angel "Primary")
+      (expect-angel "Secondary")
+      (expect-fate "postmortems")
+      (expect-fate "review-gate")
+      (expect-reversible)))
+
+  (test "a pager needs an Archon to serve"
+    '(on-call "search" "Primary" "Secondary")
+    '((expect-refusal "needs an Archon to serve")))
+)

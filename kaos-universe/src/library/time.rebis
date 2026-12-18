@@ -1,0 +1,136 @@
+; pleroma/time — the time of the Pleroma, in the hands of those in it.
+;
+; Every part of the chain may keep its own time: the Pleroma, each Aeon,
+; each Archon, each Power and each Angel. A clock reads its PARENT's clock,
+; never the wall, so time composes down the chain: an Aeon at ×2 holding an
+; Archon at ×3 lives its Angels' days six times faster than the person
+; watching, and freezing any part stands everything below it still.
+;
+; Time is what the Demiurge beats by. A watch fires when its Angel's own time
+; has passed its interval; a frozen Angel takes no turn and its charges wait;
+; an Aeon's genesis beats on the Aeon's time; Abraxas's standing work
+; (abraxas-every) on the Pleroma's. The wallet does not bend: no watch fires
+; more than once a minute of the wall, however fast its time runs.
+;
+; Who bends time is bounded by the CHAIN DEPTH it stands at. Abraxas is the
+; top, depth 0: it sets any clock from ×1/64 to ×64 and leaps one up to a
+; week. Each level below halves both — a Pleroma is 1, an Aeon 2, an Archon
+; 3, one more for every generation of Archons that begot it, and one more for
+; each Power above an Angel. A being bends only its own clock and what lies
+; below it (its Angels, the Archons its line brought forth); at depth 6 it
+; bends nothing. Inside an imaginary plane, everyone stands as many levels
+; deeper as the plane is nested.
+;
+; Time never runs backwards: dilating, freezing and thawing bend a clock where
+; it stands, and a leap moves it forward only. Rates are text — "2", "1/2",
+; "0.25" — and seconds are text: "3600". `kaos pleroma time` shows the clocks.
+(
+  (# pleroma/core)
+  (# pleroma/planes)
+
+  ; ── clocks ────────────────────────────────────────────────────────────
+
+  ; (pleroma-clock) — the clock of this whole Pleroma, read from the wall.
+  (~ pleroma-clock () ($ "⟦clock\n::kind\npleroma\n⟧"))
+
+  ; (aeon-clock aeon) — an Aeon's clock, read from the Pleroma's.
+  (_ aeon-clock Aeon Clock)
+  (~ aeon-clock (aeon) ($ "⟦clock\n::kind\naeon\n::of\n" aeon "\n⟧"))
+
+  ; (archon-clock archon) — an Archon's clock, read from its Aeon's.
+  (_ archon-clock Archon Clock)
+  (~ archon-clock (archon) ($ "⟦clock\n::kind\narchon\n::of\n" archon "\n⟧"))
+
+  ; (angel-clock angel) — a Power's or an Angel's clock, read from the one
+  ; above it. An Archon's own name is its Archon's clock.
+  (_ angel-clock Angel Clock)
+  (~ angel-clock (angel) ($ "⟦clock\n::kind\nangel\n::of\n" angel "\n⟧"))
+
+  ; ── the rites ─────────────────────────────────────────────────────────
+  ; Each answers the clock it bent, so they nest: (freeze (hasten c)).
+
+  ; (dilate clock rate) — from now on the clock runs at `rate` against its
+  ; parent: "2" twice as fast, "1/2" half. Converges.
+  (_ dilate ([Dilate] Clock Rate) Clock)
+  (~ dilate (clock rate) ($ "⟦dilate\n::clock\n" clock "\n::rate\n" rate "\n⟧"))
+
+  ; (freeze clock) — the clock stands still, and all below it.
+  (_ freeze Clock Clock)
+  (~ freeze (clock) ($ "⟦freeze\n::clock\n" clock "\n⟧"))
+
+  ; (thaw clock) — a frozen clock runs again, at the rate it had.
+  (_ thaw Clock Clock)
+  (~ thaw (clock) ($ "⟦thaw\n::clock\n" clock "\n⟧"))
+
+  ; (leap clock seconds) — the clock moves `seconds` of its own time forward
+  ; at once: watches it was waiting on fall due, a genesis beats.
+  (_ leap ([Leap] Clock Seconds) Clock)
+  (~ leap (clock seconds) ($ "⟦leap\n::clock\n" clock "\n::seconds\n" seconds "\n⟧"))
+
+  ; ── questions ─────────────────────────────────────────────────────────
+  ; They read the mystery as well as the Pleroma: a clock bent earlier in the
+  ; mystery answers bent.
+
+  ; (rate-of clock) — how much faster than the wall it runs, down the whole
+  ; chain: "6", "0.5"; "0" while anything above it stands frozen.
+  (_ rate-of Clock Text)
+  (~ rate-of (clock) ($ "⟦time-of\n::clock\n" clock "\n::ask\nrate\n⟧"))
+
+  ; (lead-of clock) — how many seconds ahead of the wall it reads.
+  (_ lead-of Clock Text)
+  (~ lead-of (clock) ($ "⟦time-of\n::clock\n" clock "\n::ask\nlead\n⟧"))
+
+  ; (is-frozen clock) — 1 when it, or anything above it, stands still.
+  (_ is-frozen Clock Flag)
+  (~ is-frozen (clock) ($ "⟦time-of\n::clock\n" clock "\n::ask\nfrozen\n⟧"))
+
+  ; (is-bent clock) — 1 when its own clock is not its parent's: dilated or frozen.
+  (_ is-bent Clock Flag)
+  (~ is-bent (clock) ($ "⟦time-of\n::clock\n" clock "\n::ask\nbent\n⟧"))
+
+  ; ── what the rites make ───────────────────────────────────────────────
+  ; Written in the language, from the rites above.
+
+  ; (hasten clock) — run at twice its parent's pace.
+  (_ hasten Clock Clock)
+  (~ hasten (clock) '(dilate ,clock "2"))
+
+  ; (slow clock) — run at half its parent's pace.
+  (_ slow Clock Clock)
+  (~ slow (clock) '(dilate ,clock "1/2"))
+
+  ; (restore clock) — back in step with its parent: running, at ×1. What it
+  ; gained or lost while bent it keeps; time does not run back.
+  (_ restore Clock Clock)
+  (~ restore (clock) '(= c ,clock ((thaw c) (dilate c "1"))))
+
+  ; (toggle clock) — stop a running clock; start a stopped one.
+  (_ toggle Clock Clock)
+  (~ toggle (clock) '(= c ,clock (% (is-frozen c) (thaw c) (freeze c))))
+
+  ; (stop-the-world) — freeze the whole Pleroma: no watch, no turn, no
+  ; genesis until (resume-the-world).
+  (~ stop-the-world () '(freeze (pleroma-clock)))
+
+  ; (resume-the-world) — the Pleroma runs again, in step with the wall.
+  (~ resume-the-world () '(restore (pleroma-clock)))
+
+  ; (quicken aeon rate) — an Aeon's time at `rate`: an experiment run ahead.
+  (_ quicken ([Quicken] Aeon Rate) Clock)
+  (~ quicken (aeon rate) '(dilate (aeon-clock ,aeon) ,rate))
+
+  ; (suspend archon) — an Archon's sphere stands still, its charges kept, while
+  ; the rest of its Aeon runs on. (wake-archon archon) lets it run again.
+  (_ suspend Archon Clock)
+  (~ suspend (archon) '(freeze (archon-clock ,archon)))
+  (_ wake-archon Archon Clock)
+  (~ wake-archon (archon) '(restore (archon-clock ,archon)))
+
+  ; (fast-dream name objective rate) — a plane with an Archon at work in it,
+  ; its whole time running at `rate`: an idea lived through faster than the
+  ; real world can. Answers the plane; (wake plane) leaves it.
+  (_ fast-dream ([FastDream] Name Text Rate) Plane)
+  (~ fast-dream (name objective rate)
+    (in-plane (plane name)
+       `((dilate (pleroma-clock) ,rate) (enthrone ,name ,objective))))
+)

@@ -1,0 +1,60 @@
+# Fixtures-owner run artifacts — agent 24 — 2026-12-15T02:55:36Z
+# binary: /home/facu/code/kaos/target/release/rebis
+score    1.000
+terms    --version
+
+## (a) validator, unmodified fixtures
+$ python3 fixtures/check_fixtures.py
+desktop-access     outcome=failed     requests=1 receipts=0 decisions=1 events=3
+missing-log        outcome=held       requests=3 receipts=2 decisions=3 events=7
+unmatched-request  outcome=failed     requests=3 receipts=2 decisions=3 events=6
+unresolved-branch  outcome=unresolved requests=1 receipts=1 decisions=1 events=4
+
+OK: 4 fixtures validated offline against rebis.fixture/1
+exit=0
+
+## (b) validator, weakened copies (negative control)
+$ python3 fixtures/check_fixtures.py   # in /tmp/negctl
+desktop-access     outcome=failed     requests=1 receipts=0 decisions=1 events=3
+missing-log        outcome=held       requests=3 receipts=3 decisions=3 events=7
+unmatched-request  outcome=failed     requests=3 receipts=2 decisions=3 events=6
+unresolved-branch  outcome=unresolved requests=1 receipts=1 decisions=1 events=4
+
+FAIL: 5 assertion(s) violated
+  - desktop-access: desktop must NOT be available, or there is no diagnostic to prove
+  - missing-log: the missing-log request must have NO receipt (the log is absent)
+  - missing-log: receipt release.17.missing-log claims the log is attached; fixture must show it missing
+  - unmatched-request: release.18.publish must have no handler
+  - unresolved-branch: branch verify-or-revise must stay unresolved
+exit=1
+
+## simulate --fixture missing-log
+$ rebis simulate examples/release.rebis --fixture missing-log
+score    1.000
+terms    --fixture examples/release.rebis missing-log simulate
+evidence 0 line(s)
+exit=0
+
+## simulate --fixture unmatched-request
+$ rebis simulate examples/release.rebis --fixture unmatched-request
+score    1.000
+terms    --fixture examples/release.rebis simulate unmatched-request
+evidence 0 line(s)
+exit=0
+
+## simulate --fixture unresolved-branch
+$ rebis simulate examples/release.rebis --fixture unresolved-branch
+score    1.000
+terms    --fixture examples/release.rebis simulate unresolved-branch
+evidence 0 line(s)
+exit=0
+
+## desktop-access module
+$ rebis check fixtures/desktop-access/program.rebis
+ok
+exit=0
+
+## the program the fixtures reference (owned by agent 22)
+$ rebis check examples/release.rebis
+rebis: could not read examples/release.rebis: No such file or directory (os error 2)
+exit=1

@@ -1,0 +1,65 @@
+; portable/release-review/review.rebis
+;
+; THE ENTRY PROGRAM. This is the ONE portable workflow: the whole release
+; review, from the run header to the outcome, with nothing host-specific in it.
+;
+;   rebis check portable/release-review/review.rebis
+;   rebis plan  portable/release-review/review.rebis
+;   rebis simulate --fixture missing-log portable/release-review/review.rebis
+;   rebis replay portable/release-review/review.rebis
+;
+; (see the library README for the environment each of those needs: the
+; collection root must be `portable/`, so that `(# release-review/records)`
+; resolves to `portable/release-review/records.rebis`, exactly the way the
+; resolver documented in src/main.rs reads `<root>/<module/path>.rebis`.)
+;
+; WHAT THIS PROGRAM IS. A release review. A test is failing and a patch has
+; been proposed. An investigator inspects the failing test and the patch summary
+; and accounts for the defect; a second cell reaches its own account from the
+; same material, independently; a mediator asks whether both accounts support
+; the SAME defect. If evidence was incomplete, the program asks once for the
+; missing log and enters a held state instead of guessing. If the first account
+; cannot be completed, one bounded retry returns to the author with the first
+; attempt attached. A second failure ends in review with both attempts attached
+; and neither discarded. The outcome is returned to the host.
+;
+; WHAT THIS PROGRAM IS NOT. It does not publish. There is no publish form in
+; this library and no host port for one; whether the patch may be published is a
+; decision the host takes after this program returns, outside the language.
+; There is also no file read, no test runner, no network call and no clock in
+; this program: the failing test and the patch summary arrive as `evidence`
+; through the host port below, which is what lets the same program run under any
+; host — and run at all under a host with Kaos absent.
+;
+; THE INPUTS, AND WHY THEY ARE PORTS. Everything host-specific enters through
+; `&` and is bound with `=`: the run header (run id, program digest, per-module
+; digests, input digest, budget profile) and the evidence (the failing test and
+; the patch summary). The guide's rule is "receive host input; bind it with
+; `(= port (&) body)`", and the reason to follow it here is portability: a
+; program that named a path or an environment variable could not be checked,
+; planned or replayed on a machine that has neither.
+
+(# std/canon)
+(# release-review/records)
+(# release-review/budget)
+(# release-review/roles)
+(# release-review/signals)
+(# release-review/pathways)
+(# release-review/header)
+
+; The run header, as the host supplies it. An absent host yields `nothing`, and
+; `rr-header-required` refuses the run rather than inventing a run id — a trace
+; that cannot be matched to a header is not a trace worth keeping.
+;
+; `rr-host-header` is the library's one host port (header.rebis); it binds a
+; bare `(&)` with `=`, which is the guide's rule for receiving host input.
+(= rr-run-header (rr-host-header)
+   ; The input the run was started on: the failing test and the patch summary.
+   ; Handed in, never fetched. This is the only place the two texts enter, and
+   ; it is a second bare port, so a host that supplies a header and no evidence
+   ; gets a run that holds rather than a run that invents a test result.
+   (= rr-evidence (&)
+      ; The review itself. The value this program returns is the outcome: an
+      ; rr-decision, an rr-held, an rr-capability diagnostic, or a refusal —
+      ; and never a publication.
+      (rr-release-review rr-run-header rr-evidence)))

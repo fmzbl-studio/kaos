@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 760" role="img" aria-labelledby="title desc">
+  <title id="title">An enriched category</title>
+  <desc id="desc">Two objects A and B whose hom is not a set but an object of an enriching category V, together with the two V-morphisms that replace composition and identity, and three standard choices of V: Set, the non-negative reals, and the natural numbers under addition.</desc>
+  <defs>
+    <marker id="arrc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#087e99"/></marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#261c35" flood-opacity=".12"/></filter>
+    <style>
+      .bg{fill:#f6f1e7}.card{fill:#fffdf8;stroke:#d8cfc0;stroke-width:2}
+      .title{font:700 34px ui-serif,Georgia,serif;fill:#251d30}
+      .subtitle{font:500 16px system-ui,sans-serif;fill:#6d6475}
+      .tag{font:700 14px system-ui,sans-serif;fill:#a92a68}
+      .obj{font:700 22px ui-serif,Georgia,serif;fill:#251d30}
+      .copy{font:500 14px system-ui,sans-serif;fill:#4c4455}
+      .lbl{font:600 15px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#087e99}
+      .lblg{font:600 15px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#9b6a00}
+      circle.node{fill:#fffdf8;stroke:#251d30;stroke-width:2.5}
+      .panel{fill:#f0ebdd;stroke:#d8cfc0;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1440" height="760" class="bg"/>
+  <text x="720" y="56" text-anchor="middle" class="title">An enriched category</text>
+  <text x="720" y="84" text-anchor="middle" class="subtitle">Hom is no longer a set of arrows — it is an object of V, carrying structure.</text>
+
+  <!-- Main card: the hom-object and the two required V-morphisms -->
+  <g transform="translate(80 120)" filter="url(#shadow)">
+    <rect width="800" height="520" rx="18" class="card"/>
+    <text x="30" y="44" class="tag">THE HOM-OBJECT</text>
+
+    <circle cx="120" cy="150" r="42" class="node"/><text x="120" y="159" text-anchor="middle" class="obj">A</text>
+    <circle cx="680" cy="150" r="42" class="node"/><text x="680" y="159" text-anchor="middle" class="obj">B</text>
+
+    <line x1="162" y1="150" x2="272" y2="150" stroke="#6d6475" stroke-width="2" stroke-dasharray="6 5"/>
+    <line x1="528" y1="150" x2="638" y2="150" stroke="#6d6475" stroke-width="2" stroke-dasharray="6 5"/>
+
+    <rect x="280" y="115" width="240" height="70" rx="12" fill="#e4eef1" stroke="#087e99" stroke-width="2"/>
+    <text x="400" y="158" text-anchor="middle" class="lbl" font-size="18">Hom(A, B) ∈ V</text>
+    <text x="400" y="216" text-anchor="middle" class="copy">not a set of arrows — an object of V, with V's structure</text>
+
+    <rect x="40" y="250" width="340" height="170" rx="12" class="panel"/>
+    <text x="64" y="284" class="tag">COMPOSITION, AS A V-MORPHISM</text>
+    <text x="64" y="316" class="lbl">Hom(A,B) ⊗ Hom(B,C)</text>
+    <line x1="150" y1="328" x2="150" y2="356" stroke="#087e99" stroke-width="2.5" marker-end="url(#arrc)"/>
+    <text x="172" y="358" class="lbl">Hom(A,C)</text>
+    <text x="64" y="390" class="copy">An arrow of V, not a function</text>
+    <text x="64" y="410" class="copy">between sets of arrows.</text>
+
+    <rect x="420" y="250" width="340" height="170" rx="12" class="panel"/>
+    <text x="444" y="284" class="tag">IDENTITY, AS A V-MORPHISM</text>
+    <text x="444" y="318" class="lbl">I → Hom(A, A)</text>
+    <text x="444" y="352" class="copy">I is V's unit object. It names</text>
+    <text x="444" y="374" class="copy">the identity without ever</text>
+    <text x="444" y="396" class="copy">mentioning an element.</text>
+
+    <text x="40" y="462" class="copy">These two morphisms, plus associativity and unit laws stated in V,</text>
+    <text x="40" y="486" class="copy">are the whole definition. Nothing else about Hom is assumed.</text>
+  </g>
+
+  <!-- Side panel: three standard choices of V -->
+  <g transform="translate(940 120)" filter="url(#shadow)">
+    <rect width="420" height="520" rx="18" class="card"/>
+    <text x="28" y="44" class="tag">THREE CHOICES OF V</text>
+
+    <rect x="24" y="70" width="372" height="104" rx="10" class="panel"/>
+    <text x="44" y="104" class="lbl">V = Set</text>
+    <text x="44" y="132" class="copy">→ an ordinary category:</text>
+    <text x="44" y="154" class="copy">Hom(A,B) is a set of arrows.</text>
+
+    <rect x="24" y="190" width="372" height="126" rx="10" class="panel"/>
+    <text x="44" y="224" class="lbl">V = ([0,∞], ≥, +)</text>
+    <text x="44" y="252" class="copy">→ a metric space: Hom(A,B) is</text>
+    <text x="44" y="274" class="copy">the distance from A to B.</text>
+    <text x="44" y="296" class="copy">(Lawvere, 1973)</text>
+
+    <rect x="24" y="332" width="372" height="148" rx="10" fill="#f0e3d0" stroke="#9b6a00" stroke-width="1.5"/>
+    <text x="44" y="366" class="lblg">V = (ℕ, =, +, 0)</text>
+    <text x="44" y="394" class="copy">→ a category whose arrows</text>
+    <text x="44" y="416" class="copy">carry a price: Hom(A,B) is a</text>
+    <text x="44" y="438" class="copy">number of model calls.</text>
+    <text x="44" y="464" class="copy" font-weight="700">This is the V Rebis uses.</text>
+  </g>
+
+  <text x="720" y="700" text-anchor="middle" class="copy">Enrichment replaces the hom-SET with a hom-OBJECT. Rebis takes V to be a cost monoid.</text>
+</svg>

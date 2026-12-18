@@ -1,0 +1,11 @@
+; A trial: it plans a mystery, never casts it, and judges what would happen.
+(
+  (# kaos/court)
+  (test "the declared world enthrones one court"
+    '(court "kaos" "Keep the tests green.")
+    '((expect-rites "enthrone" "1")
+      (expect-rites "emanate" "2")
+      (expect-rites "yoke" "1")
+      (expect-at-most "4")
+      (expect-reversible)))
+)

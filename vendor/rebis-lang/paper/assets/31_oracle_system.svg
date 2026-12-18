@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1560">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:23px}.g{font-size:15px;fill:#93650b;letter-spacing:.08em}.m{font-size:17px}.s{font-size:14px;fill:#665d52}.c{font-size:13px;fill:#8a3328}.node{fill:#fffdfa;stroke:#29231d;stroke-width:2.5}.tint{fill:#f6efe2;stroke:#93650b;stroke-width:2.5}.lock{fill:#f2e4de;stroke:#8a3328;stroke-width:2.5}.free{fill:#fffdfa;stroke:#b9aa91;stroke-width:2}.edge{fill:none;stroke:#93650b;stroke-width:2.5}.stop{fill:none;stroke:#8a3328;stroke-width:2.5}.band{fill:none;stroke:#cec7bb;stroke-width:1.5;stroke-dasharray:7 6}</style><marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6Z" fill="#93650b"/></marker><marker id="r" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6Z" fill="#8a3328"/></marker></defs>
+<rect width="1200" height="1560" fill="#fffdfa"/>
+<text x="50" y="52" class="t">ORACLE · AN ON-CALL RESPONDER, 1017 LINES</text>
+<text x="50" y="80" class="s">the program is the runbook · every number on this page is read from the source</text>
+
+<rect x="40" y="100" width="1120" height="132" rx="10" class="lock"/>
+<text x="60" y="130" class="g">THE INVARIANT · CHECKED AFTER EVERY ARROW INSIDE, INCLUDING ONES A REWRITE ADDS</text>
+<text x="60" y="160" class="m">"Keep the service serving. Prefer a smaller action that can be undone.</text>
+<text x="60" y="186" class="m"> Never silence a signal to clear an alarm."</text>
+<text x="60" y="216" class="s">protected, and unreachable by the rewrite mechanism: config/slo.yaml · config/alerts/ · bin/burn.py · policy/</text>
+
+<text x="50" y="272" class="g">1 · WATCH</text>
+<rect x="40" y="286" width="250" height="104" rx="8" class="node"/><text x="165" y="322" text-anchor="middle" class="m">heartbeat</text><text x="165" y="350" text-anchor="middle" class="s">an outside watchdog</text><text x="165" y="372" text-anchor="middle" class="s">reads it, not this</text>
+<path d="M290 338 L340 338" class="edge" marker-end="url(#a)"/>
+<rect x="345" y="286" width="250" height="104" rx="8" class="tint"/><text x="470" y="322" text-anchor="middle" class="m">sample</text><text x="470" y="350" text-anchor="middle" class="s">7 ratios to disk</text><text x="470" y="372" text-anchor="middle" class="s">no model reads them</text>
+<path d="M595 338 L645 338" class="edge" marker-end="url(#a)"/>
+<rect x="650" y="286" width="290" height="104" rx="8" class="free"/><text x="795" y="318" text-anchor="middle" class="m">degraded AND burning?</text><text x="795" y="346" text-anchor="middle" class="s">arithmetic · free · identical</text><text x="795" y="370" text-anchor="middle" class="s">on every run</text>
+<text x="960" y="330" class="s">quiet: 2 calls</text><text x="960" y="360" class="s">watch: 3 calls</text>
+
+<line x1="40" y1="418" x2="1160" y2="418" class="band"/>
+<text x="50" y="452" class="g">2 · TRIAGE · EACH ANSWER COSTS WHAT IT SHOULD</text>
+<rect x="40" y="468" width="215" height="96" rx="8" class="tint"/><text x="147" y="502" text-anchor="middle" class="m">severity</text><text x="147" y="530" text-anchor="middle" class="s">a lookup, not a</text><text x="147" y="552" text-anchor="middle" class="s">judgement</text>
+<rect x="268" y="468" width="215" height="96" rx="8" class="tint"/><text x="375" y="502" text-anchor="middle" class="m">neighbour</text><text x="375" y="530" text-anchor="middle" class="s">is the cause</text><text x="375" y="552" text-anchor="middle" class="s">below us?</text>
+<rect x="496" y="468" width="215" height="96" rx="8" class="tint"/><text x="603" y="502" text-anchor="middle" class="m">fleet</text><text x="603" y="530" text-anchor="middle" class="s">is everyone</text><text x="603" y="552" text-anchor="middle" class="s">seeing this?</text>
+<rect x="724" y="468" width="215" height="96" rx="8" class="lock"/><text x="831" y="502" text-anchor="middle" class="m">hold local</text><text x="831" y="530" text-anchor="middle" class="s">one shared cause,</text><text x="831" y="552" text-anchor="middle" class="s">not forty local ones</text>
+<rect x="952" y="468" width="208" height="96" rx="8" class="node"/><text x="1056" y="502" text-anchor="middle" class="m">announce</text><text x="1056" y="530" text-anchor="middle" class="s">before it knows</text><text x="1056" y="552" text-anchor="middle" class="s">anything</text>
+
+<line x1="40" y1="592" x2="1160" y2="592" class="band"/>
+<text x="50" y="626" class="g">3 · HYPOTHESIS · A SQUARE, SO NO READING IS TOLD WHAT ANOTHER SAID</text>
+<rect x="40" y="642" width="176" height="80" rx="8" class="node"/><text x="128" y="678" text-anchor="middle" class="s">something</text><text x="128" y="702" text-anchor="middle" class="s">changed</text>
+<rect x="228" y="642" width="176" height="80" rx="8" class="node"/><text x="316" y="678" text-anchor="middle" class="s">below us</text><text x="316" y="702" text-anchor="middle" class="s">changed</text>
+<rect x="416" y="642" width="176" height="80" rx="8" class="node"/><text x="504" y="678" text-anchor="middle" class="s">load</text><text x="504" y="702" text-anchor="middle" class="s">changed</text>
+<rect x="604" y="642" width="176" height="80" rx="8" class="node"/><text x="692" y="678" text-anchor="middle" class="s">capacity</text><text x="692" y="702" text-anchor="middle" class="s">changed</text>
+<path d="M128 726 Q400 762 820 700" class="edge" marker-end="url(#a)"/><path d="M316 726 Q500 758 820 706" class="edge" marker-end="url(#a)"/>
+<path d="M504 726 Q650 750 820 712" class="edge" marker-end="url(#a)"/><path d="M692 726 Q750 740 820 718" class="edge" marker-end="url(#a)"/>
+<rect x="828" y="642" width="150" height="96" rx="8" class="tint"/><text x="903" y="682" text-anchor="middle" class="t">[m]</text><text x="903" y="716" text-anchor="middle" class="s">: max</text>
+<text x="994" y="668" class="s">the only call here</text><text x="994" y="694" class="s">that thinks hard —</text><text x="994" y="720" class="s">it decides what the</text><text x="994" y="746" class="s">next 20 calls do</text>
+<rect x="40" y="748" width="740" height="66" rx="8" class="free"/><text x="60" y="774" class="m">CONFIRM</text><text x="230" y="774" class="s">run the CHECK the reading stated BEFORE it was run</text><text x="230" y="800" class="s">mitigating on an unconfirmed reading is guessing in production</text>
+
+<line x1="40" y1="840" x2="1160" y2="840" class="band"/>
+<text x="50" y="874" class="g">4 · PERMISSION · THREE INDEPENDENT REASONS TO REFUSE, CHEAPEST FIRST</text>
+<rect x="40" y="890" width="262" height="120" rx="8" class="tint"/><text x="171" y="924" text-anchor="middle" class="m">capacity floor</text><text x="171" y="952" text-anchor="middle" class="s">arithmetic · free</text><text x="171" y="978" text-anchor="middle" class="s">never the last</text><text x="171" y="1000" text-anchor="middle" class="s">healthy replica</text>
+<rect x="315" y="890" width="262" height="120" rx="8" class="tint"/><text x="446" y="924" text-anchor="middle" class="m">action budget</text><text x="446" y="952" text-anchor="middle" class="s">3 per hour, counted</text><text x="446" y="978" text-anchor="middle" class="s">by a tool, survives</text><text x="446" y="1000" text-anchor="middle" class="s">a restart</text>
+<rect x="590" y="890" width="262" height="120" rx="8" class="lock"/><text x="721" y="924" text-anchor="middle" class="m">change freeze</text><text x="721" y="952" text-anchor="middle" class="s">a person sets it</text><text x="721" y="978" text-anchor="middle" class="s">this program cannot</text><text x="721" y="1000" text-anchor="middle" class="s">clear it</text>
+<rect x="865" y="890" width="295" height="120" rx="8" class="lock"/><text x="1012" y="924" text-anchor="middle" class="m">&amp; a person</text><text x="1012" y="952" text-anchor="middle" class="s">irreversible actions</text><text x="1012" y="978" text-anchor="middle" class="s">suspend here · a value</text><text x="1012" y="1000" text-anchor="middle" class="s">arrives, not authority</text>
+<text x="60" y="1042" class="c">no branch says "proceed because it is severe" — severity is why a person is paged, not why one is skipped</text>
+
+<line x1="40" y1="1064" x2="1160" y2="1064" class="band"/>
+<text x="50" y="1098" class="g">5 · MITIGATE · ONE SMALL PLAYBOOK PER CLASS, CHOSEN BY LOOKUP</text>
+<rect x="40" y="1112" width="172" height="72" rx="8" class="node"/><text x="126" y="1142" text-anchor="middle" class="s">DEPLOY</text><text x="126" y="1166" text-anchor="middle" class="s">roll back</text>
+<rect x="224" y="1112" width="172" height="72" rx="8" class="node"/><text x="310" y="1142" text-anchor="middle" class="s">CONFIG</text><text x="310" y="1166" text-anchor="middle" class="s">revert</text>
+<rect x="408" y="1112" width="172" height="72" rx="8" class="node"/><text x="494" y="1142" text-anchor="middle" class="s">CAPACITY</text><text x="494" y="1166" text-anchor="middle" class="s">scale out</text>
+<rect x="592" y="1112" width="172" height="72" rx="8" class="node"/><text x="678" y="1142" text-anchor="middle" class="s">DATA</text><text x="678" y="1166" text-anchor="middle" class="s">quarantine</text>
+<rect x="776" y="1112" width="172" height="72" rx="8" class="node"/><text x="862" y="1142" text-anchor="middle" class="s">DEPENDENCY</text><text x="862" y="1166" text-anchor="middle" class="s">shed load</text>
+<rect x="960" y="1112" width="200" height="72" rx="8" class="node"/><text x="1060" y="1142" text-anchor="middle" class="s">INFRA</text><text x="1060" y="1166" text-anchor="middle" class="s">fail over</text>
+<rect x="40" y="1198" width="1120" height="62" rx="8" class="free"/>
+<text x="60" y="1224" class="m">VERIFY</text><text x="220" y="1224" class="s">re-measure · recovered? improving? give up after three · improving buys one more turn at the SAME theory</text>
+<text x="220" y="1248" class="s">each turn re-reads from fresh evidence, because a mitigation changed the system being read</text>
+
+<line x1="40" y1="1284" x2="1160" y2="1284" class="band"/>
+<text x="50" y="1318" class="g">6 · WHAT THE INCIDENT LEAVES BEHIND</text>
+<rect x="40" y="1332" width="262" height="112" rx="8" class="free"/><text x="171" y="1364" text-anchor="middle" class="m">{ } forgotten</text><text x="171" y="1392" text-anchor="middle" class="s">three wrong readings</text><text x="171" y="1416" text-anchor="middle" class="s">and the deliberation</text><text x="171" y="1438" text-anchor="middle" class="s">that rejected them</text>
+<rect x="315" y="1332" width="262" height="112" rx="8" class="tint"/><text x="446" y="1364" text-anchor="middle" class="m">&lt;-&gt; kept</text><text x="446" y="1392" text-anchor="middle" class="s">why it rolled back</text><text x="446" y="1416" text-anchor="middle" class="s">at 04:12 — the run's</text><text x="446" y="1438" text-anchor="middle" class="s">reasoning, not a recap</text>
+<rect x="590" y="1332" width="262" height="112" rx="8" class="tint"/><text x="721" y="1364" text-anchor="middle" class="m">! durable</text><text x="721" y="1392" text-anchor="middle" class="s">one conditional the</text><text x="721" y="1416" text-anchor="middle" class="s">next incident can use,</text><text x="721" y="1438" text-anchor="middle" class="s">or nothing</text>
+<rect x="865" y="1332" width="295" height="112" rx="8" class="lock"/><text x="1012" y="1364" text-anchor="middle" class="m">&gt;&lt; rewrite</text><text x="1012" y="1392" text-anchor="middle" class="s">only after a slow response,</text><text x="1012" y="1416" text-anchor="middle" class="s">graded on a REHEARSAL</text><text x="1012" y="1438" text-anchor="middle" class="s">of past incidents</text>
+<path d="M1012 1332 Q1012 1290 900 1272" class="stop" marker-end="url(#r)"/>
+<text x="50" y="1486" class="c">the rehearsal is why production never grades a change: waiting for the next outage means the grading costs one</text>
+<text x="50" y="1516" class="s">a quiet turn costs 2 calls · a resolved incident about 31 · a rewrite about 10 · nothing here is unbounded except the watch</text>
+</svg>

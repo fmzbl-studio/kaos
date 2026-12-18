@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 840" role="img" aria-labelledby="title desc">
+  <title id="title">Why a product sums and a coproduct mins</title>
+  <desc id="desc">The same two branches, one costing three model calls and one costing a single call, priced twice: as a product where both branches are entered and the costs add, and as a coproduct where only one branch is entered and the floor takes the minimum.</desc>
+  <defs>
+    <marker id="arrg" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#9b6a00"/></marker>
+    <marker id="arrm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#a92a68"/></marker>
+    <marker id="arrn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#b8b0a4"/></marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#261c35" flood-opacity=".12"/></filter>
+    <style>
+      .bg{fill:#f6f1e7}.card{fill:#fffdf8;stroke:#d8cfc0;stroke-width:2}
+      .title{font:700 34px ui-serif,Georgia,serif;fill:#251d30}
+      .subtitle{font:500 16px system-ui,sans-serif;fill:#6d6475}
+      .tag{font:700 16px system-ui,sans-serif;fill:#a92a68}
+      .tagg{font:700 16px system-ui,sans-serif;fill:#9b6a00}
+      .obj{font:700 24px ui-serif,Georgia,serif;fill:#251d30}
+      .copy{font:500 14px system-ui,sans-serif;fill:#4c4455}
+      .mute{font:500 14px system-ui,sans-serif;fill:#6d6475}
+      .lbl{font:600 15px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#087e99}
+      .lblg{font:600 15px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#9b6a00}
+      .lblm{font:600 15px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#a92a68}
+      circle.node{fill:#fffdf8;stroke:#251d30;stroke-width:2.5}
+      circle.ghost{fill:#fffdf8;stroke:#b8b0a4;stroke-width:2.5;stroke-dasharray:7 5}
+    </style>
+  </defs>
+  <rect width="1440" height="840" class="bg"/>
+  <text x="720" y="56" text-anchor="middle" class="title">Why a product sums and a coproduct mins</text>
+  <text x="720" y="84" text-anchor="middle" class="subtitle">The same two branches, priced by what actually runs.</text>
+
+  <!-- PRODUCT -->
+  <g transform="translate(80 120)" filter="url(#shadow)">
+    <rect width="600" height="620" rx="18" class="card"/>
+    <text x="30" y="46" class="tagg">([m] a b)  —  PRODUCT</text>
+    <text x="30" y="76" class="copy">Both factors are entered. Neither can be skipped.</text>
+
+    <circle cx="300" cy="150" r="40" class="node"/><text x="300" y="159" text-anchor="middle" class="obj">m</text>
+    <circle cx="150" cy="300" r="38" class="node"/><text x="150" y="309" text-anchor="middle" class="obj">a</text>
+    <circle cx="450" cy="300" r="38" class="node"/><text x="450" y="309" text-anchor="middle" class="obj">b</text>
+    <circle cx="300" cy="450" r="38" class="node"/><text x="300" y="459" text-anchor="middle" class="obj">C</text>
+
+    <line x1="272" y1="180" x2="176" y2="272" stroke="#9b6a00" stroke-width="3.5" marker-end="url(#arrg)"/>
+    <line x1="328" y1="180" x2="424" y2="272" stroke="#9b6a00" stroke-width="3.5" marker-end="url(#arrg)"/>
+    <line x1="176" y1="328" x2="272" y2="420" stroke="#9b6a00" stroke-width="3.5" marker-end="url(#arrg)"/>
+    <line x1="424" y1="328" x2="328" y2="420" stroke="#9b6a00" stroke-width="3.5" marker-end="url(#arrg)"/>
+
+    <text x="150" y="362" text-anchor="middle" class="lblg">3 calls</text>
+    <text x="450" y="362" text-anchor="middle" class="lblg">1 call</text>
+
+    <text x="30" y="518" class="copy">Nothing decides between a and b — the mediator needs</text>
+    <text x="30" y="540" class="copy">both answers, so both prices are certain to be paid.</text>
+
+    <rect x="30" y="556" width="540" height="50" rx="10" fill="#f0e3d0" stroke="#9b6a00" stroke-width="1.5"/>
+    <text x="300" y="588" text-anchor="middle" class="lblg" font-size="18">floor = 3 + 1 = 4</text>
+  </g>
+
+  <!-- COPRODUCT -->
+  <g transform="translate(760 120)" filter="url(#shadow)">
+    <rect width="600" height="620" rx="18" class="card"/>
+    <text x="30" y="46" class="tag">(% c a b)  —  COPRODUCT</text>
+    <text x="30" y="76" class="copy">Exactly one case is entered. The other may never run.</text>
+
+    <circle cx="300" cy="150" r="40" class="node"/><text x="300" y="159" text-anchor="middle" class="obj">c</text>
+    <circle cx="150" cy="300" r="38" class="ghost"/><text x="150" y="309" text-anchor="middle" class="obj" fill="#8d8578">a</text>
+    <circle cx="450" cy="300" r="38" class="node"/><text x="450" y="309" text-anchor="middle" class="obj">b</text>
+    <circle cx="300" cy="450" r="38" class="node"/><text x="300" y="459" text-anchor="middle" class="obj">C</text>
+
+    <line x1="272" y1="180" x2="176" y2="272" stroke="#b8b0a4" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#arrn)"/>
+    <line x1="328" y1="180" x2="424" y2="272" stroke="#a92a68" stroke-width="3.5" marker-end="url(#arrm)"/>
+    <line x1="176" y1="328" x2="272" y2="420" stroke="#b8b0a4" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#arrn)"/>
+    <line x1="424" y1="328" x2="328" y2="420" stroke="#a92a68" stroke-width="3.5" marker-end="url(#arrm)"/>
+
+    <text x="150" y="362" text-anchor="middle" class="mute" font-size="14">3 calls (may never run)</text>
+    <text x="450" y="362" text-anchor="middle" class="lblm">1 call</text>
+
+    <text x="30" y="518" class="copy">The condition picks one case. Only the cheaper branch</text>
+    <text x="30" y="540" class="copy">is guaranteed; the other may never be entered at all.</text>
+
+    <rect x="30" y="556" width="540" height="50" rx="10" fill="#f4e2ea" stroke="#a92a68" stroke-width="1.5"/>
+    <text x="300" y="588" text-anchor="middle" class="lblm" font-size="18">floor = 1 + min(3, 1) = 2</text>
+  </g>
+
+  <text x="720" y="790" text-anchor="middle" class="copy">The floor counts only what the program cannot avoid spending — so a lazy branch is never charged for.</text>
+</svg>

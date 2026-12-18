@@ -1,0 +1,220 @@
+; std/sample — reading a set of numbers, once you have them.
+;
+; std/measure builds the ladder and the gates; this is what you do with a
+; COLLECTION of quantities rather than one. Means, spreads, distances from a
+; centre, and the proportions a report is written around.
+;
+; Everything here is FREE. The plane fires nothing, so a run can describe its
+; own numbers — how many findings, how far apart the estimates, what share of
+; the budget went where — without paying a call to have them described, and
+; without asking a model to do arithmetic it is unreliable at.
+;
+; ── Why nothing here is variadic ────────────────────────────────────────────
+;
+; A macro's arity is fixed. A MEDIATOR's is not: `([sum] a b c)` and
+; `([count] a b c)` take as many branches as you write. So the n-ary half of
+; every statistic belongs at the CALL SITE, where the mediator is, and the
+; macros here take quantities that are already folded:
+;
+;   (std-mean ([sum] 2 4 9) ([count] 2 4 9))        ; 5
+;
+; The alternative — `std-mean-of-two`, `-three`, `-five` — is how the library
+; ended up with twelve arity-locked names in seven families, and this module
+; deliberately does not add more. When lists become values the fold and the
+; count will take one argument each and nothing here will have to change,
+; because none of these macros ever knew how many there were.
+;
+; ── What is NOT here, and why ───────────────────────────────────────────────
+;
+; Variance and standard deviation. Both need each element SQUARED before
+; summing, and `+` frames — it shifts every quantity in its scope by one
+; amount, which is a translation, not an arbitrary function. Centring a sample
+; is expressible; squaring each deviation is not. Write it out for a known
+; sample size or wait for lists; no macro here pretends to cover it.
+; Context integration: std-context-mean-charge.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/measure)
+
+  ; ── the objects ─────────────────────────────────────────────────────────
+  ;
+  ; Quantities, all the way down. `Quantities` is std/measure's own pair of
+  ; them, reused here; `Three` names the triple the three-argument shapes
+  ; below take.
+  (_ Three ([Triple] Number Number Number))
+
+  ; ── centre ──────────────────────────────────────────────────────────────
+
+  ; (std-mean total size) — the arithmetic mean.
+  ;
+  ;   total   the sum of the sample. Fold it at the call site.
+  ;   size    how many there were — `([count] …)` over the same branches.
+  ;
+  ; Exact, because the plane is rational: the mean of 1 and 2 is `3/2`, not
+  ; `1.5` rounded to something a reader has to trust. Ask for a coarser grid
+  ; with std-coarse when a report needs a plainer figure.
+  ;
+  ; Example:
+  ;   (std-mean |([sum] 2 4 9)| |([count] 2 4 9)|)      ; 5
+  ;
+  ; Cost: nothing.
+  (_ std-mean Quantities Number)
+  (~ std-mean (total size) '(std-divide ,total ,size))
+
+  ; (std-midpoint low high) — halfway between two quantities.
+  ;
+  ; The centre a range has, as opposed to the centre its contents have. Useful
+  ; where only the bounds are known — a budget, an estimate given as a span.
+  ;
+  ; Cost: nothing.
+  (_ std-midpoint Quantities Number)
+  (~ std-midpoint (low high) '(std-divide |($ ,low ,high)| 2))
+
+  ; ── spread ──────────────────────────────────────────────────────────────
+
+  ; (std-spread low high) — how wide the range is.
+  ;
+  ; Unsigned, so the arguments may arrive either way round.
+  ;
+  ; Cost: nothing.
+  (_ std-spread Quantities Number)
+  (~ std-spread (low high) '(std-gap ,low ,high))
+
+  ; (std-deviation value centre) — how far one quantity sits from a centre.
+  ;
+  ;   value    the observation.
+  ;   centre   what it is measured from — usually a std-mean.
+  ;
+  ; The per-element half of a variance, which is as far as framing reaches.
+  ;
+  ; Cost: nothing.
+  (_ std-deviation Quantities Number)
+  (~ std-deviation (value centre) '(std-gap ,value ,centre))
+
+  ; (std-typical-gap total size) — the mean distance from a centre, for a
+  ; sample whose deviations are already summed.
+  ;
+  ;   total   the sum of the deviations — fold std-deviation at the call site.
+  ;   size    how many.
+  ;
+  ; Mean absolute deviation rather than standard deviation, because this plane
+  ; can average distances and cannot square them. It is also the more honest
+  ; figure to hand a model: it is in the units of the observations rather than
+  ; their squares.
+  ;
+  ; The centre is not a parameter because the arithmetic does not use it — but
+  ; a spread reported without saying what it is a spread AROUND is a number
+  ; nobody can check, so state it wherever the figure is written.
+  ;
+  ; Cost: nothing.
+  (_ std-typical-gap Quantities Number)
+  (~ std-typical-gap (total size) '(std-divide ,total ,size))
+
+  ; ── proportion ──────────────────────────────────────────────────────────
+
+  ; (std-portion part whole) — what fraction of the whole this is.
+  ;
+  ; Exact. `(std-portion 1 3)` is `1/3`, and three of them assemble back to `1`,
+  ; which is the property a budget split has to have and a float does not.
+  ;
+  ; (Named `portion` because std/correspondence already has a `std-share` that
+  ; shares a SUBJECT across three judges. Two modules defining one name shadow
+  ; silently, and the only thing that catches it is the loader reporting a
+  ; count that quietly disagrees with the source.)
+  ;
+  ; Cost: nothing.
+  (_ std-portion Quantities Number)
+  (~ std-portion (part whole) '(std-divide ,part ,whole))
+
+  ; (std-scaled value low high) — where `value` sits in a range, as 0 to 1.
+  ;
+  ; Normalisation, so quantities measured in different units can be compared
+  ; or gated on one threshold. Below `low` it goes negative and above `high`
+  ; past one; that is information, and clamping would hide it.
+  ;
+  ; Example:
+  ;   (std-scaled 7 5 9)                    ; 1/2
+  ;
+  ; Cost: nothing.
+  (_ std-scaled Three Number)
+  (~ std-scaled (value low high)
+    '(std-divide |($ ,value (^ ,low))| |($ ,high (^ ,low))|))
+
+  ; (std-percent part whole) — the share as hundredths.
+  ;
+  ; For writing into a prompt, where `1/3` reads worse than `33`. Rounded to a
+  ; whole number on purpose: a percentage carried to twelve figures claims a
+  ; precision the sample does not have.
+  ;
+  ; Example:
+  ;   ($ we-covered (std-percent 1 3) percent)          ; 33
+  ;
+  ; Cost: nothing.
+  (_ std-percent Quantities Number)
+  (~ std-percent (part whole)
+    '(std-coarse |([product] 100 ,part ([reciprocal] ,whole))| 1))
+
+  ; ── gates over a sample ─────────────────────────────────────────────────
+
+  ; (std-within value centre tolerance) — is it close enough? 0 or 1.
+  ;
+  ;   value       the observation.
+  ;   centre      what it should be near.
+  ;   tolerance   how far off is still acceptable.
+  ;
+  ; The gate a comparison against a single threshold cannot express: not above
+  ; or below, but NEAR. Answers the 0/1 protocol `%` already reads.
+  ;
+  ; Example:
+  ;   (% (std-within measured 100 5) (accept-it) (investigate-it))
+  ;
+  ; Cost: nothing.
+  (_ std-within Three Number)
+  (~ std-within (value centre tolerance)
+    '(std-at-least |($ ,tolerance (^ (std-gap ,value ,centre)))| 0))
+
+  ; (std-nearer value a b) — is `value` closer to `a` than to `b`? 0 or 1.
+  ;
+  ; Classification by proximity, free and deterministic. A tie answers 0, so
+  ; the branch taken on an exact tie is the same every run.
+  ;
+  ; Cost: nothing.
+  (_ std-nearer Three Number)
+  (~ std-nearer (value a b)
+    '(std-under (std-gap ,value ,a) (std-gap ,value ,b)))
+
+  ; (std-enough-agreed size floor known unknown) — branch on how many agreed.
+  ;
+  ;   size      how many said the same thing. Count at the call site.
+  ;   floor     how many count as agreement.
+  ;   known     complete expression run at or above the threshold.
+  ;   unknown   complete expression run below it.
+  ;
+  ; std/committee asks a model whether a panel agreed and pays a call for the
+  ; answer. Where the branches can be counted rather than judged, this settles
+  ; it for nothing — and asks the question a run actually has, which is whether
+  ; ENOUGH agreed rather than whether any did.
+  ;
+  ; (std/canon's `std-agreed` is a different question — whether two specific
+  ; answers match, judged. This one counts.)
+  ;
+  ; Cost: exactly one branch.
+  (_ std-enough-agreed ([Agreed] Number Number (? A) (? A)) (? A))
+  (~ std-enough-agreed (size floor known unknown)
+    '(% (std-at-least ,size ,floor) ,known ,unknown))
+  ; (std-context-mean-charge scope) — Mean total charge per selected node. Empty scope is an explicit division-by-zero diagnostic.
+  ;
+  ;   scope   bound tree, pure selection expression, or pure selection macro.
+  ;
+  ; Example:
+  ;   (std-context-mean-charge scope)
+  ; Cost: nothing; zero model calls.
+  (_ std-context-mean-charge ContextTree Number * 0)
+  (~ std-context-mean-charge (scope)
+    '|([product]
+      ([context-charge]
+        ,scope)
+      ([reciprocal]
+        ([context-count]
+          ,scope)))|)
+)

@@ -1,0 +1,391 @@
+; std/grimoire — turning a wish into a spell you keep.
+;
+; The replacement for `std/genesis`, and the difference is one word: KEPT.
+;
+; Genesis drafted a program that answered one wish, showed it to the person,
+; ran it, and remembered a SENTENCE about it — "the shape that was accepted was
+; — …". The next wish was drafted from that sentence, so every wish paid full
+; price for its own program forever. A generator that never keeps what it makes
+; is a generator you pay for twice: once to write, once to run, every time.
+;
+; Three changes, and the rest of the module is their consequence.
+;
+; ── 1. A spell is a macro, not a program ──────────────────────────────────
+;
+; A program answers the wish in front of it. A macro answers a FAMILY of
+; wishes, and the parameters are exactly what differs between two of them. So
+; the draft is `(~ name (params) body)` plus one call, and the call is what
+; answers today's wish. Tomorrow's caller writes the call and skips the
+; drafting entirely.
+;
+; That is the whole amortisation, and it is why this module exists.
+;
+; ── 2. A draft carries its own price ──────────────────────────────────────
+;
+; The language's central claim is that a program's cost is readable off the
+; page, and every macro in this library states its cost at the definition
+; because a rule that lives only in prose is a rule that rots. A GENERATED
+; macro is held to the same rule: the draft opens with a comment naming what it
+; is for and what one call spends, in firings.
+;
+; So the person is not approving a shape. They are approving a price. That is
+; the difference between a generator a professional will use twice and one they
+; try once.
+;
+; ── 3. The book holds source, not a description of source ─────────────────
+;
+; `!` inside `{ }` joins the imaginary plane, and every later space reads that
+; plane — genesis's own trick, and the good part of it. What crossed was a
+; sentence. What crosses here is the SPELL: the macro that was accepted, whole.
+; A later draft is handed a working macro for a wish of this kind and adapts
+; it, which is cheaper than composing and better than composing, because a
+; shape that survived a person's reading once is evidence and a sentence about
+; it is not.
+;
+; ── what this module cannot do ────────────────────────────────────────────
+;
+; It cannot write a file. `std-cast` runs an approved draft by handing it to
+; `><`, which is the language's one earned path from text to structure and
+; costs a firing — a model is asked to return the source unchanged and then it
+; is parsed and run. That call is real and so is its hazard: a mind asked to
+; echo can edit. A host that saves the approved draft as a sigil instead skips
+; the call and the hazard both, because `(# name)` imports at no cost at all.
+; When there is a host seam for keeping, that is the better ending, and this
+; module is written so it drops in: `std-scribe` stops with the source in hand.
+;
+; Phrasal module: the drafting instruction is protocol, changelogged as one.
+; Everything else here is structure.
+; Context integration: std-draft-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  (# std/canon)
+  (# std/imaginary)
+
+  ; (std-wish) — what the person wants built.
+  ;
+  ; A bare obtain, which is the language's await: the host blocks in its input
+  ; seam until an answer arrives. Nothing fires, so an unanswered wish costs
+  ; nothing at all.
+  ;
+  ; Cost: nothing.
+  ;
+  ; Example:
+  ;   (std-draft (std-wish))
+  (_ std-wish (? A) Wish)
+  (~ std-wish () '(&))
+
+  ; (std-lore wish) — what the book already holds for a wish of this kind.
+  ;
+  ;   wish   the thing being built. A recall topic, interpolated, never fired.
+  ;
+  ; Free, because `?` reads the record and fires nothing. Empty on the first
+  ; wish of a session and on any wish unlike the ones before it, which is the
+  ; honest answer — a book with nothing in it should say so rather than offer
+  ; the nearest unrelated spell.
+  ;
+  ; Cost: nothing.
+  ;
+  ; Example:
+  ;   (std-lore "review a pull request")
+  (_ std-lore Wish Spell)
+  (~ std-lore (wish) '(? spell ,wish))
+
+  ; (std-keep-spell draft) — put a spell in the book.
+  ;
+  ;   draft   the accepted source, kept whole and unlabelled. Already a VALUE
+  ;           — a bound name, as `std-scribe` hands it over. `!` marks an
+  ;           answer rather than making one, so an unrun expression spliced
+  ;           here would be run to have its answer marked.
+  ;
+  ; A dream, so it outlives the space it was made in and reaches every later
+  ; draft. The source is kept entire and not summarised: a summary of a program
+  ; is not a program, and the next draft wants something it can adapt.
+  ;
+  ; Unlabelled because a label costs a call. `($ "spell for " wish …)` reads
+  ; like string building and is not — `$` joins its operands and FIRES the
+  ; result as one prompt, so filing the spell under its wish would have sent
+  ; the whole source to a model to have a title glued on. `!` over the bound
+  ; draft fires nothing, and recall is topical anyway: `std-lore` finds a spell
+  ; by what its own prompts are about, which is the same honest promise
+  ; `std-memo` makes — a hit means the record holds something substantive on
+  ; the subject, never that it was filed under a key.
+  ;
+  ; Cost: nothing. `!` marks an answer; it does not make one.
+  ;
+  ; Named `std-keep-spell` and not `std-keep`: std/memory already owns the
+  ; plain name for keeping a finding, and a module loaded later silently
+  ; shadowed this one — so for as long as both existed, THIS macro was
+  ; unreachable through `(# std)` and every call to it got std/memory's
+  ; two-parameter macro instead. Nothing caught it until the type checker
+  ; began proving argument counts.
+  ;
+  ; Example:
+  ;   (std-keep-spell settled)
+  (_ std-keep-spell Spell Spell)
+  (~ std-keep-spell (draft) '(! ,draft))
+
+  ; (std-draft wish) — write a macro for this wish, as text nobody has run.
+  ;
+  ;   wish   what to build. Interpolated into the instruction, never fired.
+  ;
+  ; The one phrasal macro here, and the only place a wording is fixed. It is
+  ; text and not `><` on purpose: `(>< …)` writes and runs in one act, and a
+  ; draft nobody has read is exactly what must not run. The gap between writing
+  ; and running is what this module is for.
+  ;
+  ; The instruction asks for a MACRO and a call rather than a program, asks for
+  ; the price at the top, and — unlike the composition instruction it replaces
+  ; — does not mandate a mediator. A shape that spends four calls answering a
+  ; one-call question is a worse program, not a safer one, and a generator told
+  ; otherwise makes every wish expensive.
+  ;
+  ; Cost: one firing.
+  ;
+  ; Example:
+  ;   (std-draft "review a pull request for security problems")
+  (_ std-draft Wish Spell * 1)
+  (~ std-draft (wish)
+    '($ "Write one Rebis MACRO for this, and one call to it:\n\n" ,wish
+        "\n\nA spell that already worked for a wish of this kind, if any — "
+        "adapt it rather than starting over:\n" (std-lore ,wish)
+        "\n\nRebis authoring forms (see the reference for the full grammar):\n"
+        "  \"text\"          one model call; the text is the prompt\n"
+        "  ($ a b)         join into one string and fire it once\n"
+        "  (-> a b)        run a, then run b on a's answer\n"
+        "  ([m] a b)       run a and b independently, then m over both\n"
+        "  (% c yes no)    c answers 0 or 1; only the chosen branch runs\n"
+        "  (= n a body)    run a once, name its answer, run body\n"
+        "  (+ ctx body)    prefix ctx to every prompt inside body\n"
+        "  (? topic)       recall the record; fires nothing\n"
+        "  ?< q <r>>       select charged context trees; q/r are pure data\n"
+        "                 nest refinements; (children)/(parent) navigate\n"
+        "                 (origin label), (span a b), (charge a b), (take n) filter\n"
+        "                 (within tree) requires a bound tree; = and -> preserve trees; $ renders bounded excerpts\n"
+        "                 std/archive captures scope; std/retrieve limits matches\n"
+        "                 std/provenance separates roles; std/investigate passes trees to workers\n"
+        "                 std/measure reads exact context-count/tokens/charge, without model calls\n"
+        "  (?~ topic)      legacy context excerpts; fires nothing\n"
+        "  (! a)           keep a's answer beyond the run\n"
+        "  (&)             ask the person; fires nothing\n"
+        "  { a }           run a; only its result becomes evidence (archive persists)\n"
+        "  (# module)      import another module's macros\n"
+        "  (~ f (x) body)  define a macro; (f arg) calls it\n"
+        "  (_ N T)        type alias; (_ f A B) declares a macro contract\n"
+        "  (? A)          type variable in type position; (.. (* Tag A) ...) is a sum\n"
+        "  0 / 1          empty / unit type; budgets are unsigned integers or *\n"
+        "  (__ T term)    closed pure categorical term; no model or host calls inside\n"
+        "                 .: functions, .:: application, .< projection, .> injection, .. exhaustive cases\n"
+        "                 (__ T left right proof) checks an equality certificate\n"
+        "                 type operators are ASCII symbols; identifiers are not keywords\n"
+        "                 = carries the bound value's inferred type; ! retains a result\n"
+        "                 model contracts assume meaning; pure equations cannot rearrange effects\n"
+        "                 use kaos rebis check for strict offline import/type validation\n"
+        "\nReturn exactly three things, source only, no fence and no prose:\n"
+        "  1. a `;` comment naming what the spell is for, and what ONE call "
+        "costs in firings\n"
+        "  2. one `(~ name (params) body)`. The parameters are what CHANGES "
+        "between two uses of this shape — the file, the ticket, the branch — "
+        "so the next person calls it instead of asking for it again. A macro "
+        "with no parameters is a program wearing a name and is worth nothing "
+        "tomorrow.\n"
+        "  3. one call to that macro that answers the wish above.\n"
+        "\nA quoted string in executable position is a PROMPT sent to a model: an instruction "
+        "that PRODUCES the answer, never the answer itself. For a wish of "
+        "\"greet me\" the body is \"Greet the person warmly.\", not "
+        "\"Hello!\" — the second fires your greeting AT a model.\n"
+        "\nMatch the shape to the work. A mediator earns its extra calls when "
+        "two readings can honestly disagree, and a chain earns its stages when "
+        "each needs the last one's answer. One prompt is the right program for "
+        "one question. Say what it costs and let the person decide.\n"
+        "\nUse (&) wherever only the person can say. Use { } around work whose "
+        "transcript should not become evidence, and ! around the one finding "
+        "that should outlive the run."))
+
+  ; (std-revise draft note) — the draft again, with what the person said.
+  ;
+  ;   draft   the source as it stands, interpolated whole.
+  ;   note    what they want different. Interpolated, never fired.
+  ;
+  ; Cost: one firing.
+  ;
+  ; Example:
+  ;   (std-revise the-draft "make the ticket id a parameter")
+  (_ std-revise ([Revision] Spell Note) Spell * 1)
+  (~ std-revise (draft note)
+    '($ "Here is a Rebis spell:\n\n" ,draft
+        "\n\nThe person who asked for it says:\n\n" ,note
+        "\n\nReturn the corrected spell — the comment, the macro and the call. "
+        "Source only, no prose. Keep the cost comment true to what you changed."))
+
+  ; (std-approve draft) — the person's yes or no on this draft.
+  ;
+  ;   draft   the source they are being shown, interpolated into the question.
+  ;
+  ; The seam blocks until they answer, and the protocol reads that answer as
+  ; exactly 0 or 1 so `%` can gate on it without a special case.
+  ;
+  ; Cost: one firing, for the protocol that reads the person's answer. The
+  ; obtain itself is free.
+  ;
+  ; Example:
+  ;   (% (std-approve the-draft) the-draft (std-revise the-draft (&)))
+  (_ std-approve Spell Verdict)
+  (~ std-approve (draft)
+    '(= said (&) (std-binary ($ ,draft "\n\nThe person said: " said))))
+
+  ; (std-settle wish draft) — read, correct, read again, until it is right.
+  ;
+  ;   wish    what is being built, carried for a correction that starts over.
+  ;   draft   the source as it stands.
+  ;
+  ; Approval ends it and hands the source on; anything else is a note, and a
+  ; note is a revision. Recursion through `%`, which is how iteration is
+  ; written here.
+  ;
+  ; Every draft is BOUND before it is used, and that is not tidiness. `,draft`
+  ; splices the expression rather than its answer, so a revision passed along
+  ; unbound is re-run by the next approval — the person is then asked about one
+  ; draft and what they approve is a second, differently generated one. Bound,
+  ; the thing they said yes to is the thing that comes back.
+  ;
+  ; Cost: per turn, one firing to judge and one to revise.
+  ;
+  ; Example:
+  ;   (std-settle the-wish (std-draft the-wish))
+  (~ std-settle (wish draft)
+    '(% (std-approve ,draft)
+        ,draft
+        (= note (&)
+           (= next (std-revise ,draft note)
+              (std-settle ,wish next)))))
+
+  ; (std-cast draft) — run an approved spell.
+  ;
+  ;   draft   the source the person accepted, handed to `><` whole.
+  ;
+  ; The one place anything generated here is run. `><` is the language's only
+  ; earned path from text to structure — it fires, parses the answer, and runs
+  ; it — so the crossing is visible on the page and costs a call, which is the
+  ; stronger and more honest rule than pretending text can become a program for
+  ; free.
+  ;
+  ; The hazard is worth stating: a mind asked to echo can edit. A host that
+  ; keeps the approved source as a sigil runs it with `(# name)` for nothing
+  ; and never takes this risk; `std-scribe` is the ending for that host.
+  ;
+  ; Cost: one firing to return the source, plus whatever the spell itself
+  ; spends — which its own comment states.
+  ;
+  ; Example:
+  ;   (std-cast (std-settle the-wish (std-draft the-wish)))
+  (_ std-cast Spell (? A))
+  (~ std-cast (draft)
+    '(>< "Return exactly this Rebis source, unchanged and with nothing added:"
+         "\n\n" ,draft))
+
+  ; (std-scribe wish) — draft it, settle it, keep it, and stop.
+  ;
+  ;   wish   what to build.
+  ;
+  ; The professional's ending: the answer is source a person approved, and
+  ; running it is a separate decision made somewhere else — a Run button, a
+  ; review, a second pair of eyes, a commit. A host that offers casting as a
+  ; choice rather than a consequence calls this one.
+  ;
+  ; Inside a space, so the drafting and every correction are forgotten. What
+  ; crosses out is the settled source; what survives beyond is the spell, on
+  ; the plane, for the next wish of its kind.
+  ;
+  ; Cost: one firing to draft, two per correction, and one for each approval
+  ; read. Keeping is free.
+  ;
+  ; Example:
+  ;   (std-scribe "review a pull request for security problems")
+  ; The first draft is BOUND before it is settled, and that is not tidiness.
+  ; `,draft` splices the expression rather than its answer, so a draft handed
+  ; to `std-settle` unbound is written once for the person to approve and then
+  ; written AGAIN, differently, when approval selects it — they say yes to one
+  ; program and receive another. Bound, the thing they approved is the thing
+  ; that comes back.
+  (_ std-scribe Wish Spell)
+  (~ std-scribe (wish)
+    '(std-imagined
+       (= first (std-draft ,wish)
+          (= settled (std-settle ,wish first)
+             ((std-keep-spell settled) settled)))))
+
+  ; (std-spell wish) — the whole thing: draft, settle, keep, run.
+  ;
+  ;   wish   what to build.
+  ;
+  ; The simple path, and the one a person who has not read this module should
+  ; reach for. Everything above is here so that this line is short, and so that
+  ; anyone who wants a different ending can assemble one out of the same parts.
+  ;
+  ; It does not loop. Genesis asked, built, ran, and began again forever, which
+  ; is a session rather than a call and made every host that wanted one answer
+  ; write its own exit. One wish, one spell, one answer; a host that wants a
+  ; session calls it again.
+  ;
+  ; Cost: `std-scribe`, plus `std-cast` — one firing to hand the source over,
+  ; plus whatever the spell's own comment says it spends.
+  ;
+  ; Example:
+  ;   (std-spell (std-wish))
+  ; The scribed source is BOUND before it is cast, and this is the third place
+  ; in this module the same rule bites. `><` INTERPOLATES its operands rather
+  ; than running them, so `(std-cast (std-scribe ,wish))` splices an unrun
+  ; expression into the crossing: nothing is drafted, nobody is asked, and the
+  ; generator is handed the text of a macro call to parse. Bound, `std-cast`
+  ; receives the settled source, which is the only thing it was ever for.
+  (_ std-spell Wish (? A))
+  (~ std-spell (wish)
+    '(= settled (std-scribe ,wish) (std-cast settled)))
+
+  ; (std-session) — ask, build, cast, and go again, for as long as they stay.
+  ;
+  ; The loop, and it is deliberately NOT inside `std-spell`. A macro that never
+  ; returns cannot be embedded: genesis looped forever inside its own entry
+  ; point, so every host that wanted one answer had to write its own way out.
+  ; One wish per call, and the session is a macro of its own that a host opts
+  ; into.
+  ;
+  ; Each turn is drafted knowing the ones before it, and that needs nothing
+  ; added here. A cast's answer is made OUTSIDE the space `std-scribe` works
+  ; in, so it enters the record; the spell is kept on the plane by `!`. Both
+  ; are what `std-lore` reads. The conversation is the record, which is the
+  ; language's own answer to where context lives — there is no second store to
+  ; keep in step with this one, and nothing here holds state that stopping the
+  ; run would lose.
+  ;
+  ; Cost: per turn, `std-spell`. It ends when the person ends it: there is no
+  ; measurement here that could honestly say `done`, and inventing one would
+  ; only teach the loop to satisfy it. The expansion ceiling stops a runaway,
+  ; and in auto that ceiling climbs the Fibonacci ladder rather than sitting
+  ; flat — so a long session is given room instead of a wall.
+  ;
+  ; Example:
+  ;   (std-session)
+  ; The wish is bound for the same reason: spliced, it would be re-obtained
+  ; wherever `std-spell` writes it, and the person would be asked twice for one
+  ; turn.
+  (~ std-session ()
+    '(= wish (std-wish) (-> (std-spell wish) (std-session))))
+  ; (std-draft-context scope query wish) — Draft a spell with bounded archived context in its prompt; does not cast it.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   wish   caller text or prompt composition; interpolated by the enclosing operation.
+  ;
+  ; Example:
+  ;   (std-draft-context scope query wish)
+  ; Cost: One drafting call.
+  (~ std-draft-context (scope query wish)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (+ selected (
+      std-draft
+      ,wish))))
+)

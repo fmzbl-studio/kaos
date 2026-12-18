@@ -1,0 +1,31 @@
+; theatron/court — this project's own vocabulary, built on the Pleroma.
+(
+  (# pleroma)
+
+  ; (court name objective) — an Archon with a Builder and a Reviewer, yoked.
+  (_ court ([Court] Name Text) Archon)
+  (~ court (name objective)
+    (in-archon (enthrone name objective)
+      ((emanate "Builder" objective)
+       (emanate "Reviewer" "Review every change the Builder makes against the Fate in force.")
+       (yoke "Builder" "Reviewer"))))
+
+  ; (exhibit name objective) — a court that makes and breaks its own work:
+  ; Seer finds what to show, Maker plans it, Critic tries to break it.
+  (_ exhibit ([Show] Name Text) Archon)
+  (~ exhibit (name objective)
+    (in-archon (enthrone name objective)
+      ((emanate "Seer" "Find what in the framework is worth showing next: the smallest rite not yet shown, written down.")
+       (emanate "Maker" "Turn the Seer's pick into a mystery, plan it, and report the planned rites before anything is cast.")
+       (emanate "Critic" "Try to break the Maker's plan: wrong arities, bad types, missing evidence. Answer with the exact failure, or a clean pass.")
+       (yoke "Seer" "Maker")
+       (yoke "Maker" "Critic"))))
+
+  ; (warden name every charge) — a one-Angel Archon that watches itself:
+  ; the Angel's whole work is the charge, repeated on a quiet interval.
+  (_ warden ([Ward] Name Seconds Text) Archon)
+  (~ warden (name every charge)
+    (in-archon (enthrone name charge)
+      (= w (emanate "Warden" charge)
+        (set-watch w every charge))))
+)

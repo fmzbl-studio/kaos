@@ -1,0 +1,86 @@
+; std/spread — verified best-of-k.
+;
+; The same working fired k ways and collapsed by a judge. Under the parallel
+; evaluator the k branches run concurrently, and with a SYMBOL judge the whole
+; shape is promptless: k model calls for the attempts, zero for the judging,
+; because the calculus decides which attempt closes best onto the judge's
+; tokens.
+;
+; That is the cheapest selection pressure the language offers, and it is why
+; std/tournament and std/evolve are both written on top of it.
+;
+; Arity family rather than a numeral — the language has no arithmetic, so each
+; width is written out. Larger tiers only on demonstrated need.
+;
+; Structural module: no prompt text — the working and the judge are caller
+; parameters.
+; Context integration: std-best-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-best-of-two judge work) — two attempts, best one kept.
+  ;
+  ;   judge   mediator over the attempts. A symbol keeps the selection
+  ;           promptless; a prompt or program judge costs one extra call.
+  ;   work    the working to attempt. Spliced once per branch, so every branch
+  ;           is an independent attempt at the SAME working — not two different
+  ;           workings, which is std/flow's std-fan.
+  ;
+  ; Cost: `work` fires twice, plus the mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-best-of-two verified-plan draft-the-migration)
+  (_ std-best-of-two ([Spread] (? J) (? A)) (? A))
+  (~ std-best-of-two (judge work) '([,judge] ,work ,work))
+
+  ; (std-best-of-three judge work) — three attempts, best one kept.
+  ;
+  ;   judge   mediator over the attempts; symbol for promptless selection.
+  ;   work    the working to attempt, spliced once per branch.
+  ;
+  ; The usual default. Two attempts can only disagree; three can outvote.
+  ;
+  ; Cost: `work` fires three times, plus the mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-best-of-three verified-plan draft-the-migration)
+  (_ std-best-of-three ([Spread] (? J) (? A)) (? A))
+  (~ std-best-of-three (judge work) '([,judge] ,work ,work ,work))
+
+  ; (std-best-of-five judge work) — five attempts, best one kept.
+  ;
+  ;   judge   mediator over the attempts; symbol for promptless selection.
+  ;   work    the working to attempt, spliced once per branch.
+  ;
+  ; Reach for it when the working is cheap and its variance is high; prefer
+  ; std/tournament's bracket when the judge is a prompt, since a bracket pays
+  ; for mediations in pairs rather than judging five answers at once.
+  ;
+  ; Cost: `work` fires five times, plus the mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-best-of-five verified-plan draft-the-migration)
+  (_ std-best-of-five ([Spread] (? J) (? A)) (? A))
+  (~ std-best-of-five (judge work) '([,judge] ,work ,work ,work ,work ,work))
+
+  ; (std-best-context scope query judge worker) — Run three independent attempts over one immutable selection.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   judge   mediator expression; a symbol judges locally, an executable mediator may call models.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;
+  ; Example:
+  ;   (std-best-context scope query judge worker)
+  ; Cost: Three worker invocations, plus judge mediation.
+  (~ std-best-context (scope query judge worker)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      std-best-of-three
+      ,judge
+      (
+        ,worker
+        selected))))
+)

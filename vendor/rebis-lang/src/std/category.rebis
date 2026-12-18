@@ -1,0 +1,165 @@
+; std/category — naming Rebis's own categorical structure, and the small
+; remainder category theory suggests that nothing else in std already
+; provides.
+;
+; Most of what a category needs is already elsewhere, under names chosen
+; before the vocabulary was:
+;
+;   std-compose (std/flow)     composes two workers the way morphisms
+;                               compose under application.
+;   std-fan,
+;   std-fan-three (std/flow)   [] used as a categorical product's
+;                               introduction — isolated branches converged
+;                               by a judge.
+;   std-twice (std/flow)       a morphism composed with itself.
+;   ->, <-                     Rebis's own arrows — proven an associative
+;                               category with (.) as identity in
+;                               docs/ALGEBRA.md. <- is that category read
+;                               in Rebis^op: (<- a b) is (-> b a) exactly.
+;
+; This module does not re-define any of them; see docs/CATEGORY.md for the
+; proofs and the full account of what a category means for this language.
+; What it adds: ^ and <- named explicitly for a reader arriving from the
+; vocabulary rather than the source; std-gather-two/three, the free product
+; introduction; std-case, naming % as the coproduct's dual elimination form,
+; now that `category::typecheck` actually enforces agreement between its two
+; cases; and std-bimap, a product's functor action — mapping a DIFFERENT
+; morphism over each factor, the one shape neither std-gather nor std/flow's
+; judge-based std-fan already covers.
+;
+; Structural module: no prompt text of its own.
+; Context integration: std-context-join.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  ; (std-dagger work) — ^, named: the involutive dual of work's syntax.
+  ;
+  ;   work   any expression. Its dual is (^ work) — ^(^(work)) = work for
+  ;          every work (docs/ALGEBRA.md).
+  ;
+  ; A dagger category is a category equipped with a contravariant,
+  ; involutive functor over its morphisms; ^ already is one
+  ; (docs/CATEGORY.md). This wrapper changes nothing about ^ — it exists so
+  ; a program built from category vocabulary can read std-dagger without
+  ; assuming the reader already knows ^ is the same thing.
+  ;
+  ; Cost: whatever work costs; ^ itself fires nothing.
+  ;
+  ; Example:
+  ;   (std-dagger (-> gather-evidence write-the-verdict))
+  (~ std-dagger (work) '(^ ,work))
+
+  ; (std-opposite consumer producer) — <-, named: composition read from the
+  ; consumer's side, in Rebis^op.
+  ;
+  ;   consumer   receives producer's answer as INPUT. Runs second.
+  ;   producer   runs first.
+  ;
+  ; (<- a b) is (-> b a) exactly (docs/ALGEBRA.md) — the identical
+  ; computation, argument order swapped. Reach for this over a bare <- when
+  ; a program is being read as morphisms in the opposite category rather
+  ; than as the consumer, then what feeds it.
+  ;
+  ; Cost: identical to the equivalent ->.
+  ;
+  ; Example:
+  ;   (std-opposite deliver-the-verdict list-the-riskiest-changes)
+  (~ std-opposite (consumer producer) '(<- ,consumer ,producer))
+
+  ; (std-gather-two a b) — converge two branches, keeping BOTH answers, for
+  ; free.
+  ;
+  ;   a   first branch.
+  ;   b   second branch.
+  ;
+  ; (.) fires nothing and answers with exactly its own INPUT, and a
+  ; square's non-symbol mediator receives its branches' reports — both, as
+  ; RESULT 1/RESULT 2 blocks — as that INPUT (Engine::run_square). So
+  ; [(.)] is the free product introduction: no judgement, no model call,
+  ; and nothing is lost the way a symbol judge's single pick would lose
+  ; it. Route the result on with -> to a working that reads both.
+  ;
+  ; src/std/parallel.rebis's std-reduced already uses exactly this shape,
+  ; inline, to thread a whole gather forward for its own reduce stage;
+  ; here it is that same shape, named and reusable on its own.
+  ;
+  ; Cost: one firing per branch. The gather itself is free.
+  ;
+  ; Example:
+  ;   (-> (std-gather-two (read-the-logs) (read-the-diff))
+  ;       write-one-report-citing-both)
+  (_ std-gather-two ([Pair] (? A) (? B)) ([Pair] (? A) (? B)))
+  (~ std-gather-two (a b) '([(.)] ,a ,b))
+
+  ; (std-gather-three a b c) — the same, over three branches.
+  ;
+  ; Cost: one firing per branch. Free to gather.
+  ;
+  ; Example:
+  ;   (-> (std-gather-three (read-the-logs) (read-the-diff) (read-the-tests))
+  ;       write-one-report-citing-all-three)
+  (_ std-gather-three ([Triple] (? A) (? B) (? C)) ([Triple] (? A) (? B) (? C)))
+  (~ std-gather-three (a b c) '([(.)] ,a ,b ,c))
+
+  ; (std-case condition when-true when-false) — %, named: a coproduct's case
+  ; analysis.
+  ;
+  ;   condition    the 0-or-1 selector. Fires once regardless of which case
+  ;                is taken.
+  ;   when-true    runs, and answers, when condition holds.
+  ;   when-false   runs, and answers, when condition does not hold.
+  ;
+  ; % is already the elimination form a coproduct needs — exactly one branch
+  ; runs, and both must honor the same promise to whatever composes after it,
+  ; which `category::typecheck` now enforces when both are declared (see
+  ; docs/CATEGORY.md's account of % as a coproduct). This wrapper changes
+  ; nothing about %; it names it for a reader arriving from the vocabulary
+  ; rather than the source, the same reason std-dagger names ^ and
+  ; std-opposite names <-.
+  ;
+  ; Cost: the condition, plus whichever case is actually taken. The other
+  ; case costs nothing — %'s laziness, unchanged.
+  ;
+  ; Example:
+  ;   (std-case (published) (deliver-the-release) (queue-for-review))
+  (_ std-case ([Case] (? C) (? A) (? A)) (? A))
+  (~ std-case (condition when-true when-false)
+    '(% ,condition ,when-true ,when-false))
+
+  ; (std-bimap f g a b) — a product's own functor action: map a morphism
+  ; over EACH factor, rather than the same worker over both.
+  ;
+  ;   f   a one-argument caller macro, applied to `a`.
+  ;   g   a one-argument caller macro, applied to `b`.
+  ;   a   the first factor.
+  ;   b   the second factor.
+  ;
+  ; The categorical picture: given f : A -> A' and g : B -> B', bimap builds
+  ; f × g : A×B -> A'×B', the unique morphism making each projection commute
+  ; with its own map. std-gather-two is the product's introduction (the free
+  ; judge [(.)]) with the SAME worker run on both branches when it is used
+  ; that way; this is the same product acted on by a DIFFERENT morphism per
+  ; factor — the genuinely new case neither std-gather-two nor std/flow's
+  ; std-fan (which converges with a JUDGE, not a map per side) already
+  ; covers.
+  ;
+  ; Cost: one firing each for f and g. Free to gather.
+  ;
+  ; Example:
+  ;   (std-bimap sharpen-the-title tighten-the-body headline draft)
+  (_ std-bimap
+     ([Bimap] (-> (? A) (? C)) (-> (? B) (? D)) (? A) (? B))
+     ([Pair] (? C) (? D)))
+  (~ std-bimap (f g a b) '(std-gather-two (,f ,a) (,g ,b)))
+
+  ; (std-context-join scope first second) — An ordered union of two query branches. This joins selections; it does not serialize a mediator product into text.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   first   pure lexical query text; all its terms must match within one node.
+  ;   second   pure lexical query text; all its terms must match within one node.
+  ;
+  ; Example:
+  ;   (std-context-join scope first second)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-join (scope first second)
+    '?< (within ,scope) < ,first > < ,second > >)
+)

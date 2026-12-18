@@ -1,0 +1,14 @@
+[
+ {"seq":1,"parent":null,"kind":"run.started","payload_version":1,"durability":"durable","payload":{"run_id":"release-17-complete"}},
+ {"seq":2,"parent":1,"kind":"request.authorized","payload_version":1,"durability":"durable","payload":{"op_id":"release.17.investigate"}},
+ {"seq":3,"parent":2,"kind":"receipt.committed","payload_version":1,"durability":"durable","payload":{"op_id":"release.17.investigate","attempt":1}},
+ {"seq":4,"parent":3,"kind":"request.authorized","payload_version":1,"durability":"durable","payload":{"op_id":"release.17.review"}},
+ {"seq":5,"parent":4,"kind":"receipt.committed","payload_version":1,"durability":"durable","payload":{"op_id":"release.17.review","attempt":1}},
+ {"seq":6,"parent":5,"kind":"evidence.present","payload_version":1,"durability":"durable","payload":{"attached":"tests/queue_stall.log"}},
+ {"seq":7,"parent":6,"kind":"request.authorized","payload_version":1,"durability":"durable","payload":{"op_id":"release.17.missing-log","attempt":1}},
+ {"seq":8,"parent":7,"kind":"receipt.committed","payload_version":1,"durability":"durable","payload":{"op_id":"release.17.missing-log","attempt":1}},
+ {"seq":9,"parent":8,"kind":"review.opened","payload_version":1,"durability":"durable","payload":{"because":"accounts agree with the log attached"}},
+ {"seq":10,"parent":9,"kind":"request.authorized","payload_version":1,"durability":"durable","payload":{"op_id":"release.17.review-close","attempt":1}},
+ {"seq":11,"parent":10,"kind":"receipt.committed","payload_version":1,"durability":"durable","payload":{"op_id":"release.17.review-close","attempt":1}},
+ {"seq":12,"parent":11,"kind":"run.completed","payload_version":1,"durability":"durable","payload":{"run_id":"release-17-complete","publish":false,"because":"publication is a host decision and is not taken by the run"}}
+]

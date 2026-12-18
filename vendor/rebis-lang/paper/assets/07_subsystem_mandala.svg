@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:28px}.s{font-size:19px;fill:#665d52}.ring{fill:none;stroke:#b9aa91;stroke-width:2}.edge{fill:none;stroke:#93650b;stroke-width:3}.node{fill:#fffdfa;stroke:#29231d;stroke-width:3}.child{fill:#f6efe2;stroke:#93650b;stroke-width:3}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/><text x="60" y="70" class="t">GENERATIVE SYSTEM · AUTHORITY, CONTRACT, LINEAGE</text>
+<circle cx="600" cy="625" r="500" class="ring"/><circle cx="600" cy="625" r="385" class="ring"/><circle cx="600" cy="625" r="240" class="ring"/>
+<text x="600" y="151" text-anchor="middle" class="s">HOST AUTHORITY BOUNDARY</text><text x="600" y="267" text-anchor="middle" class="s">VALIDATION + RESOURCE POLICY</text>
+<rect x="455" y="530" width="290" height="190" rx="12" class="node"/><text x="600" y="595" text-anchor="middle" class="t">ACCEPTED PARENT</text><text x="600" y="635" text-anchor="middle" class="s">source · checkpoint</text><text x="600" y="670" text-anchor="middle" class="s">generation depth 0</text>
+<g class="edge" marker-end="url(#a)"><path d="M515 530 Q390 415 300 375"/><path d="M685 530 Q810 415 900 375"/><path d="M515 720 Q390 840 300 875"/><path d="M685 720 Q810 840 900 875"/></g>
+<g><circle cx="265" cy="350" r="120" class="child"/><text x="265" y="330" text-anchor="middle" class="t">COLLECTOR</text><text x="265" y="367" text-anchor="middle" class="s">contract C1</text><text x="265" y="397" text-anchor="middle" class="s">depth 1 · lineage P/C1</text>
+<circle cx="935" cy="350" r="120" class="child"/><text x="935" y="330" text-anchor="middle" class="t">RECONCILER</text><text x="935" y="367" text-anchor="middle" class="s">contract C2</text><text x="935" y="397" text-anchor="middle" class="s">depth 1 · lineage P/C2</text>
+<circle cx="265" cy="900" r="120" class="child"/><text x="265" y="880" text-anchor="middle" class="t">EXPERIMENT</text><text x="265" y="917" text-anchor="middle" class="s">contract C3</text><text x="265" y="947" text-anchor="middle" class="s">depth 1 · isolated</text>
+<circle cx="935" cy="900" r="120" class="child"/><text x="935" y="880" text-anchor="middle" class="t">VERIFIER</text><text x="935" y="917" text-anchor="middle" class="s">contract C4</text><text x="935" y="947" text-anchor="middle" class="s">depth 1 · no adoption</text></g>
+<text x="600" y="1125" text-anchor="middle" class="s">children return values; authority never follows text implicitly</text>
+</svg>

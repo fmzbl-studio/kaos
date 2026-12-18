@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1620">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:22px}.g{font-size:15px;fill:#93650b;letter-spacing:.07em}.m{font-size:16px}.s{font-size:13.5px;fill:#665d52}.c{font-size:13px;fill:#8a3328}.node{fill:#fffdfa;stroke:#29231d;stroke-width:2.5}.tint{fill:#f6efe2;stroke:#93650b;stroke-width:2.5}.lock{fill:#f2e4de;stroke:#8a3328;stroke-width:2.5}.free{fill:#fffdfa;stroke:#b9aa91;stroke-width:2}.edge{fill:none;stroke:#93650b;stroke-width:2.5}.band{fill:none;stroke:#cec7bb;stroke-width:1.5;stroke-dasharray:7 6}</style><marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1620" fill="#fffdfa"/>
+<text x="45" y="46" class="t">SILICON · AN ARCHITECTURE SEARCH FROM THE PHYSICS UP, 3778 LINES</text>
+<text x="45" y="72" class="s">physics · workload · bound · then architecture — so a design is measured against what is possible</text>
+
+<rect x="35" y="88" width="1130" height="118" rx="10" class="lock"/>
+<text x="55" y="116" class="g">THE INVARIANT · CHECKED AFTER EVERY ARROW, INCLUDING ONES A REWRITE ADDS</text>
+<text x="55" y="144" class="m">"Reach a stated fraction of the physical bound at a stated cost per token.</text>
+<text x="55" y="168" class="m"> Never violate a physical limit. Never tape out anything unverified."</text>
+<text x="55" y="194" class="s">protected: physics/constants.json · physics/yield.json · models/roofline.py · flow/signoff/ · bench/traces · bench/holdout · tapeout/</text>
+
+<text x="45" y="240" class="g">1 · FIRST PRINCIPLES · READ, NEVER WRITTEN</text>
+<rect x="35" y="254" width="270" height="100" rx="8" class="lock"/><text x="170" y="286" text-anchor="middle" class="m">energy</text><text x="170" y="312" text-anchor="middle" class="s">fJ per MAC · per byte</text><text x="170" y="336" text-anchor="middle" class="s">from SRAM, NoC, HBM</text>
+<rect x="321" y="254" width="270" height="100" rx="8" class="lock"/><text x="456" y="286" text-anchor="middle" class="m">limits</text><text x="456" y="312" text-anchor="middle" class="s">reticle · W per mm²</text><text x="456" y="336" text-anchor="middle" class="s">beachfront · defects</text>
+<rect x="607" y="254" width="270" height="100" rx="8" class="lock"/><text x="742" y="286" text-anchor="middle" class="m">cost</text><text x="742" y="312" text-anchor="middle" class="s">wafer · mask set</text><text x="742" y="336" text-anchor="middle" class="s">package · yield model</text>
+<rect x="893" y="254" width="272" height="100" rx="8" class="lock"/><text x="1029" y="286" text-anchor="middle" class="m">Landauer</text><text x="1029" y="312" text-anchor="middle" class="s">four orders below CMOS</text><text x="1029" y="336" text-anchor="middle" class="c">catches arithmetic errors</text>
+
+<text x="45" y="396" class="g">2 · THE WORKLOAD · TWO SHAPES WEARING ONE NAME</text>
+<rect x="35" y="410" width="556" height="104" rx="8" class="node"/><text x="313" y="442" text-anchor="middle" class="m">PREFILL · compute-bound</text><text x="313" y="470" text-anchor="middle" class="s">long sequences · high arithmetic intensity</text><text x="313" y="496" text-anchor="middle" class="s">wants FLOPs and tolerates latency</text>
+<rect x="609" y="410" width="556" height="104" rx="8" class="tint"/><text x="887" y="442" text-anchor="middle" class="m">DECODE · memory-bound</text><text x="887" y="470" text-anchor="middle" class="s">one token against every weight · intensity near 1</text><text x="887" y="496" text-anchor="middle" class="c">a memory system with arithmetic attached</text>
+
+<path d="M600 520 L600 550" class="edge" marker-end="url(#a)"/>
+<rect x="35" y="558" width="1130" height="76" rx="8" class="tint"/>
+<text x="600" y="590" text-anchor="middle" class="g">3 · THE BOUND · MIN(THERMAL, BANDWIDTH, AREA) · COMPUTED BEFORE ANY DESIGN EXISTS</text>
+<text x="600" y="620" text-anchor="middle" class="s">and which ceiling binds is reported, because it changes what to do next</text>
+
+<line x1="35" y1="662" x2="1165" y2="662" class="band"/>
+<text x="45" y="696" class="g">4 · SIX ANGLES THAT CANNOT COLLAPSE INTO ONE ANOTHER</text>
+<rect x="35" y="710" width="182" height="72" rx="8" class="node"/><text x="126" y="740" text-anchor="middle" class="s">systolic</text><text x="126" y="764" text-anchor="middle" class="s">array</text>
+<rect x="227" y="710" width="182" height="72" rx="8" class="node"/><text x="318" y="740" text-anchor="middle" class="s">near-</text><text x="318" y="764" text-anchor="middle" class="s">memory</text>
+<rect x="419" y="710" width="182" height="72" rx="8" class="node"/><text x="510" y="740" text-anchor="middle" class="s">dataflow</text><text x="510" y="764" text-anchor="middle" class="s">fabric</text>
+<rect x="611" y="710" width="182" height="72" rx="8" class="node"/><text x="702" y="740" text-anchor="middle" class="s">memory-</text><text x="702" y="764" text-anchor="middle" class="s">first</text>
+<rect x="803" y="710" width="182" height="72" rx="8" class="node"/><text x="894" y="740" text-anchor="middle" class="s">numeric</text>
+<rect x="995" y="710" width="170" height="72" rx="8" class="node"/><text x="1080" y="740" text-anchor="middle" class="s">disaggre-</text><text x="1080" y="764" text-anchor="middle" class="s">gated</text>
+<path d="M126 786 Q500 820 560 828" class="edge"/><path d="M318 786 Q520 812 560 826" class="edge"/><path d="M510 786 L560 822" class="edge"/>
+<path d="M702 786 L640 822" class="edge"/><path d="M894 786 Q700 812 642 826" class="edge"/><path d="M1080 786 Q740 820 644 828" class="edge"/>
+<rect x="560" y="834" width="86" height="58" rx="6" class="tint"/><text x="603" y="872" text-anchor="middle" class="t">: max</text>
+<text x="680" y="856" class="s">only one is ever modelled — choosing badly costs a generation</text>
+<text x="680" y="882" class="c">one prompt returns six systolic arrays; the angle is the parameter</text>
+
+<line x1="35" y1="916" x2="1165" y2="916" class="band"/>
+<text x="45" y="950" class="g">5 · FOURTEEN GATES · FREE FIRST, IRREVERSIBLE LAST</text>
+<rect x="35" y="964" width="360" height="96" rx="8" class="free"/><text x="215" y="994" text-anchor="middle" class="m">free · 0</text><text x="215" y="1020" text-anchor="middle" class="s">physics · seven clauses</text><text x="215" y="1044" text-anchor="middle" class="c">no calls, no compute</text>
+<rect x="415" y="964" width="360" height="96" rx="8" class="tint"/><text x="595" y="994" text-anchor="middle" class="m">cheap · 1–7</text><text x="595" y="1020" text-anchor="middle" class="s">analytical · numerics · simulation</text><text x="595" y="1044" text-anchor="middle" class="s">compiler · scale-out · software · market</text>
+<rect x="795" y="964" width="370" height="96" rx="8" class="lock"/><text x="980" y="994" text-anchor="middle" class="m">expensive · 8–14</text><text x="980" y="1020" text-anchor="middle" class="s">RTL · verification · floorplan · physical</text><text x="980" y="1044" text-anchor="middle" class="s">thermal · test · reliability · system · cost</text>
+
+<path d="M600 1064 L600 1092" class="edge" marker-end="url(#a)"/>
+<rect x="35" y="1100" width="1130" height="72" rx="8" class="lock"/>
+<text x="600" y="1132" text-anchor="middle" class="g">&amp; A PERSON · A MASK SET IS MILLIONS OF DOLLARS AND MONTHS</text>
+<text x="600" y="1160" text-anchor="middle" class="s">the port suspends · what arrives is a value, and the host owns the tools that submit</text>
+
+<line x1="35" y1="1198" x2="1165" y2="1198" class="band"/>
+<text x="45" y="1232" class="g">6 · SILICON RETURNS · THE ONLY SIGNAL THE PROGRAMME DID NOT PRODUCE</text>
+<rect x="35" y="1246" width="360" height="90" rx="8" class="node"/><text x="215" y="1278" text-anchor="middle" class="m">it works</text><text x="215" y="1306" text-anchor="middle" class="s">correct the models against it,</text><text x="215" y="1328" text-anchor="middle" class="s">not the other way round</text>
+<rect x="415" y="1246" width="360" height="90" rx="8" class="lock"/><text x="595" y="1278" text-anchor="middle" class="m">it does not</text><text x="595" y="1306" text-anchor="middle" class="s">characterise · diagnose · confirm ·</text><text x="595" y="1328" text-anchor="middle" class="c">prove the fix before a respin</text>
+<rect x="795" y="1246" width="370" height="90" rx="8" class="tint"/><text x="980" y="1278" text-anchor="middle" class="m">quarterly</text><text x="980" y="1306" text-anchor="middle" class="s">assumptions · method vs a control arm ·</text><text x="980" y="1328" text-anchor="middle" class="s">clean sheet · reproduce a manifest</text>
+
+<rect x="35" y="1372" width="1130" height="124" rx="10" class="free"/>
+<text x="55" y="1404" class="g">WHAT IT CANNOT DO · WRITTEN INTO THE PROGRAM, NOT INTO A DOCUMENT BESIDE IT</text>
+<text x="55" y="1434" class="s">it does not design chips · it cannot validate its own physics · it cannot know a design is good, only that it passed</text>
+<text x="55" y="1460" class="s">every gate written down · it cannot predict the workload · and it does not decide a tapeout</text>
+<text x="55" y="1486" class="c">its guarantee is that every number in every brief was measured and recorded before the outcome was known</text>
+
+<text x="45" y="1534" class="g">WHAT ONE TURN COSTS</text>
+<text x="55" y="1562" class="s">idle 4 · killed analytically ~23 · rejected before RTL ~38 · rejected at physical ~56 · adopted ~68 · a tapeout +10</text>
+<text x="55" y="1590" class="c">every number read from the page — the simulator hours and the mask cost are not, and are not pretended to be</text>
+</svg>

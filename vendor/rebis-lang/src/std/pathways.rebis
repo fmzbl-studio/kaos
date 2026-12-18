@@ -1,0 +1,201 @@
+; std/pathways.rebis — PATHWAYS: the graph the release review runs along.
+;
+; One reading of this file is the workflow contract, in order:
+;
+;   investigator -> independent reviewer -> mediator same-defect check
+;     -> allowed: the run succeeds and the host decides about publishing
+;     -> held:    the evidence is incomplete; ask ONCE for the missing log
+;                 and close in the held state (a held run is one the host can
+;                 still answer)
+;        -> resumed: ONE bounded retry returns to the author, attempt 2
+;           -> the mediator checks again
+;              -> allowed: succeeds
+;              -> a second failure ENDS IN REVIEW with both attempts
+;                 attached, and nothing further fires
+;
+; and publishing is NOT a step of the graph. No form here publishes, fixes
+; or merges: the last thing this program answers is a decision, a held record
+; or a refusal, and publishing stays a separate host decision.
+;
+; EXACT SYNTAX RELIED ON (docs/AGENT_GUIDE.md):
+;   (_ Name DOMAIN CODOMAIN [MAX [FIRES]])  a type declaration
+;   (~ f (x...) '(...))                     a structural macro; ,name splices
+;   (= name value body)                     bind, then continue with the body
+;   (% gate then else)                      branch on a one-digit gate
+;   (>-< ($ ...))                           a gate: one digit, no deliberation
+;   (</> a)                                 answer a and close the run, now
+;   <>                                      the current program, as canonical
+;                                           syntax
+;
+; HOST POLICY IS NOT HERE. Which capabilities exist, what publishing requires,
+; how a fixture is loaded and how a resumed run is authorised are host
+; decisions. The one gate about capability asks a digit about the evidence
+; the HOST already vetted; the language contains no capability table.
+
+(# std/canon)
+(# std/regulation)
+(# std/signals)
+(# std/roles)
+
+; ── the capability gate ────────────────────────────────────────────────────
+;
+; A request that names a capability the run was not granted is refused before
+; any cell is woken, with the capability-denied diagnostic. This is a gate
+; over the host's own grant, carried in the evidence — the language does not
+; decide what capabilities exist.
+(_ rr-capability-gate ([Gate] (? H) (? C) (? B)) (? B))
+; Cost: one firing — the capability gate — plus the body when the run was granted the capability.
+(~ rr-capability-gate (header capability body)
+  '(% (>-< ($ "Return exactly one token: 1 if this run was granted the named "
+              "capability, as recorded in the run's evidence; 0 if it was "
+              "not.\n\nCapability: " ,capability))
+      ,body
+      (</> '"capability-denied: this run was not granted the capability its "
+           '"first request names, so no cell was woken and nothing was "
+           '"spent. The grant is the host's to give; the workflow only "
+           '"refuses to run without it.")))
+
+; ── the plan ───────────────────────────────────────────────────────────────
+;
+; (rr-plan) — the graph as a value, for the host's plan mode. The
+; missing-log branch is the one UNRESOLVED branch: it serializes as
+; {"status":"unresolved"} and is NEVER answered by invention. No prompt, no
+; gate and no cell in this library fills it in; only the host's answer to the
+; held ask turns it, and until then it stays unresolved on the page.
+(_ rr-plan ([Plan] Nothing) Plan)
+; Cost: nothing — the plan is inert text for the host's plan mode; no cell is woken by writing it.
+(~ rr-plan ()
+  '(branches
+     ((branch (name "investigate") (cells ("investigator")) (attempt 1))
+      (branch (name "review") (cells ("reviewer")) (attempt 1))
+      (branch (name "mediate") (cells ("mediator")) (attempt 1))
+      (branch (name "missing-log") (status "unresolved") (asks 1))
+      (branch (name "author-retry") (cells ("author")) (attempt 2))
+      (branch (name "review-close") (attempts (1 2)) (publishes never)))))
+
+; ── the fresh run ──────────────────────────────────────────────────────────
+;
+; Investigate, review, mediate. The two accounts are bound BEFORE mediation,
+; so the mediator is the only cell that ever sees both, and the reviewer
+; cannot have seen the investigator's. The mediator's `held` outcome is the
+; incomplete-evidence path: ask once, for the missing log, and close in the
+; held state. The close is deliberate — after the ask nothing else fires, so
+; the ask is structurally ONCE, and the run the host receives is one it can
+; answer.
+(_ rr-fresh-run ([Path] (? H) (? E)) (.. Decision Held))
+; Cost: the forms it calls — three field reads, the investigator, the reviewer and the mediator, then the decision or the held ask; nothing of its own.
+(~ rr-fresh-run (header evidence)
+  '(= rr-test (rr-field ,evidence "failing_test")
+     (= rr-patch (rr-field ,evidence "patch_summary")
+        (= rr-first (rr-investigator ,header ,rr-test ,rr-patch)
+           (= rr-second (rr-reviewer ,header ,rr-test ,rr-patch)
+              (= rr-verdict (rr-mediator ,header rr-first rr-second)
+                 (% ,(rr-field rr-verdict "outcome")
+                    (rr-decision ,header
+                                 "allowed"
+                                 "release-review-same-defect"
+                                 "release-review"
+                                 "pathway"
+                                 nothing)
+                    (rr-ask-once ,header))))))))
+
+; ── the ask once ───────────────────────────────────────────────────────────
+;
+; The incomplete branch contains exactly the question and the close. The
+; question is composed from the two accounts' disagreement — what log would
+; settle it — and the held record names the request it grew from, so the
+; resumption can be checked against this very record.
+(_ rr-ask-once ([Path] (? H)) Held)
+; Cost: nothing — the held record is composed as data and answered in one close; the question is the host's to ask, not a prompt this program fires.
+(~ rr-ask-once (header)
+  '(</> (rr-held ,header
+                 (rr-request ,header
+                             "missing-log"
+                             "mediate"
+                             "release-review"
+                             "log-fetch"
+                             ($ "Fetch the one log whose absence left the two "
+                                "accounts unresolved.")
+                             1 nothing nothing)
+                 ($ "The two accounts of this failure do not yet support the "
+                    "same defect. Name the ONE log that would settle it — "
+                    "the run will wait for it and go no further until it "
+                    "arrives."))))
+
+; ── the resumed run ────────────────────────────────────────────────────────
+;
+; The held ask was answered and the log arrived. ONE bounded retry returns to
+; the author — the gate below is the ceiling, read from the header's budget
+; profile — and the mediator checks the author's second account against the
+; reviewer's independent one. Allowed ends the run; a SECOND failure ends in
+; review: a refused decision whose diagnostic names both attempts, with both
+; receipts attached in the trace, and no third try, no repair, no publish.
+(_ rr-resumed-run ([Path] (? H) (? E)) Decision)
+; Cost: the forms it calls — three field reads, then the bounded retry with its gate and branch; nothing of its own.
+(~ rr-resumed-run (header evidence)
+  '(= rr-question (rr-field ,evidence "held_question")
+     (= rr-log (rr-field ,evidence "missing_log")
+        (= rr-first (rr-field ,evidence "first_account")
+           (rr-bounded-retry ,header
+             (rr-author ,header ,rr-question ,rr-log 2)
+             (rr-review-close ,header rr-first))))))
+
+; (rr-bounded-retry header body on-exhausted) — one gate between the held
+; run and the author. The digit is read from the budget profile the header
+; carries: 1 while attempts so far are fewer than max_attempts, 0 at the
+; ceiling. A 0 here is the second failure, and the run ends in review.
+(_ rr-bounded-retry ([Gate] (? H) (? B) (? X)) (? B))
+; Cost: one firing — the ceiling gate — plus whichever branch the digit takes.
+(~ rr-bounded-retry (header body exhausted)
+  '(% (>-< ($ "Return exactly one token: 1 if the attempts this run has "
+              "already spent are fewer than max_attempts in this header's "
+              "budget_profile; 0 if they are not.\n\nHeader:\n" ,header))
+      ,body
+      ,exhausted))
+
+; (rr-review-close header first_account) — the end of a twice-failed review.
+; It answers a refused decision and one event, and the diagnostic names both
+; attempts so a reader of the trace sees the pair without re-deriving it.
+; Nothing after this form fires; publishing is not here.
+(_ rr-review-close ([Path] (? H) (? A)) Decision)
+; Cost: one firing — the close composes its answer with the first account attached; the decision and the event are inert records.
+(~ rr-review-close (header first_account)
+  '(= rr-close (rr-decision ,header
+                            "refused"
+                            "release-review-same-defect"
+                            "review-only"
+                            "pathway"
+                            nothing)
+     (rr-event ,header 1 "author-retry" "1" "recorded")
+     (</> ($ '"review: both attempts are attached and the run ends here. "
+             '"Attempt 1 is the investigator's examination and attempt 2 is "
+             '"the author's bounded retry; neither account was allowed to "
+             '"stand as the same defect, so the decision is refused with "
+             '"scope review-only. Publishing was never taken by this "
+             '"workflow and remains the host's decision.\n\n"
+             '"First account:\n" ,first_account))))
+
+; ── the entry ──────────────────────────────────────────────────────────────
+;
+; (rr-release-review header now evidence) — the whole workflow.
+;
+; The guards run in this order and each may close the run: an incomplete
+; header costs nothing; a digest mismatch names the module that changed and
+; fires BEFORE resumption; a capability denial wakes no cell. A resumed run
+; (parent_run present) goes straight to the bounded retry; a fresh run goes
+; to the two cells and the mediator.
+(_ rr-release-review ([Entry] (? H) (? N) (? E)) Decision)
+; Cost: the guards it nests, one firing each — the header check, the four digest checks, the capability gate and the parent gate — plus the branch taken, and nothing more.
+(~ rr-release-review (header now evidence)
+  '(rr-header-required ,header
+     (rr-digest-check ,header "std/regulation" (rr-field ,now "std/regulation")
+       (rr-digest-check ,header "std/signals" (rr-field ,now "std/signals")
+         (rr-digest-check ,header "std/roles" (rr-field ,now "std/roles")
+           (rr-digest-check ,header "std/pathways" (rr-field ,now "std/pathways")
+             (rr-capability-gate ,header (rr-field ,evidence "capability")
+               (% (>-< ($ "Return exactly one token: 1 if this run's header "
+                          '"carries a parent_run, so this run resumes a held "
+                          '"run; 0 if it is a fresh run.\n\nHeader:\n"
+                          ,header))
+                   (rr-resumed-run ,header ,evidence)
+                   (rr-fresh-run ,header ,evidence)))))))))

@@ -1,0 +1,32 @@
+[package]
+name = "kaos-agent"
+version = "0.0.1"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "The Kaos agent runtime: providers, backends, the conductor, and the tool-using loop."
+
+[dependencies]
+kaos-plugin = { path = "../kaos-plugin" }
+kaos-core = { path = "../kaos-core" }
+kaos-pact = { path = "../kaos-pact" }
+rebis-lang.workspace = true
+# Attached files reach a provider as base64 in a JSON body. Behind `api` with
+# the HTTP crates, since a build without them has no wire to put a file on.
+base64 = { version = "0.22", optional = true }
+# Stable content addresses for retained visual memory; already used by TLS.
+ring = { version = "0.17", optional = true }
+# HTTP providers (OpenAI + Anthropic). Off ⇒ only the local `claude` CLI and
+# `ollama`, which shell out and need no HTTP crate.
+ureq = { version = "2", features = ["json", "tls"], optional = true }
+serde_json = "1"
+# Derives for the on-disk model catalogue (catalogue.rs); never on the wire.
+serde = { version = "1", features = ["derive"], optional = true }
+# Reading the open web: robots-respecting fetches, a crawler, and a search index
+# over what was crawled. Dependency-free itself, and optional here so a build
+# that will never browse carries no web tools at all.
+kaos-browser = { path = "../kaos-browser", optional = true }
+
+[features]
+api = ["dep:ureq", "dep:serde", "dep:base64", "dep:ring"]
+# `browser`: route the web tools through `kaos-browser` and add crawl/search.
+browser = ["dep:kaos-browser"]

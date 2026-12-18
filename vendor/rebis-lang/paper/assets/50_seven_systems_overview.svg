@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">Seven systems, seven categorical shapes</title>
+  <desc id="desc">A summary grid: each of the seven worked systems in Part IV, the categorical structure it exercises, and the specific mismatch each one demonstrates being caught.</desc>
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#261c35" flood-opacity=".12"/></filter>
+    <style>
+      .bg{fill:#f6f1e7}.card{fill:#fffdf8;stroke:#d8cfc0;stroke-width:2}
+      .title{font:700 34px ui-serif,Georgia,serif;fill:#251d30}
+      .subtitle{font:500 16px system-ui,sans-serif;fill:#6d6475}
+      .letter{font:700 30px ui-serif,Georgia,serif;fill:#087e99}
+      .name{font:700 16px system-ui,sans-serif;fill:#251d30}
+      .struct{font:600 13px system-ui,sans-serif;fill:#a92a68}
+      .copy{font:500 13px system-ui,sans-serif;fill:#4c4455}
+      .cell{fill:#fffdf8;stroke:#d8cfc0;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1440" height="900" class="bg"/>
+  <text x="720" y="56" text-anchor="middle" class="title">Seven systems, seven categorical shapes</text>
+  <text x="720" y="84" text-anchor="middle" class="subtitle">Increasing structural complexity, left to right, top to bottom — no system needs a rule the previous ones did not already have.</text>
+
+  <!-- Row 1: A B C D -->
+  <g transform="translate(60 130)">
+    <rect width="310" height="330" rx="16" class="cell" filter="url(#shadow)"/>
+    <text x="24" y="50" class="letter">A</text>
+    <text x="24" y="90" class="name">Sequential pipeline</text>
+    <text x="24" y="114" class="struct">SEQUENTIAL COMPOSITION</text>
+    <text x="24" y="150" class="copy">Incident triage: classify →</text>
+    <text x="24" y="170" class="copy">triage → dispatch.</text>
+    <text x="24" y="210" class="copy">Caught: a broken boundary</text>
+    <text x="24" y="230" class="copy">between two adjacent stages.</text>
+  </g>
+
+  <g transform="translate(390 130)">
+    <rect width="310" height="330" rx="16" class="cell" filter="url(#shadow)"/>
+    <text x="24" y="50" class="letter">B</text>
+    <text x="24" y="90" class="name">Product</text>
+    <text x="24" y="114" class="struct">INDEPENDENT BRANCHES</text>
+    <text x="24" y="150" class="copy">Editorial board: three</text>
+    <text x="24" y="170" class="copy">reviewers, one mediator.</text>
+    <text x="24" y="210" class="copy">Caught: a swapped factor,</text>
+    <text x="24" y="230" class="copy">or a wrong arity.</text>
+  </g>
+
+  <g transform="translate(720 130)">
+    <rect width="310" height="330" rx="16" class="cell" filter="url(#shadow)"/>
+    <text x="24" y="50" class="letter">C</text>
+    <text x="24" y="90" class="name">Coproduct</text>
+    <text x="24" y="114" class="struct">MUTUALLY EXCLUSIVE CASES</text>
+    <text x="24" y="150" class="copy">Moderation: auto-resolve</text>
+    <text x="24" y="170" class="copy">or escalate to a human.</text>
+    <text x="24" y="210" class="copy">Caught: two cases that</text>
+    <text x="24" y="230" class="copy">answer different objects.</text>
+  </g>
+
+  <g transform="translate(1050 130)">
+    <rect width="330" height="330" rx="16" class="cell" filter="url(#shadow)"/>
+    <text x="24" y="50" class="letter">D</text>
+    <text x="24" y="90" class="name">Higher-order morphism</text>
+    <text x="24" y="114" class="struct">A FUNCTION AS A VALUE</text>
+    <text x="24" y="150" class="copy">Retry router: a recovery</text>
+    <text x="24" y="170" class="copy">strategy passed by name.</text>
+    <text x="24" y="210" class="copy">Caught: a worker passed</text>
+    <text x="24" y="230" class="copy">where a strategy is declared.</text>
+  </g>
+
+  <!-- Row 2: E F G -->
+  <g transform="translate(60 490)">
+    <rect width="420" height="330" rx="16" class="cell" filter="url(#shadow)"/>
+    <text x="24" y="50" class="letter">E</text>
+    <text x="24" y="90" class="name">Product + coproduct</text>
+    <text x="24" y="114" class="struct">A SHARED SEAM</text>
+    <text x="24" y="150" class="copy">Deployment: three test suites</text>
+    <text x="24" y="170" class="copy">converge, then deploy or</text>
+    <text x="24" y="190" class="copy">roll back.</text>
+    <text x="24" y="230" class="copy">Caught: the two cases</text>
+    <text x="24" y="250" class="copy">disagreeing on what they</text>
+    <text x="24" y="270" class="copy">each consume, at the seam.</text>
+  </g>
+
+  <g transform="translate(500 490)">
+    <rect width="420" height="330" rx="16" class="cell" filter="url(#shadow)"/>
+    <text x="24" y="50" class="letter">F</text>
+    <text x="24" y="90" class="name">Coproduct + higher-order</text>
+    <text x="24" y="114" class="struct">STRATEGIES AS CASES</text>
+    <text x="24" y="150" class="copy">Recovery selection: two</text>
+    <text x="24" y="170" class="copy">interchangeable strategies,</text>
+    <text x="24" y="190" class="copy">chosen at run time.</text>
+    <text x="24" y="230" class="copy">Caught: two strategies whose</text>
+    <text x="24" y="250" class="copy">own signatures — as values —</text>
+    <text x="24" y="270" class="copy">disagree.</text>
+  </g>
+
+  <g transform="translate(940 490)">
+    <rect width="440" height="330" rx="16" class="cell" filter="url(#shadow)"/>
+    <text x="24" y="50" class="letter">G</text>
+    <text x="24" y="90" class="name">Nested coproduct</text>
+    <text x="24" y="114" class="struct">n-ARY FROM BINARY</text>
+    <text x="24" y="150" class="copy">Three-way triage, built from</text>
+    <text x="24" y="170" class="copy">two nested binary %s, each</text>
+    <text x="24" y="190" class="copy">checked as its own coproduct.</text>
+    <text x="24" y="230" class="copy">Caught: a mismatch at the</text>
+    <text x="24" y="250" class="copy">inner level, independent of</text>
+    <text x="24" y="270" class="copy">the outer one.</text>
+  </g>
+
+  <text x="720" y="870" text-anchor="middle" class="copy">Four base structures (A–D), two combinations of them (E, F), and one depth extension (G) — the whole of Part IV.</text>
+</svg>

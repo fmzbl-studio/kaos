@@ -1,0 +1,858 @@
+; std/linear — vectors, matrices, and the systems they solve.
+;
+; A quantity in the numeric plane may be many quantities, and the written form
+; is the one lists already had: `'(1 2 3)` is a vector, `'('(1 2) '(3 4))` is a
+; matrix, and the quote is what tells either from `(1 2 3)`, which is a group
+; answering its last. Every operator the plane already had extends to them —
+; `$` adds side by side, `^` negates, `[product]` contracts, `[reciprocal]`
+; inverts — and five mediations name what arrangement has that arithmetic does
+; not: `[transpose]`, `[determinant]`, `[rank]`, `[solve]`, `[identity]`.
+;
+; This module is the vocabulary on top: the words a person doing linear algebra
+; already has, spelled the way the rest of the library spells things.
+;
+; ── Where each piece comes from ─────────────────────────────────────────────
+;
+;   `'(…)`             a vector, written        `$`             add
+;   `'('(…) '(…))`     a matrix, written        `^`             negate
+;   `[product]`        scale · dot · map · compose
+;   `[reciprocal]`     the inverse              `[transpose]`   reflect
+;   `[determinant]`    exactly zero or not      `[rank]`        independence
+;   `[solve]`          a·x = b, exactly         `[identity]`    the unit
+;   `[norm]` `[abs]`   size, squared and not    `[count]`       how many rows
+;
+; ── Exact, and what that means ──────────────────────────────────────────────
+;
+; Nothing here rounds. A determinant is exactly zero or exactly not, a solved
+; system is the answer rather than a residual, and an inverse has no condition
+; number because nothing was ever approximated. Two consequences are worth
+; knowing before you reach them:
+;
+;   * A size is usually irrational. `(std-magnitude '(1 1))` refuses, because
+;     the square root of two is not a rational number and this plane will not
+;     invent one. `(std-norm '(1 1))` is `2` and always exists — work with the
+;     squared size wherever you can, and compare squares rather than sizes.
+;   * Eigenvalues are absent for the same reason: the roots of a characteristic
+;     polynomial are irrational in general. `[determinant]` will tell you
+;     whether a given number is one — `(std-eigen-test m x)` below — which is
+;     the exact half of that question.
+;
+; ── Cost ────────────────────────────────────────────────────────────────────
+;
+; Everything here is FREE. The numeric plane fires nothing, so an inverse, a
+; determinant and a solved system cost zero model calls between them, and a
+; program can measure, decide and weight itself without spending anything.
+;
+; ── Two idioms, used throughout ─────────────────────────────────────────────
+;
+; Several macros open with `(= _m ,m …)`. That is not decoration: `,` spreads a
+; list only where the list is written or is a name standing for one, so a matrix
+; arriving as a computed form has to be given a name before its rows can be
+; taken apart. Binding it also computes it once, however many times the body
+; then reads it.
+;
+; And where a macro writes a vector out — the cross product, the transforms —
+; every part is named first. A written list holds DATA: inside `'(…)` a group
+; headed by a symbol is a list rather than a call, exactly as it is everywhere
+; else in the language. The operator forms still read as quantity there, so
+; `'(([sum] a b) 0)` is fine, but a macro call has to be bound outside and
+; referred to by name.
+;
+; Context integration: std-context-weighted.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/list)
+  (# std/measure)
+
+  ; ── shape ───────────────────────────────────────────────────────────────
+
+  ; (std-entries v) — how many entries a vector has, or rows a matrix has.
+  ;
+  ;   v   the vector or matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-entries Number Number)
+  (~ std-entries (v) '|([count] ,v)|)
+
+  ; (std-rows m) — how many rows.
+  ;
+  ;   m   the matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-rows Number Number)
+  (~ std-rows (m) '|([count] ,m)|)
+
+  ; (std-columns m) — how wide each row is.
+  ;
+  ;   m   the matrix.
+  ;
+  ; Read off the transpose, because that is what a transpose is for: the
+  ; columns of a matrix are the rows of its reflection.
+  ;
+  ; Cost: nothing.
+  (_ std-columns Number Number)
+  (~ std-columns (m) '|([count] ([transpose] ,m))|)
+
+  ; (std-square m) — as many rows as columns? Answers 0 or 1.
+  ;
+  ;   m   the matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-square Number Number)
+  (~ std-square (m) '|([same] ([count] ,m) ([count] ([transpose] ,m)))|)
+
+  ; ── taking one apart ────────────────────────────────────────────────────
+
+  ; (std-entry k xs) — the k-th element, counting from one.
+  ;
+  ;   k    which one, `1` for the first.
+  ;   xs   the vector — or the matrix, in which case this answers a row.
+  ;
+  ; Recursion through the gate, exactly as every other loop in this language
+  ; is: step past the head until the index is one. There is no indexing
+  ; operator and there does not need to be, which is the same argument `car`
+  ; and `cdr` lost in std/list.
+  ;
+  ; Example:
+  ;   |(std-entry 2 '(7 8 9))|                 ; 8
+  ;   |(std-entry 1 '('(1 2) '(3 4)))|         ; (1 2) — a row
+  ;
+  ; Cost: nothing.
+  (_ std-entry Quantities Number)
+  (~ std-entry (k xs)
+    '|(= _xs ,xs
+        (% ([same] ,k 1)
+          (std-first ,_xs)
+          (std-entry ($ ,k (^ 1)) (std-rest ,_xs))))|)
+
+  ; (std-row-of k m) — the k-th row, as a vector.
+  ;
+  ;   k   which row, from one.
+  ;   m   the matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-row-of Quantities Number)
+  (~ std-row-of (k m) '(std-entry ,k ,m))
+
+  ; (std-column-of k m) — the k-th column, as a vector.
+  ;
+  ;   k   which column, from one.
+  ;   m   the matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-column-of Quantities Number)
+  (~ std-column-of (k m) '|(= _t ([transpose] ,m) (std-entry ,k _t))|)
+
+  ; (std-as-row v) — the vector as a matrix of one row.
+  ;
+  ;   v   the vector.
+  ;
+  ; A vector has no orientation here: which side of a `[product]` it sits on
+  ; says whether it is a row or a column, which is why `'(1 2 3)` needs no
+  ; declaration. When something genuinely needs the matrix — an outer product,
+  ; an augmentation, a transpose — this is how it says so.
+  ;
+  ; Cost: nothing.
+  (_ std-as-row Number Number)
+  (~ std-as-row (v) '|(= _v ,v '(_v))|)
+
+  ; (std-as-column v) — the vector as a matrix of one column.
+  ;
+  ;   v   the vector.
+  ;
+  ; Cost: nothing.
+  (_ std-as-column Number Number)
+  (~ std-as-column (v) '|([transpose] (std-as-row ,v))|)
+
+  ; ── arithmetic ──────────────────────────────────────────────────────────
+
+  ; (std-minus a b) — the difference, entry by entry.
+  ;
+  ;   a b   two extents of the same shape.
+  ;
+  ; `$` assembles and `^` inverts, so subtraction is what it has always been
+  ; here: assembling with the inverse. std/measure's `std-add` is the other
+  ; half and already works on extents unchanged.
+  ;
+  ; Cost: nothing.
+  (_ std-minus Quantities Number)
+  (~ std-minus (a b) '|($ ,a (^ ,b))|)
+
+  ; (std-negated a) — every entry's inverse.
+  ;
+  ;   a   the extent.
+  ;
+  ; Cost: nothing.
+  (_ std-negated Number Number)
+  (~ std-negated (a) '|(^ ,a)|)
+
+  ; (std-scaled-by k a) — every entry multiplied by one quantity.
+  ;
+  ;   k   the quantity.
+  ;   a   the vector or matrix.
+  ;
+  ; A lone quantity has no axes to contract, so `[product]` distributes it —
+  ; which is scalar multiplication, and is why the plane refuses to ADD a lone
+  ; quantity to a vector. Scaling belongs to a vector space; shifting does not,
+  ; and `+` already frames a scope when a uniform shift is what was meant.
+  ;
+  ; Cost: nothing.
+  (_ std-scaled-by Quantities Number)
+  (~ std-scaled-by (k a) '|([product] ,k ,a)|)
+
+  ; (std-dot u v) — the inner product.
+  ;
+  ;   u v   two vectors of the same length.
+  ;
+  ; Bilinear rather than Hermitian: nothing is conjugated on the way through,
+  ; so `(std-dot v v)` is the quadratic form and `(std-norm v)` is the size.
+  ; They agree wherever the entries are flat and differ where they are turned,
+  ; which is the one place the distinction matters.
+  ;
+  ; Cost: nothing.
+  (_ std-dot Quantities Number)
+  (~ std-dot (u v) '|([product] ,u ,v)|)
+
+  ; (std-product-of a b) — the product, whichever product that is.
+  ;
+  ;   a b   two extents whose inner dimensions agree.
+  ;
+  ; Scalar by anything scales, vector by vector contracts, matrix by vector
+  ; maps, matrix by matrix composes. One operation with four readings, and the
+  ; shapes decide which — a fact of the subject rather than of this language.
+  ;
+  ; Cost: nothing.
+  (_ std-product-of Quantities Number)
+  (~ std-product-of (a b) '|([product] ,a ,b)|)
+
+  ; (std-image m v) — where the map sends the vector.
+  ;
+  ;   m   the matrix, read as a linear map.
+  ;   v   the vector.
+  ;
+  ; The same product, named for what it means when a matrix meets a vector.
+  ;
+  ; Cost: nothing.
+  (_ std-image Quantities Number)
+  (~ std-image (m v) '|([product] ,m ,v)|)
+
+  ; (std-composed a b) — the map that is `a` after `b`.
+  ;
+  ;   a b   two matrices whose inner dimensions agree.
+  ;
+  ; Written in the order the mathematics writes it: `(std-composed a b)` sends
+  ; `v` to `a·(b·v)`.
+  ;
+  ; Cost: nothing.
+  (_ std-composed Quantities Number)
+  (~ std-composed (a b) '|([product] ,a ,b)|)
+
+  ; (std-outer u v) — the matrix whose entry `(i j)` is `u i` times `v j`.
+  ;
+  ;   u v   two vectors, of any lengths.
+  ;
+  ; A column against a row: the one product of two vectors that keeps them
+  ; many. Its rank is one, which is the whole of what it is for.
+  ;
+  ; Cost: nothing.
+  (_ std-outer Quantities Number)
+  (~ std-outer (u v) '|([product] (std-as-column ,u) (std-as-row ,v))|)
+
+  ; (std-power-of m k) — the matrix applied to itself k times.
+  ;
+  ;   m   a square matrix.
+  ;   k   how many times, `0` giving the identity.
+  ;
+  ; Recursion through the gate. `k` of zero is the identity of the right size,
+  ; which is what makes this a monoid action rather than a special case.
+  ;
+  ; Cost: nothing.
+  (_ std-power-of Quantities Number)
+  (~ std-power-of (m k)
+    '|(% ([same] ,k 0)
+        ([identity] ([count] ,m))
+        ([product] ,m (std-power-of ,m ($ ,k (^ 1)))))|)
+
+  ; (std-zeroed m) — the same shape, all zeros.
+  ;
+  ;   m   any extent.
+  ;
+  ; Scaling by zero, which is the only way to conjure a shape a program worked
+  ; out rather than wrote.
+  ;
+  ; Cost: nothing.
+  (_ std-zeroed Number Number)
+  (~ std-zeroed (m) '|([product] 0 ,m)|)
+
+  ; ── structure ───────────────────────────────────────────────────────────
+
+  ; (std-transposed m) — rows become columns.
+  ;
+  ;   m   the matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-transposed Number Number)
+  (~ std-transposed (m) '|([transpose] ,m)|)
+
+  ; (std-adjoint m) — the conjugate transpose.
+  ;
+  ;   m   the matrix.
+  ;
+  ; Two reflections, about different things: `[transpose]` reflects the
+  ; arrangement across its diagonal, `[conjugate]` reflects each quantity
+  ; across the line. On a flat matrix the second does nothing and this is the
+  ; transpose; on a turned one it is the adjoint, which is the one that makes
+  ; the inner product behave.
+  ;
+  ; Cost: nothing.
+  (_ std-adjoint Number Number)
+  (~ std-adjoint (m) '|([conjugate] ([transpose] ,m))|)
+
+  ; (std-identity n) — the n-by-n identity.
+  ;
+  ;   n   how many rows.
+  ;
+  ; The unit of the product, at a size a run decided. Bounded by the runtime,
+  ; because this is the one form here that makes entries out of a number.
+  ;
+  ; Cost: nothing.
+  (_ std-identity Number Number)
+  (~ std-identity (n) '|([identity] ,n)|)
+
+  ; (std-determinant m) — the determinant, exactly.
+  ;
+  ;   m   a square matrix.
+  ;
+  ; Exactly zero or exactly not, which is the entire reason this plane refused
+  ; floats: a determinant computed in floating point is never quite zero, and
+  ; every program that tests one has to invent a tolerance nobody chose.
+  ;
+  ; Cost: nothing.
+  (_ std-determinant Number Number)
+  (~ std-determinant (m) '|([determinant] ,m)|)
+
+  ; (std-trace m) — the sum of the diagonal.
+  ;
+  ;   m   a square matrix.
+  ;
+  ; Recursion on the minor: take the first entry of the first row, drop that
+  ; row and that column, and do it again. Dropping a row is `std-rest`;
+  ; dropping a column is the same thing with a reflection either side of it.
+  ;
+  ; Example:
+  ;   |(std-trace '('(1 2) '(3 4)))|            ; 5
+  ;
+  ; Cost: nothing.
+  (_ std-trace Number Number)
+  (~ std-trace (m)
+    '|(= _m ,m
+        (% ([same] ([count] _m) 1)
+          ([sum] ([sum] _m))
+          (= _row (std-first ,_m)
+            (= _cut ([transpose] (std-rest ,_m))
+              (= _minor ([transpose] (std-rest ,_cut))
+                ($ (std-entry 1 _row) (std-trace _minor)))))))|)
+
+  ; (std-rank m) — how many independent rows.
+  ;
+  ;   m   the matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-rank Number Number)
+  (~ std-rank (m) '|([rank] ,m)|)
+
+  ; (std-inverse m) — the matrix that undoes this one.
+  ;
+  ;   m   a square, non-singular matrix.
+  ;
+  ; `[reciprocal]` and nothing else: the inverse follows whatever the
+  ; multiplication is, and in this plane the multiplication of many quantities
+  ; is the matrix product. Singular, it refuses and says the rank, rather than
+  ; answering with an enormous matrix that looks like a result.
+  ;
+  ; Cost: nothing.
+  (_ std-inverse Number Number)
+  (~ std-inverse (m) '|([reciprocal] ,m)|)
+
+  ; (std-solved a b) — the x with a·x = b.
+  ;
+  ;   a   a square, non-singular matrix.
+  ;   b   what it should equal: a vector, or a matrix of several right-hand
+  ;       sides at once.
+  ;
+  ; The exact answer, not an approximation of it. Prefer this to inverting and
+  ; multiplying: it is one elimination rather than n of them, and it says
+  ; something useful when the system has no single answer.
+  ;
+  ; Example:
+  ;   |(std-solved '('(2 1) '(1 3)) '(5 10))|   ; (1 3)
+  ;
+  ; Cost: nothing.
+  (_ std-solved Quantities Number)
+  (~ std-solved (a b) '|([solve] ,a ,b)|)
+
+  ; (std-singular m) — has no inverse? Answers 0 or 1.
+  ;
+  ;   m   a square matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-singular Number Number)
+  (~ std-singular (m) '|([same] ([determinant] ,m) 0)|)
+
+  ; (std-invertible m) — has one? Answers 0 or 1.
+  ;
+  ;   m   a square matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-invertible Number Number)
+  (~ std-invertible (m) '|(% ([same] ([determinant] ,m) 0) 0 1)|)
+
+  ; (std-independent m) — are the rows independent? Answers 0 or 1.
+  ;
+  ;   m   the matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-independent Number Number)
+  (~ std-independent (m) '|([same] ([rank] ,m) ([count] ,m))|)
+
+  ; (std-symmetric m) — equal to its own transpose? Answers 0 or 1.
+  ;
+  ;   m   a square matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-symmetric Number Number)
+  (~ std-symmetric (m) '|([same] ,m ([transpose] ,m))|)
+
+  ; (std-hermitian m) — equal to its own adjoint? Answers 0 or 1.
+  ;
+  ;   m   a square matrix.
+  ;
+  ; The turned reading of symmetry, and the one that matters once entries have
+  ; a turn: a Hermitian matrix is the one whose quadratic form is always flat.
+  ;
+  ; Cost: nothing.
+  (_ std-hermitian Number Number)
+  (~ std-hermitian (m) '|([same] ,m ([conjugate] ([transpose] ,m)))|)
+
+  ; (std-orthonormal m) — do the columns form an orthonormal set? 0 or 1.
+  ;
+  ;   m   a square matrix.
+  ;
+  ; The definition, written out: the transpose times the matrix is the
+  ; identity. Exact, so this is a fact rather than a tolerance.
+  ;
+  ; Cost: nothing.
+  (_ std-orthonormal Number Number)
+  (~ std-orthonormal (m)
+    '|([same] ([product] ([transpose] ,m) ,m) ([identity] ([count] ,m)))|)
+
+  ; (std-eigen-test m x) — is x an eigenvalue of m? Answers 0 or 1.
+  ;
+  ;   m   a square matrix.
+  ;   x   the candidate quantity.
+  ;
+  ; `det(m − xI) = 0`, exactly. Eigenvalues themselves are irrational in
+  ; general and this plane will not invent one — but whether a particular
+  ; number is an eigenvalue is a determinant, and a determinant here is exact.
+  ; So the half of the question that has an exact answer is available, and the
+  ; half that does not says so by being absent.
+  ;
+  ; Cost: nothing.
+  (_ std-eigen-test Quantities Number)
+  (~ std-eigen-test (m x)
+    '|(= _m ,m
+        ([same]
+          ([determinant]
+            ($ _m (^ ([product] ,x ([identity] ([count] _m))))))
+          0))|)
+
+  ; ── augmenting ──────────────────────────────────────────────────────────
+
+  ; (std-augmented a b) — the matrix a with the vector b added as a column.
+  ;
+  ;   a   the matrix.
+  ;   b   the vector, as long as a has rows.
+  ;
+  ; Added as the FIRST column, and the order is not an accident: `$` adds in
+  ; this plane rather than appending, so a column is not stuck on the end of
+  ; anything. It is placed. The matrix that shifts a's columns one to the right
+  ; is the identity with its first row dropped, and the matrix with b in its
+  ; first column and nothing else is the outer product of b with the first
+  ; basis vector — and those two, added, are the augmented matrix.
+  ;
+  ; Which side the column goes on changes no question anyone asks of the
+  ; result: rank, independence and consistency are all indifferent to the order
+  ; of columns.
+  ;
+  ; Cost: nothing.
+  (_ std-augmented Quantities Number)
+  (~ std-augmented (a b)
+    '|(= _a ,a
+        (= _n ([count] ([transpose] _a))
+          (= _wide ([identity] ($ _n 1))
+            (= _shift (std-rest ,_wide)
+              ($ ([product] _a _shift)
+                 (std-outer ,b (std-basis ($ _n 1) 1)))))))|)
+
+  ; (std-consistent a b) — does a·x = b have any solution at all? 0 or 1.
+  ;
+  ;   a   the matrix.
+  ;   b   the target vector.
+  ;
+  ; The Rouche-Capelli test: a system is solvable exactly when adding the target
+  ; as a column adds no independence. This is the question `[solve]` cannot
+  ; answer, because `[solve]` wants the single answer and refuses when there is
+  ; more than one — a consistent system with a dependent matrix has infinitely
+  ; many, and that is a different fact about it.
+  ;
+  ; Cost: nothing.
+  (_ std-consistent Quantities Number)
+  (~ std-consistent (a b)
+    '|(= _a ,a ([same] ([rank] _a) ([rank] (std-augmented _a ,b))))|)
+
+  ; (std-least-squares a b) — the x that comes closest to a·x = b.
+  ;
+  ;   a   a matrix with independent columns, taller than it is wide.
+  ;   b   the target vector.
+  ;
+  ; The normal equations, exactly: solve `aᵀ·a·x = aᵀ·b`. An overdetermined
+  ; system has no solution and this is the nearest thing to one — and because
+  ; nothing here rounds, the fit is the exact rational minimiser rather than
+  ; whatever a floating-point elimination converged to.
+  ;
+  ; Cost: nothing.
+  (_ std-least-squares Quantities Number)
+  (~ std-least-squares (a b)
+    '|(= _a ,a
+        (= _t ([transpose] _a)
+          ([solve] ([product] _t _a) ([product] _t ,b))))|)
+
+  ; ── size and geometry ───────────────────────────────────────────────────
+
+  ; (std-norm v) — the squared size: every entry's norm, summed.
+  ;
+  ;   v   a vector or a matrix.
+  ;
+  ; Always exact, which the size itself is not. Compare squares.
+  ;
+  ; Cost: nothing.
+  (_ std-norm Number Number)
+  (~ std-norm (v) '|([norm] ,v)|)
+
+  ; (std-magnitude v) — the size, when it is exact.
+  ;
+  ;   v   a vector or a matrix.
+  ;
+  ; The square root of the norm. `(std-magnitude '(3 4))` is `5`;
+  ; `(std-magnitude '(1 1))` refuses and names `[norm]`, because the square
+  ; root of two is not a rational number and nothing here is approximated at a
+  ; precision nobody asked for.
+  ;
+  ; Cost: nothing.
+  (_ std-magnitude Number Number)
+  (~ std-magnitude (v) '|([abs] ,v)|)
+
+  ; (std-distance u v) — how far apart, when that is exact.
+  ;
+  ;   u v   two vectors of the same length.
+  ;
+  ; Cost: nothing.
+  (_ std-distance Quantities Number)
+  (~ std-distance (u v) '|([abs] ($ ,u (^ ,v)))|)
+
+  ; (std-distance-squared u v) — how far apart, squared. Always exact.
+  ;
+  ;   u v   two vectors of the same length.
+  ;
+  ; Cost: nothing.
+  (_ std-distance-squared Quantities Number)
+  (~ std-distance-squared (u v) '|([norm] ($ ,u (^ ,v)))|)
+
+  ; (std-unit-vector v) — the same direction, size one.
+  ;
+  ;   v   a vector whose size is exact.
+  ;
+  ; Refuses whenever the size is irrational, which is most of the time. That
+  ; is not a limitation to work around — it is the plane declining to hand back
+  ; a vector whose entries are almost right, and a program that needs a
+  ; direction is usually better served by comparing squared norms.
+  ;
+  ; Cost: nothing.
+  (_ std-unit-vector Number Number)
+  (~ std-unit-vector (v) '|([product] ([reciprocal] ([abs] ,v)) ,v)|)
+
+  ; (std-perpendicular u v) — is the inner product zero? Answers 0 or 1.
+  ;
+  ;   u v   two vectors of the same length.
+  ;
+  ; Cost: nothing.
+  (_ std-perpendicular Quantities Number)
+  (~ std-perpendicular (u v) '|([same] ([product] ,u ,v) 0)|)
+
+  ; (std-parallel u v) — do the two lie on one line? Answers 0 or 1.
+  ;
+  ;   u v   two vectors of the same length.
+  ;
+  ; The rank of the matrix they make: one, exactly when neither adds a
+  ; direction the other did not have. Note `'(,u ,v)` — two vectors written as
+  ; the rows of a matrix, which is all a matrix is.
+  ;
+  ; Cost: nothing.
+  (_ std-parallel Quantities Number)
+  (~ std-parallel (u v)
+    '|(= _u ,u (= _v ,v ([same] ([rank] '(_u _v)) 1)))|)
+
+  ; (std-projection u v) — the part of u that lies along v.
+  ;
+  ;   u   the vector being split.
+  ;   v   the direction, which need not have size one.
+  ;
+  ; `((u·v)/(v·v))·v`, exactly — the division is by the squared size, which is
+  ; always rational, so the projection is exact even where the size is not.
+  ; That is the whole reason to write it this way rather than through a unit
+  ; vector.
+  ;
+  ; Cost: nothing.
+  (_ std-projection Quantities Number)
+  (~ std-projection (u v)
+    '|(= _v ,v
+        ([product]
+          ([product] ([product] ,u _v) ([reciprocal] ([product] _v _v)))
+          _v))|)
+
+  ; (std-rejection u v) — the part of u that does not.
+  ;
+  ;   u v   as above. The two parts assemble back to u.
+  ;
+  ; Cost: nothing.
+  (_ std-rejection Quantities Number)
+  (~ std-rejection (u v) '|($ ,u (^ (std-projection ,u ,v)))|)
+
+  ; (std-cosine-squared u v) — the squared cosine of the angle between them.
+  ;
+  ;   u v   two vectors of the same length.
+  ;
+  ; The angle itself is irrational for all but a handful of pairs, and this
+  ; plane will not invent it. Its squared cosine is a ratio of norms and is
+  ; always exact — `1` for parallel, `0` for perpendicular, and comparable
+  ; between pairs, which is what an angle was usually wanted for.
+  ;
+  ; Cost: nothing.
+  (_ std-cosine-squared Quantities Number)
+  (~ std-cosine-squared (u v)
+    '|(= _d ([product] ,u ,v)
+        ([product] ([product] _d _d)
+          ([reciprocal] ([product] ([norm] ,u) ([norm] ,v)))))|)
+
+  ; (std-cross u v) — the cross product of two vectors of three.
+  ;
+  ;   u v   two vectors of length three.
+  ;
+  ; Written out, because it is a fact about three dimensions rather than an
+  ; operator of the plane: the vector perpendicular to both, whose size is the
+  ; area of the parallelogram they span.
+  ;
+  ; Cost: nothing.
+  (_ std-cross Quantities Number)
+  (~ std-cross (u v)
+    '|(= _u ,u
+        (= _v ,v
+          (= _a (std-entry 1 _u)
+            (= _b (std-entry 2 _u)
+              (= _c (std-entry 3 _u)
+                (= _d (std-entry 1 _v)
+                  (= _e (std-entry 2 _v)
+                    (= _f (std-entry 3 _v)
+                      '(($ ([product] _b _f) (^ ([product] _c _e)))
+                        ($ ([product] _c _d) (^ ([product] _a _f)))
+                        ($ ([product] _a _e) (^ ([product] _b _d))))))))))))|)
+
+  ; (std-triple u v w) — the signed volume of the box the three span.
+  ;
+  ;   u v w   three vectors of the same length.
+  ;
+  ; The determinant of the matrix they make. Zero exactly when they lie in one
+  ; plane, which is the test this is usually wanted for.
+  ;
+  ; Cost: nothing.
+  (_ std-triple ([Triple] Number Number Number) Number)
+  (~ std-triple (u v w)
+    '|(= _u ,u (= _v ,v (= _w ,w ([determinant] '(_u _v _w)))))|)
+
+  ; (std-coplanar u v w) — do the three lie in one plane? Answers 0 or 1.
+  ;
+  ;   u v w   three vectors of the same length.
+  ;
+  ; Cost: nothing.
+  (_ std-coplanar ([Triple] Number Number Number) Number)
+  (~ std-coplanar (u v w)
+    '|(= _u ,u (= _v ,v (= _w ,w ([same] ([rank] '(_u _v _w)) 2))))|)
+
+  ; ── transforms of the plane, exact ──────────────────────────────────────
+
+  ; (std-quarter-turn) — the matrix that rotates the plane a quarter turn.
+  ;
+  ; `i` does this to a quantity and this does it to a vector, which is the same
+  ; statement twice: the square of either is a half turn, and `^` is that.
+  ;
+  ; Cost: nothing.
+  (_ std-quarter-turn (? A) Number)
+  (~ std-quarter-turn () '|'('(0 -1) '(1 0))|)
+
+  ; (std-reflection) — the matrix that reflects the plane in its first axis.
+  ;
+  ; Cost: nothing.
+  (_ std-reflection (? A) Number)
+  (~ std-reflection () '|'('(1 0) '(0 -1))|)
+
+  ; (std-scaling x y) — the matrix that stretches each axis.
+  ;
+  ;   x y   what each axis is multiplied by.
+  ;
+  ; Cost: nothing.
+  (_ std-scaling Quantities Number)
+  (~ std-scaling (x y) '|(= _x ,x (= _y ,y '('(_x 0) '(0 _y))))|)
+
+  ; (std-shear k) — the matrix that slides one axis along the other.
+  ;
+  ;   k   how far.
+  ;
+  ; Cost: nothing.
+  (_ std-shear Number Number)
+  (~ std-shear (k) '|(= _k ,k '('(1 _k) '(0 1)))|)
+
+  ; (std-rotation a b) — the rotation given by a point on the unit circle.
+  ;
+  ;   a b   a pair with `a² + b² = 1`, such as `3/5` and `4/5`.
+  ;
+  ; Rotation by a named angle is not available and should not be: the cosine of
+  ; a rational angle is almost never rational, and a matrix of approximations
+  ; would be a lie about a plane that refuses floats. What IS exact is a
+  ; rotation given by a rational point on the circle, and there are infinitely
+  ; many of those — one for every Pythagorean triple.
+  ;
+  ; Example:
+  ;   |(std-rotation 3/5 4/5)|    ; the exact rotation by that angle
+  ;
+  ; Cost: nothing.
+  (_ std-rotation Quantities Number)
+  (~ std-rotation (a b) '|(= _a ,a (= _b ,b '('(_a (^ _b)) '(_b _a))))|)
+
+  ; ── the turn, entry by entry ────────────────────────────────────────────
+
+  ; (std-flat-of a) — every entry's flat part.
+  ;
+  ;   a   the extent.
+  ;
+  ; Cost: nothing.
+  (_ std-flat-of Number Number)
+  (~ std-flat-of (a) '|([flat] ,a)|)
+
+  ; (std-turned-of a) — every entry's turned part, as flat quantities.
+  ;
+  ;   a   the extent.
+  ;
+  ; Cost: nothing.
+  (_ std-turned-of Number Number)
+  (~ std-turned-of (a) '|([turned] ,a)|)
+
+  ; (std-conjugate-of a) — every entry reflected across the line.
+  ;
+  ;   a   the extent.
+  ;
+  ; std/group's `std-conjugated` says the same thing about one quantity; this
+  ; is the same operator, reaching the leaves of many.
+  ;
+  ; Cost: nothing.
+  (_ std-conjugate-of Number Number)
+  (~ std-conjugate-of (a) '|([conjugate] ,a)|)
+
+  ; ── measurement, for programs that weigh themselves ─────────────────────
+
+  ; (std-mean-vector m) — the average of a matrix's rows.
+  ;
+  ;   m   the matrix, its rows the samples.
+  ;
+  ; `[sum]` given one extent converges what it holds, and what a matrix holds
+  ; is its rows — so summing a matrix is the sum of its row vectors, and this
+  ; is that scaled by how many there were.
+  ;
+  ; Cost: nothing.
+  (_ std-mean-vector Number Number)
+  (~ std-mean-vector (m)
+    '|(= _m ,m ([product] ([reciprocal] ([count] _m)) ([sum] _m)))|)
+
+  ; (std-centred-rows m) — every row with the mean subtracted.
+  ;
+  ;   m   the matrix.
+  ;
+  ; Cost: nothing.
+  (_ std-centred-rows Number Number)
+  (~ std-centred-rows (m)
+    '|(= _m ,m
+        (= _mean (std-mean-vector _m)
+          (= _shift ([product] (^ 1) _mean)
+            ([transpose]
+              (std-added-to-columns ([transpose] _m) _shift)))))|)
+
+  ; (std-added-to-columns m v) — v added to every column of m.
+  ;
+  ;   m   the matrix.
+  ;   v   a vector as long as m has rows.
+  ;
+  ; The one shape of broadcast the plane does not do for you, and the reason it
+  ; does not: `$` insists on agreeing shapes, so adding a vector to each column
+  ; has to be written as the outer product that says which way it spreads.
+  ;
+  ; Cost: nothing.
+  (_ std-added-to-columns Quantities Number)
+  (~ std-added-to-columns (m v)
+    '|(= _m ,m
+        ($ _m (std-outer ,v (std-ones ([count] ([transpose] _m))))))|)
+
+  ; (std-ones n) — a vector of n ones.
+  ;
+  ;   n   how many.
+  ;
+  ; The first column of an identity, summed — a row of an identity is a basis
+  ; vector, and their sum is the vector that is one everywhere.
+  ;
+  ; Cost: nothing.
+  (_ std-ones Number Number)
+  (~ std-ones (n) '|([sum] ([identity] ,n))|)
+
+  ; (std-basis n k) — the k-th basis vector of n dimensions.
+  ;
+  ;   n   how many dimensions.
+  ;   k   which axis, from one.
+  ;
+  ; The k-th row of the identity, which is what a basis vector is.
+  ;
+  ; Cost: nothing.
+  (_ std-basis Quantities Number)
+  (~ std-basis (n k) '|(= _i ([identity] ,n) (std-entry ,k _i))|)
+
+  ; (std-weighted ws vs) — the weighted total of a matrix's rows.
+  ;
+  ;   ws   a vector of weights, one per row.
+  ;   vs   the matrix.
+  ;
+  ; A row vector against a matrix, which is exactly a weighted sum of its rows.
+  ;
+  ; Cost: nothing.
+  (_ std-weighted Quantities Number)
+  (~ std-weighted (ws vs) '|([product] ,ws ,vs)|)
+  ; (std-context-weighted scope weights) — Contract weights with the selected-node charge vector in selection order. Requires equal vector lengths.
+  ;
+  ;   scope   bound tree, pure selection expression, or pure selection macro.
+  ;   weights   numeric vector aligned to the selected node order.
+  ;
+  ; Example:
+  ;   (std-context-weighted scope weights)
+  ; Cost: nothing; zero model calls; exact quantity arithmetic.
+  (~ std-context-weighted (scope weights)
+    '|([product]
+      ,weights
+      ([context-charges]
+        ,scope))|)
+)

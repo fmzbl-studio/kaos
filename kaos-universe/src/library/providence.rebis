@@ -1,0 +1,101 @@
+; pleroma/providence — Pronoia, forethought: choosing between courses, and
+; holding a course to its bound.
+;
+; A mystery can offer several courses to one outcome and let the planner take
+; one; and it can fence a section so the whole mystery is refused unless the
+; section keeps within what it promised. Each course and each fenced section is
+; planned on its own against everything before it: nothing a course would have
+; done happens unless it is the one chosen.
+;
+;   (choose-fewest
+;     '(pantheon "Ledger" "Make billing honest.")
+;     '(crew "Ledger" "Make billing honest."))       ; the crew: fewer rites
+;
+;   (reversibly ((emanate "Scout" "Look around.") (cast-down "Scout")))   ; refused
+;
+; A course can also be offered INLINE, with the language's own rescue: `%?`.
+; The attempt plans; if the Pleroma refuses any rite in it, everything it did
+; is undone and the fallback plans instead, against the world as it was, with
+; the refusal as its input. Unlike choose, the attempt can bind and pass on
+; what it answers:
+;
+;   (otherwise (yoke "Ledger/Builder" "Docs/Reviewer")   ; two Archons: refused
+;              (reveal "Builder and Reviewer serve different Archons."))
+;
+; And a mystery can stop as soon as it is done: `(settle x)` is `</>`, the
+; close — nothing written after it is cast, and a fence it sits in still holds.
+(
+  (# pleroma/core)
+
+  ; (choose-fewest a b) — the course that plans with the fewest rites. Each is
+  ; a quoted mystery; to choose among more, nest:
+  ; (choose-fewest 'a '(choose-fewest 'b 'c)).
+  (~ choose-fewest (a b)
+    ($ "⟦choose\n::by\nfewest\n::a\n" a "\n::b\n" b "\n⟧"))
+
+  ; (choose-most a b) — the course that does the most.
+  (~ choose-most (a b)
+    ($ "⟦choose\n::by\nmost\n::a\n" a "\n::b\n" b "\n⟧"))
+
+  ; (first-that-plans a b) — `a` if the planner accepts it, else `b`.
+  (~ first-that-plans (a b)
+    ($ "⟦choose\n::by\nfirst\n::a\n" a "\n::b\n" b "\n⟧"))
+
+  ; (first-reversible a b) — `a` if it destroys nothing, else `b` if it does
+  ; not either.
+  (~ first-reversible (a b)
+    ($ "⟦choose\n::by\nreversible\n::a\n" a "\n::b\n" b "\n⟧"))
+
+  ; (imagine mystery) — the dry run, read before paying: plan `mystery` and
+  ; answer the rites it would cast (or the refusal it would meet), casting
+  ; none of them. `kaos pleroma plan FILE` is the same gate from the shell.
+  (~ imagine (mystery)
+    ($ "⟦imagine\n::body\n" mystery "\n⟧"))
+
+  ; (bounded most body) — `body`, refused as a whole if it would cast more
+  ; than `most` rites.
+  (_ bounded ([Bounded] Count (? Body)) Seal)
+  (~ bounded (most body)
+    '(($ "⟦fence\n::rites\n" ,most "\n⟧") ,body ($ "⟦fence\n::close\n1\n⟧")))
+
+  ; (reversibly body) — `body`, refused as a whole if any rite in it casts
+  ; down, annihilates, dethrones, forgets or dissolves.
+  (_ reversibly (? Body) Seal)
+  (~ reversibly (body)
+    '(($ "⟦fence\n::forbid\ndestructive\n⟧") ,body ($ "⟦fence\n::close\n1\n⟧")))
+
+  ; (otherwise attempt fallback) — `attempt`, or — when the Pleroma refuses
+  ; any rite in it — `fallback`, planned against the world as it was before
+  ; the attempt, with the refusal as its input. Nothing a refused attempt did
+  ; is kept.
+  (_ otherwise ([Otherwise] (? A) (? A)) (? A))
+  (~ otherwise (attempt fallback) '(%? ,attempt ,fallback))
+
+  ; (either a b c) — the first of three courses the Pleroma accepts, inline:
+  ; each is tried only when every one before it was refused, and a refused
+  ; course leaves nothing behind.
+  (_ either ([Either] (? A) (? A) (? A)) (? A))
+  (~ either (a b c) '(%? ,a (%? ,b ,c)))
+
+  ; (refusal-of attempt) — what `attempt` answered, or the words the Pleroma
+  ; refused it with, for a note or a revelation. A refused attempt leaves
+  ; nothing behind.
+  (~ refusal-of (attempt) '(%? ,attempt (.)))
+
+  ; (settle answer) — end the mystery here, answering `answer`: no rite
+  ; written after it is cast. A fence it sits in still holds.
+  (~ settle (answer) '(</> ,answer))
+
+  ; (settled-when flag answer) — settle when `flag` answers 1 — a question
+  ; like (has-angel …), a sense, a judgement — and otherwise carry on.
+  (~ settled-when (flag answer) '(% ,flag (</> ,answer) '()))
+
+  ; (once angel rite) — `rite` only if `angel` does not exist yet.
+  (~ once (angel rite) (% (has-angel angel) '() rite))
+
+  ; (unless-fate name rite) — `rite` only if no Fate called `name` holds.
+  (~ unless-fate (name rite) (% (has-fate name) '() rite))
+
+  ; (with-fate name rite) — `rite` only if the Fate `name` holds.
+  (~ with-fate (name rite) (% (has-fate name) rite '()))
+)

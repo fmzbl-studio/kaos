@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:24px}.g{font-size:16px;fill:#93650b;letter-spacing:.08em}.s{font-size:16px;fill:#665d52}.m{font-size:18px}.node{fill:#fffdfa;stroke:#29231d;stroke-width:3}.check{fill:#f6efe2;stroke:#93650b;stroke-width:3}.later{fill:#f6efe2;stroke:#93650b;stroke-width:3;stroke-dasharray:9 7}.edge{fill:none;stroke:#93650b;stroke-width:3}.pane{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}.rule{fill:none;stroke:#8a3328;stroke-width:3}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="58" class="t">A RULE THAT CANNOT BE FORGOTTEN</text>
+<text x="60" y="88" class="s">@ states a check once, at a boundary, and it runs after every transition inside</text>
+
+<rect x="50" y="120" width="1100" height="110" rx="10" class="rule" fill="#f2e4de"/>
+<text x="600" y="166" text-anchor="middle" class="g">THE MANDATE, STATED ONCE</text>
+<text x="600" y="204" text-anchor="middle" class="m">"Repair the failing test. Do not weaken a test to make it pass."</text>
+
+<g><circle cx="140" cy="380" r="46" class="node"/><text x="140" y="388" text-anchor="middle" class="s">measure</text>
+<path d="M190 380 L280 380" class="edge" marker-end="url(#a)"/>
+<circle cx="330" cy="380" r="46" class="node"/><text x="330" y="388" text-anchor="middle" class="s">observe</text>
+<path d="M380 380 L470 380" class="edge" marker-end="url(#a)"/>
+<circle cx="520" cy="380" r="46" class="node"/><text x="520" y="388" text-anchor="middle" class="s">diagnose</text>
+<path d="M570 380 L660 380" class="edge" marker-end="url(#a)"/>
+<circle cx="710" cy="380" r="46" class="node"/><text x="710" y="388" text-anchor="middle" class="s">apply</text>
+<path d="M760 380 L850 380" class="edge" marker-end="url(#a)"/>
+<circle cx="900" cy="380" r="46" class="node"/><text x="900" y="388" text-anchor="middle" class="s">commit</text></g>
+
+<g><rect x="205" y="470" width="60" height="52" rx="8" class="check"/><text x="235" y="505" text-anchor="middle" class="m">@</text><path d="M235 425 L235 470" class="edge"/>
+<rect x="395" y="470" width="60" height="52" rx="8" class="check"/><text x="425" y="505" text-anchor="middle" class="m">@</text><path d="M425 425 L425 470" class="edge"/>
+<rect x="585" y="470" width="60" height="52" rx="8" class="check"/><text x="615" y="505" text-anchor="middle" class="m">@</text><path d="M615 425 L615 470" class="edge"/>
+<rect x="775" y="470" width="60" height="52" rx="8" class="check"/><text x="805" y="505" text-anchor="middle" class="m">@</text><path d="M805 425 L805 470" class="edge"/></g>
+<text x="960" y="505" class="s">four transitions,</text>
+<text x="960" y="538" class="s">four checks</text>
+
+<rect x="50" y="590" width="1100" height="220" rx="10" class="pane"/>
+<text x="80" y="632" class="g">AND A STAGE ADDED NEXT YEAR</text>
+<g><circle cx="140" cy="720" r="40" class="node"/><path d="M185 720 L255 720" class="edge" marker-end="url(#a)"/>
+<circle cx="300" cy="720" r="40" class="node"/><path d="M345 720 L415 720" class="edge" marker-end="url(#a)"/>
+<circle cx="460" cy="720" r="40" class="later"/><text x="460" y="726" text-anchor="middle" class="s">new</text>
+<path d="M505 720 L575 720" class="edge" marker-end="url(#a)"/>
+<circle cx="620" cy="720" r="40" class="node"/>
+<rect x="425" y="770" width="70" height="30" rx="6" class="check"/><text x="460" y="793" text-anchor="middle" class="s">@</text></g>
+<text x="700" y="700" class="s">checked by the rule without anyone</text>
+<text x="700" y="734" class="s">editing the rule, or remembering it exists</text>
+<text x="700" y="778" class="s">that is the whole difference from a gate</text>
+
+<rect x="50" y="850" width="530" height="200" rx="10" class="pane"/>
+<text x="80" y="892" class="g">A GATE</text>
+<text x="80" y="936" class="s">a decision at one point,</text>
+<text x="80" y="970" class="s">written where someone</text>
+<text x="80" y="1004" class="s">thought to write it</text>
+
+<rect x="620" y="850" width="530" height="200" rx="10" class="check"/>
+<text x="650" y="892" class="g">AN INVARIANT</text>
+<text x="650" y="936" class="s">a property of a region,</text>
+<text x="650" y="970" class="s">enforced on everything</text>
+<text x="650" y="1004" class="s">that ever enters it</text>
+
+<text x="600" y="1110" text-anchor="middle" class="s">THE COST IS VISIBLE AND REAL: n STAGES ADD n−1 CALLS</text>
+<text x="600" y="1150" text-anchor="middle" class="s">which is the price of a rule that cannot be forgotten, and a reader sees it before paying it</text>
+</svg>

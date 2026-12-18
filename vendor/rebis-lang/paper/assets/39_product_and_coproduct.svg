@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">The product and the coproduct, side by side</title>
+  <desc id="desc">Product-shaped mediator input and Boolean branch agreement; these do not prove pure universal properties.</desc>
+  <defs>
+    <marker id="arrc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#087e99"/></marker>
+    <marker id="arrg" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#9b6a00"/></marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#261c35" flood-opacity=".12"/></filter>
+    <style>
+      .bg{fill:#f6f1e7}.card{fill:#fffdf8;stroke:#d8cfc0;stroke-width:2}
+      .title{font:700 40px ui-serif,Georgia,serif;fill:#251d30}
+      .subtitle{font:500 19px system-ui,sans-serif;fill:#6d6475}
+      .obj{font:700 26px ui-serif,Georgia,serif;fill:#251d30}
+      .tag{font:700 16px system-ui,sans-serif;fill:#a92a68}
+      .copy{font:500 15.5px system-ui,sans-serif;fill:#4c4455}
+      .lbl{font:600 16px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#087e99}
+      .lblg{font:600 16px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#9b6a00}
+      circle.node{fill:#fffdf8;stroke:#251d30;stroke-width:2.5}
+    </style>
+  </defs>
+  <rect width="1440" height="900" class="bg"/>
+  <text x="720" y="68" text-anchor="middle" class="title">[] and % — fan-out and choice</text>
+  <text x="720" y="100" text-anchor="middle" class="subtitle">Squares run every branch; gates choose one. Pure product and sum laws belong to __.</text>
+
+  <!-- Product -->
+  <g transform="translate(80 150)" filter="url(#shadow)">
+    <rect width="600" height="580" rx="18" class="card"/>
+    <text x="30" y="46" class="tag">[] · PRODUCT-SHAPED INPUT</text>
+    <text x="30" y="80" class="copy" font-family="ui-monospace,monospace" font-size="15">a : X → A, b : X → B; square : X → C</text>
+
+    <circle cx="300" cy="180" r="48" class="node"/><text x="300" y="190" text-anchor="middle" class="obj">A×B</text>
+    <circle cx="150" cy="340" r="42" class="node"/><text x="150" y="349" text-anchor="middle" class="obj">A</text>
+    <circle cx="450" cy="340" r="42" class="node"/><text x="450" y="349" text-anchor="middle" class="obj">B</text>
+    <circle cx="300" cy="490" r="42" class="node"/><text x="300" y="499" text-anchor="middle" class="obj">C</text>
+
+    <line x1="270" y1="215" x2="175" y2="305" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <line x1="330" y1="215" x2="425" y2="305" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <text x="185" y="270" class="lbl">π₁</text><text x="390" y="270" class="lbl">π₂</text>
+
+    <line x1="150" y1="382" x2="270" y2="465" stroke="#9b6a00" stroke-width="3" marker-end="url(#arrg)"/>
+    <line x1="450" y1="382" x2="330" y2="465" stroke="#9b6a00" stroke-width="3" marker-end="url(#arrg)"/>
+    <text x="150" y="415" class="lblg">m</text><text x="440" y="415" class="lblg">m</text>
+
+    <text x="30" y="565" class="copy">Branches proven mutually isolated: each reads its own record snapshot,</text>
+    <text x="30" y="588" class="copy">neither can observe the other's state — the independence a product's</text>
+    <text x="30" y="611" class="copy">factors are supposed to have. The mediator's arity, and each branch's</text>
+    <text x="30" y="634" class="copy">own factor, are checked in source order.</text>
+    <rect x="30" y="660" width="540" height="56" rx="10" fill="#f0e3d0" stroke="#9b6a00"/>
+    <text x="46" y="694" class="copy" font-weight="600">not a strict proof — no uniqueness check over candidate morphisms.</text>
+  </g>
+
+  <!-- Coproduct -->
+  <g transform="translate(760 150)" filter="url(#shadow)">
+    <rect width="600" height="580" rx="18" class="card"/>
+    <text x="30" y="46" class="tag">% · CONDITIONAL AGREEMENT</text>
+    <text x="30" y="80" class="copy" font-family="ui-monospace,monospace" font-size="15">yes : X → C, no : X → C; gate : X → C</text>
+
+    <circle cx="150" cy="230" r="42" class="node"/><text x="150" y="239" text-anchor="middle" class="obj" font-size="20">yes</text>
+    <circle cx="450" cy="230" r="42" class="node"/><text x="450" y="239" text-anchor="middle" class="obj" font-size="20">no</text>
+    <circle cx="300" cy="400" r="48" class="node"/><text x="300" y="410" text-anchor="middle" class="obj">C</text>
+
+    <line x1="175" y1="265" x2="278" y2="365" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <line x1="425" y1="265" x2="322" y2="365" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <text x="140" y="330" class="lbl">1</text><text x="415" y="330" class="lbl">0</text>
+
+    <text x="30" y="500" class="copy">Exactly one case runs — chosen only at evaluation time — so BOTH</text>
+    <text x="30" y="523" class="copy">codomains must agree, and both domains must agree, since a caller</text>
+    <text x="30" y="546" class="copy">downstream is written against one promise, not two. branch_agreement</text>
+    <text x="30" y="569" class="copy">checks the two branches against EACH OTHER, not against a mediator —</text>
+    <text x="30" y="592" class="copy">there is no product to declare a domain against here.</text>
+    <rect x="30" y="618" width="540" height="98" rx="10" fill="#e4eef1" stroke="#087e99"/>
+    <text x="46" y="648" class="copy" font-weight="600">An identity branch preserves its input; it must agree with the other branch.</text>
+    <text x="46" y="672" class="copy" font-weight="600">Undeclared macros are inferred; branch types are unified rather than</text>
+    <text x="46" y="696" class="copy" font-weight="600">assuming agreement or proving tag coverage from the number of leaves.</text>
+  </g>
+</svg>

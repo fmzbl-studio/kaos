@@ -1,0 +1,6 @@
+; An incident, opened the one way this company opens them: bounded, and with
+; nothing irreversible in it.
+(
+  (# bookshop/org)
+  (bounded "12" (reversibly (incident-response "INC-checkout" "checkout payments")))
+)

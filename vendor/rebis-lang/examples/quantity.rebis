@@ -1,0 +1,34 @@
+; A program that measures its own run and decides what to do about it.
+;
+; Both planes, and the joint between them. The work happens in the text plane
+; and fires models; the judging happens in the numeric plane and fires nothing.
+;
+;   kaos rebis run --dry examples/quantity.rebis
+;
+; The gate is the point. A model asked whether its own answer was good enough
+; says yes. Asked how many calls the run has made, it is not asked at all — the
+; run counts, and the count cannot be argued with by the work it is judging.
+(
+  (# std/measure)
+
+  (~ investigate (subject)
+    (-> subject "State what is known about this, and what is still missing."))
+
+  (~ deepen (subject)
+    (-> subject "Go one level further: mechanism, not description."))
+
+  (= subject "the retry queue drops messages on restart"
+
+    ; Do the work.
+    (investigate subject)
+
+    ; Then ask the run about itself. Both questions are free: one counts the
+    ; record, one counts the calls, and neither fires a model.
+    ;
+    ;   enough findings on the subject?      -> stop
+    ;   still cheap enough to keep looking?  -> go deeper
+    (std-enough subject 2
+      (-> subject "Write it up: what is established, and what would overturn it.")
+      (% (std-under (std-spent) 6)
+         (deepen subject)
+         (-> subject "Say plainly that the budget ran out before this settled.")))))

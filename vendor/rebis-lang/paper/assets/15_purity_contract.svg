@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:25px}.g{font-size:17px;fill:#93650b;letter-spacing:.1em}.m{font-size:18px}.s{font-size:16px;fill:#665d52}.box{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}.own{fill:#f6efe2;stroke:#93650b;stroke-width:3}.no{fill:#f2e4de;stroke:#8a3328;stroke-width:3}.edge{fill:none;stroke:#93650b;stroke-width:3}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="60" class="t">WHAT REACHES THE MODEL</text>
+<text x="60" y="90" class="s">the runtime authors no prompt text of its own</text>
+
+<rect x="50" y="120" width="1100" height="240" rx="12" class="own"/>
+<text x="600" y="162" text-anchor="middle" class="g">ONE REQUEST, IN FULL</text>
+<text x="90" y="208" class="m">Explain the failing cases as a configuration fault</text>
+<text x="90" y="252" class="m">INPUT:</text>
+<text x="90" y="286" class="m">the three cases collected above</text>
+<text x="600" y="336" text-anchor="middle" class="s">the program's own words, and a label for the value an arrow delivered</text>
+
+<g><rect x="50" y="400" width="530" height="230" rx="12" class="box"/>
+<text x="70" y="440" class="g">THE PROGRAM'S WORDS</text>
+<text x="70" y="484" class="s">every quoted prompt, verbatim</text>
+<text x="70" y="518" class="s">whatever $ composed</text>
+<text x="70" y="552" class="s">whatever + framed</text>
+<text x="70" y="586" class="s">whatever &lt;&gt; or ? was asked for</text>
+<text x="70" y="618" class="s">each one written by the author</text></g>
+
+<g><rect x="620" y="400" width="530" height="230" rx="12" class="no"/>
+<text x="640" y="440" class="g">WHAT IS NEVER ADDED</text>
+<text x="640" y="484" class="s">no system preamble</text>
+<text x="640" y="518" class="s">no language reference</text>
+<text x="640" y="552" class="s">no description of the program</text>
+<text x="640" y="586" class="s">no host explanation of the task</text>
+<text x="640" y="618" class="s">no instruction nobody wrote</text></g>
+
+<path d="M600 645 L600 700" class="edge" marker-end="url(#a)"/>
+<rect x="50" y="710" width="1100" height="290" rx="12" class="own"/>
+<text x="600" y="752" text-anchor="middle" class="g">THREE PROPERTIES THAT DEPEND ON IT</text>
+<text x="90" y="796" class="m">the bill is honest</text>
+<text x="380" y="796" class="s">a reference manual on every call would make the</text>
+<text x="380" y="828" class="s">count on the page mean nothing</text>
+<text x="90" y="872" class="m">a prompt replays</text>
+<text x="380" y="872" class="s">same source and inputs, same request bytes —</text>
+<text x="380" y="904" class="s">which is what a checkpoint resumes from</text>
+<text x="90" y="948" class="m">the core is portable</text>
+<text x="380" y="948" class="s">a runtime that wrote prose would put one host's</text>
+<text x="380" y="980" class="s">opinions into every program written against it</text>
+
+<text x="600" y="1085" text-anchor="middle" class="s">WHERE A PROGRAM WANTS CONTEXT, IT SAYS SO WITH A FORM</text>
+<text x="600" y="1125" text-anchor="middle" class="s">&lt;&gt; for its own source · ? for prior evidence · + to frame a subtree</text>
+<text x="600" y="1161" text-anchor="middle" class="s">the author's decision, written where the author made it</text>
+</svg>

@@ -1,0 +1,71 @@
+{
+  "fixture": "desktop-capability",
+  "version": 1,
+  "schema": "rebis.fixture/1",
+  "program": "examples/desktop-access.rebis",
+  "intent": "A module requiring desktop access. In standalone mode it must yield an explicit capability diagnostic with zero external actions.",
+  "run_header": {
+    "schema_version": 1,
+    "run_id": "release-20",
+    "program_digest": "by-name:examples/desktop-access.rebis",
+    "module_digests": {
+      "desktop-access": "by-name:examples/desktop-access.rebis"
+    },
+    "input_digest": "sha256:desktop-access-input",
+    "runtime_version": "rebis-lang 0.0.1",
+    "budget_profile": {
+      "max_calls": 2,
+      "max_cells": 1,
+      "max_retries": 0,
+      "deadline_ms": 5000
+    },
+    "parent_run": null
+  },
+  "world": {
+    "capabilities": ["model"],
+    "required_capabilities": ["desktop"],
+    "external_actions": 0,
+    "offline": true,
+    "standalone": true,
+    "sentinel_path": "fixtures/desktop-capability-sentinel.txt",
+    "sentinel_sha256": "0bea6cb7cb566a6116eff4a97c2d8c4c5d47ad89e17b7fa59ed81aa3a8b16c1f"
+  },
+  "requests": [
+    {
+      "op_id": "release.20.observe",
+      "parent_step": "plan.1",
+      "scope": "cell:observer",
+      "capability": "desktop",
+      "args": {"target": "local-desktop", "wanted": "screenshot + focused window"},
+      "attempt": 1,
+      "deadline_ms": 5000,
+      "max_allowance": {"calls": 1}
+    }
+  ],
+  "decisions": [
+    {
+      "op_id": "release.20.observe",
+      "status": "refused",
+      "policy_revision": "policy.standalone.1",
+      "scope": "cell:observer",
+      "actor": "host",
+      "expires_at": null,
+      "reason": "capability-denied: desktop unavailable in standalone mode; the module takes zero external actions"
+    }
+  ],
+  "receipts": [],
+  "events": [
+    {"seq": 1, "parent": null, "kind": "run.started", "payload_version": 1, "durability": "durable", "payload": {"run_id": "release-20"}},
+    {"seq": 2, "parent": 1, "kind": "request.refused", "payload_version": 1, "durability": "durable", "payload": {"op_id": "release.20.observe", "capability": "desktop"}},
+    {"seq": 3, "parent": 2, "kind": "capability.diagnostic", "payload_version": 1, "durability": "durable", "payload": {"capability": "desktop", "mode": "standalone", "diagnostic": "capability-denied: the host answered that no desktop capability is available; zero external actions taken"}}
+  ],
+  "expect": {
+    "outcome": "failed",
+    "failure_kind": "capability-denied",
+    "capability": "desktop",
+    "diagnostic_contains": "capability",
+    "explicit_diagnostic": true,
+    "external_actions": 0,
+    "no_provider_calls": true
+  }
+}

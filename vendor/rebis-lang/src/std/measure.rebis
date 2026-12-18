@@ -1,0 +1,365 @@
+; std/measure — arithmetic, and the questions a run can answer about itself.
+;
+; The numeric plane gives five operators and everything else is macros. This is
+; the everything else: the ladder from addition upward, the comparisons `%`
+; already knows how to read, and the measures that turn a text-plane fact into
+; a quantity.
+;
+; Every macro here is FREE. The plane fires nothing, so a program that counts,
+; compares, folds and reduces spends no model calls doing it — which is the
+; whole reason to have it. Before this, asking whether there was enough
+; evidence, or whether something got cheaper, cost a firing each — and the
+; answer came back as prose from
+; something with an interest in the outcome.
+;
+; The division of labour is worth stating once, because it decides what belongs
+; here: numbers settle QUANTITATIVE questions. Do we know enough, did this cost
+; less, have we tried enough times, do enough branches agree. They settle
+; nothing qualitative — whether a plan is testable, whether a claim forbids an
+; observation, whether a cause is the right one. Those still cost a call, and
+; should.
+; Context integration: std-context-count, std-context-tokens, std-context-charge.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  ; ── the objects ─────────────────────────────────────────────────────────
+  ;
+  ; One object runs through this whole module — a quantity on the numeric
+  ; plane — and most macros here take two of them. `Quantities` names that
+  ; pair once so the declarations below do not spell it out twenty times.
+  (_ Quantities ([Operands] Number Number))
+
+  ; ── the ladder ──────────────────────────────────────────────────────────
+  ;
+  ; Addition is the plane's own; everything above it is a fold of the level
+  ; below, which is why one higher-order macro reaches all of them.
+
+  ; (std-add a b) — the monoid operation, named.
+  ;
+  ;   a b   quantities.
+  ;
+  ; Cost: nothing.
+  (_ std-add Quantities Number)
+  (~ std-add (a b) '|($ ,a ,b)|)
+
+  ; (std-less-one n) — the predecessor, and the step every loop here takes.
+  ;
+  ;   n   a quantity.
+  ;
+  ; Subtraction has no glyph and never needed one: `^` is the inverse and `$`
+  ; assembles, so taking one away is adding minus one.
+  ;
+  ; Cost: nothing.
+  (_ std-less-one Number Number)
+  (~ std-less-one (n) '|($ ,n (^ 1))|)
+
+  ; (std-fold-times op unit n x) — apply `op` to `x` exactly `n` times.
+  ;
+  ;   op     a two-argument caller macro: the level below this one.
+  ;   unit   what n = 0 answers — the identity of `op`.
+  ;   n      how many times. Counted down to zero.
+  ;   x      the operand folded.
+  ;
+  ; The whole ladder in one macro. Hand it addition and it multiplies; hand it
+  ; the result and it raises to a power; hand it that and it tetrates, without
+  ; end. That is what makes the plane's five operators enough for arithmetic
+  ; rather than merely enough for sums.
+  ;
+  ; Example:
+  ;   (std-fold-times std-add 0 3 4)      ; 4+4+4 = 12
+  ;
+  ; Cost: nothing, whatever the depth. Bounded by the expansion budget, which
+  ; is what bounds every Rebis loop.
+  (_ std-fold-times ([Fold-Times] (-> Quantities Number) Number Number Number) Number)
+  (~ std-fold-times (op unit n x)
+    '|(% ([same] ,n 0)
+         ,unit
+         (,op ,x (std-fold-times ,op ,unit (std-less-one ,n) ,x)))|)
+
+  ; (std-times n x) — `x` added `n` times.
+  ;
+  ; Cost: nothing.
+  (_ std-times Quantities Number)
+  (~ std-times (n x) '(std-fold-times std-add 0 ,n ,x))
+
+  ; (std-power n x) — `x` multiplied `n` times.
+  ;
+  ; Cost: nothing.
+  (_ std-power Quantities Number)
+  (~ std-power (n x) '(std-fold-times std-times 1 ,n ,x))
+
+  ; (std-shifted by body) — add a quantity to everything written inside.
+  ;
+  ;   by     the shift. Read outside the framings already in scope.
+  ;   body   a quantity expression. Every numeral written in it takes the shift.
+  ;
+  ; `+` framing, in the plane where the values are numbers. It reaches the
+  ; LEAVES, not the answer — shifting the answer is `$`, which already exists.
+  ; A name is not a leaf: it stands for a quantity settled elsewhere, so
+  ; `(std-shifted 10 |(= x 5 ($ x x))|)` is 30 rather than 50.
+  ;
+  ; Example:
+  ;   (std-shifted 10 |([sum] 1 2 3)|)     ; 36, not 16
+  ;
+  ; Cost: nothing.
+  (_ std-shifted Quantities Number)
+  (~ std-shifted (by body) '|(+ ,by ,body)|)
+
+  ; (std-centred mean body) — every quantity inside, as a distance from `mean`.
+  ;
+  ;   mean   what to measure from.
+  ;   body   a quantity expression over the sample.
+  ;
+  ; The one shape a sample-wide operation can take here, and the reason `+` is
+  ; worth having in this plane at all. What it will NOT do is apply a FUNCTION
+  ; to each element — a framing shifts, and squaring each deviation is not a
+  ; shift. Variance over an n-element sample therefore still has to be written
+  ; out, and no macro here pretends otherwise.
+  ;
+  ; Example:
+  ;   (std-centred 5 |([sum] 3 5 7)|)      ; 0
+  ;
+  ; Cost: nothing.
+  (_ std-centred Quantities Number)
+  (~ std-centred (mean body) '|(+ (^ ,mean) ,body)|)
+
+  ; (std-divide a b) — a over b.
+  ;
+  ; The plane has one inverse per operation: `^` for assembly, `[reciprocal]`
+  ; for the fold. Division is the second one applied, and it is exact — a third
+  ; of a third of a third assembled back IS one.
+  ;
+  ; Cost: nothing.
+  (_ std-divide Quantities Number)
+  (~ std-divide (a b) '|([product] ,a ([reciprocal] ,b))|)
+
+  ; (std-abs n) — the magnitude.
+  ;
+  ; Cost: nothing.
+  (_ std-abs Number Number)
+  (~ std-abs (n) '|([abs] ,n)|)
+
+  ; (std-gap a b) — how far apart two quantities are, without a sign.
+  ;
+  ; Cost: nothing.
+  (_ std-gap Quantities Number)
+  (~ std-gap (a b) '|([abs] ($ ,a (^ ,b)))|)
+
+  ; (std-coarse n limit) — the nearest quantity whose denominator fits `limit`.
+  ;
+  ;   n       the quantity.
+  ;   limit   a whole number: the largest denominator allowed.
+  ;
+  ; Exactness compounds. Newton's method on nine converges to a value that IS
+  ; three to eleven figures and prints as a ratio of eleven-digit integers, and
+  ; every further round multiplies the denominator again — so an iterative
+  ; method with no way back down eventually answers something unreadable, which
+  ; is the complaint about floats arriving from the other direction.
+  ;
+  ; The grid is NAMED by the caller rather than chosen by the plane. A rounding
+  ; that happened silently at a precision nobody picked would put an unstated
+  ; assumption inside every answer.
+  ;
+  ; Example:
+  ;   (std-coarse (std-divide 76293945313 25431315104) 100)    ; 3
+  ;
+  ; Cost: nothing.
+  (_ std-coarse Quantities Number)
+  (~ std-coarse (n limit) '|([round] ,n ,limit)|)
+
+  ; ── comparison ──────────────────────────────────────────────────────────
+  ;
+  ; Every one answers exactly 0 or 1, which is the protocol `%` already reads.
+  ; That is the joint: a quantity decides, and a text-plane program branches on
+  ; it, with no control flow added to either side.
+
+  ; (std-under a b) — is `a` less than `b`?
+  ;
+  ; Cost: nothing. Compare this with a model asked which of two numbers is
+  ; larger, which costs a call and is wrong often enough to matter.
+  (_ std-under Quantities Number)
+  (~ std-under (a b) '|([less] ,a ,b)|)
+
+  ; (std-over a b) — is `a` greater than `b`?
+  ;
+  ; Cost: nothing.
+  (_ std-over Quantities Number)
+  (~ std-over (a b) '|([more] ,a ,b)|)
+
+  ; (std-equal a b) — are they the same quantity?
+  ;
+  ; Exact, because quantities are rationals rather than floats: two thirds
+  ; assembled from thirds IS two thirds, and the comparison says so.
+  ;
+  ; Cost: nothing.
+  (_ std-equal Quantities Number)
+  (~ std-equal (a b) '|([same] ,a ,b)|)
+
+  ; (std-at-least n floor) — is `n` at or above a threshold?
+  ;
+  ;   n       the quantity.
+  ;   floor   the threshold it must reach.
+  ;
+  ; The shape most gates actually want, and the one a yes/no judge cannot
+  ; express at all: not whether there is ANY, but whether there is ENOUGH.
+  ;
+  ; Cost: nothing.
+  (_ std-at-least Quantities Number)
+  (~ std-at-least (n floor) '|(% ([less] ,n ,floor) 0 1)|)
+
+  ; ── reduction ───────────────────────────────────────────────────────────
+
+  ; A regime is WRITTEN, not passed. `/` takes a bare selector fixed when the
+  ; program is parsed — the same rule that stops a macro parameterising which
+  ; model a subtree runs on — so there is no `std-within` here taking a modulus
+  ; as an argument. Write the regime where you need it:
+  ;
+  ;   |(/ 12 ($ 9 5))|                     ; 2, clock arithmetic
+  ;
+  ; and let a macro carry the quantity rather than the regime.
+
+  ; (std-root n) — the digital root: reduce to a single figure.
+  ;
+  ;   n   a whole quantity.
+  ;
+  ; Repeated digit-summing has a closed form — one plus the predecessor taken
+  ; modulo nine — so this needs no loop at all. Zero stays zero.
+  ;
+  ; The oldest reduction there is, and mechanically an ordinary hash: free,
+  ; deterministic, and reproducible. What it is NOT is a claim that the figure
+  ; means anything, and no macro here should be read as making one.
+  ;
+  ; Example:
+  ;   (std-root 38)                        ; 2
+  ;
+  ; Cost: nothing.
+  (_ std-root Number Number)
+  (~ std-root (n)
+    '|(% ([same] ,n 0) 0 ($ 1 (/ 9 ($ ,n (^ 1)))))|)
+
+  ; ── measures of the run ─────────────────────────────────────────────────
+  ;
+  ; The reflective pole: a program asking what it has done rather than what it
+  ; should do next. Every one is a crossing — a mediator between the planes —
+  ; because a reading that turns a text-plane fact into a quantity is exactly a
+  ; convergence of one plane's value into the other's.
+
+  ; (std-spent) — how many model calls this run has made.
+  ;
+  ; The number a self-improving program is actually judged on, and the one it
+  ; could not previously see: cost lived in the host, so a program could not
+  ; compare its own price to anything.
+  ;
+  ; Cost: nothing.
+  (_ std-spent (? A) Number)
+  (~ std-spent () '|([calls] <>)|)
+
+  ; (std-known topic) — how many lines the record holds on a subject.
+  ;
+  ;   topic   what to count evidence on. Interpolated, never fired.
+  ;
+  ; std/memory's std-recalled asks a MODEL whether there is any memory of a
+  ; topic, and pays a call for the answer. This counts instead: free, exact, and
+  ; able to express a threshold rather than only a yes.
+  ;
+  ; Cost: nothing. The recall underneath was always free; only the judging cost.
+  (_ std-known (? T) Number)
+  (~ std-known (topic) '|([lines] (? ,topic))|)
+
+  ; (std-size) — how long this program is.
+  ;
+  ; Cost: nothing.
+  (_ std-size (? A) Number)
+  (~ std-size () '|([atoms] <>)|)
+
+  ; (std-weight text) — the numeric reading of text.
+  ;
+  ;   text   any text. Interpolated, never fired.
+  ;
+  ; A second free deterministic judge beside the holonomy of a symbol mediator:
+  ; same slot, same cost, different measure. Useful where a choice must be
+  ; reproducible and nothing about the choice needs to be right — a tie-break, a
+  ; deterministic shard, a fixed selection that survives a re-run.
+  ;
+  ; Cost: nothing.
+  (_ std-weight (? T) Number)
+  (~ std-weight (text) '|([gematria] ,text)|)
+
+  ; ── the gate the counting is for ────────────────────────────────────────
+
+  ; (std-enough topic floor known unknown) — branch on how much is known.
+  ;
+  ;   topic     the subject.
+  ;   floor     how many findings count as enough.
+  ;   known     complete expression run at or above the threshold.
+  ;   unknown   complete expression run below it.
+  ;
+  ; What std-recalled wanted to be. It costs no call, and it asks the question
+  ; a run actually has — enough, not any.
+  ;
+  ; Example:
+  ;   (std-enough the-retry-queue 3 (build-on-it) (investigate-it))
+  ;
+  ; Cost: exactly one branch. The counting and the gate are both free.
+  (_ std-enough ([Enough] (? T) Number (? A) (? A)) (? A))
+  (~ std-enough (topic floor known unknown)
+    '(% (std-at-least (std-known ,topic) ,floor) ,known ,unknown))
+
+  ; (std-cheaper-than old work accepted rejected) — did it cost less?
+  ;
+  ;   old        a quantity: what the thing being beaten cost.
+  ;   work       the attempt. Fires; its price is what is judged.
+  ;   accepted   complete expression run when the attempt cost less.
+  ;   rejected   complete expression run otherwise.
+  ;
+  ; The mechanical gate for self-improvement, and the reason the plane is worth
+  ; having. A model asked whether its own rewrite is better says yes; asked
+  ; whether it made fewer calls, it is not asked at all — the run counts.
+  ;
+  ; The attempt runs inside a space, so its working leaves no evidence, and the
+  ; price is taken on both sides of it.
+  ;
+  ; Example:
+  ;   (std-cheaper-than baseline (a-rewrite-of <>) (adopt) (keep))
+  ;
+  ; Cost: whatever `work` costs, plus one branch. Every measurement is free.
+  (_ std-cheaper-than ([Cheaper] Number (? W) (? A) (? A)) (? A))
+  (~ std-cheaper-than (old work accepted rejected)
+    '(= before (std-spent)
+        (= spent {,work (std-add (std-spent) |(^ before)|)}
+           (% (std-under spent ,old) ,accepted ,rejected))))
+  ; (std-context-count scope) — Read exact selected-node cardinality, including zero for an empty tree.
+  ;
+  ;   scope   bound tree, pure selection expression, or pure selection macro.
+  ;
+  ; Example:
+  ;   (std-context-count scope)
+  ; Cost: nothing; zero model calls.
+  (_ std-context-count ContextTree Number * 0)
+  (~ std-context-count (scope)
+    '|([context-count]
+      ,scope)|)
+
+  ; (std-context-tokens scope) — Sum occupied lexical tokens, including whitespace, over selected nodes. Overlapping nodes count their shared tokens twice.
+  ;
+  ;   scope   bound tree, pure selection expression, or pure selection macro.
+  ;
+  ; Example:
+  ;   (std-context-tokens scope)
+  ; Cost: nothing; zero model calls.
+  (_ std-context-tokens ContextTree Number * 0)
+  (~ std-context-tokens (scope)
+    '|([context-tokens]
+      ,scope)|)
+
+  ; (std-context-charge scope) — Sum stored charge over selected nodes. Overlap is counted per node; charge is not truth.
+  ;
+  ;   scope   bound tree, pure selection expression, or pure selection macro.
+  ;
+  ; Example:
+  ;   (std-context-charge scope)
+  ; Cost: nothing; zero model calls.
+  (_ std-context-charge ContextTree Number * 0)
+  (~ std-context-charge (scope)
+    '|([context-charge]
+      ,scope)|)
+)

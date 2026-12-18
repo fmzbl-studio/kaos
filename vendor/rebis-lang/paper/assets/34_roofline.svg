@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1300">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:24px}.g{font-size:16px;fill:#93650b;letter-spacing:.08em}.m{font-size:17px}.s{font-size:15px;fill:#665d52}.c{font-size:14px;fill:#8a3328}.ax{fill:none;stroke:#29231d;stroke-width:2.5}.roof{fill:none;stroke:#93650b;stroke-width:4}.lim{fill:none;stroke:#8a3328;stroke-width:2.5;stroke-dasharray:9 6}.grid{fill:none;stroke:#e6ded0;stroke-width:1.5}.box{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}.tint{fill:#f6efe2;stroke:#93650b;stroke-width:2.5}.warn{fill:#f2e4de;stroke:#8a3328;stroke-width:2.5}.dot{fill:#29231d}.dotb{fill:#93650b}</style></defs>
+<rect width="1200" height="1300" fill="#fffdfa"/>
+<text x="50" y="52" class="t">THE BOUND IS COMPUTED BEFORE ANYTHING IS PROPOSED</text>
+<text x="50" y="80" class="s">so a design is measured against what is possible, not against the last design</text>
+
+<g class="grid"><path d="M180 620 L1080 620"/><path d="M180 520 L1080 520"/><path d="M180 420 L1080 420"/><path d="M180 320 L1080 320"/><path d="M180 220 L1080 220"/>
+<path d="M330 160 L330 700"/><path d="M480 160 L480 700"/><path d="M630 160 L630 700"/><path d="M780 160 L780 700"/><path d="M930 160 L930 700"/></g>
+
+<path d="M180 700 L1080 700" class="ax"/><path d="M180 700 L180 160" class="ax"/>
+<text x="630" y="748" text-anchor="middle" class="m">arithmetic intensity · operations per byte moved</text>
+<text x="60" y="430" class="m" transform="rotate(-90 60 430)">operations / second</text>
+
+<path d="M180 660 L560 240" class="roof"/><path d="M560 240 L1080 240" class="roof"/>
+<text x="300" y="420" class="g" transform="rotate(-48 300 420)">BANDWIDTH BOUND</text>
+<text x="800" y="222" class="g">COMPUTE BOUND</text>
+
+<path d="M560 240 L560 700" class="lim"/>
+<text x="560" y="726" text-anchor="middle" class="c">the ridge point · a property of the MACHINE</text>
+
+<path d="M180 300 L1080 300" class="lim"/>
+<text x="196" y="288" class="c">thermal ceiling · package power ÷ energy per op</text>
+
+<circle cx="255" cy="606" r="9" class="dot"/><text x="276" y="598" class="s">decode · intensity near 1</text>
+<text x="276" y="624" class="c">where inference actually lives</text>
+<circle cx="840" cy="240" r="9" class="dotb"/><text x="700" y="200" class="s">prefill · high intensity</text>
+
+<path d="M255 596 L255 500" class="lim"/>
+<text x="272" y="466" class="s">headroom a better memory</text>
+<text x="272" y="492" class="s">system could take</text>
+
+<rect x="50" y="790" width="352" height="170" rx="10" class="tint"/>
+<text x="70" y="828" class="g">THERMAL</text>
+<text x="70" y="866" class="s">package watts ÷ energy per op</text>
+<text x="70" y="898" class="s">no architecture escapes it</text>
+<text x="70" y="936" class="c">usually binds a large die</text>
+
+<rect x="424" y="790" width="352" height="170" rx="10" class="tint"/>
+<text x="444" y="828" class="g">BANDWIDTH</text>
+<text x="444" y="866" class="s">GB/s × arithmetic intensity</text>
+<text x="444" y="898" class="s">nothing else, for a memory-</text>
+<text x="444" y="924" class="s">bound phase</text>
+<text x="444" y="950" class="c">binds decode, always</text>
+
+<rect x="798" y="790" width="352" height="170" rx="10" class="tint"/>
+<text x="818" y="828" class="g">AREA</text>
+<text x="818" y="866" class="s">a reticle of multipliers</text>
+<text x="818" y="898" class="s">× the clock</text>
+<text x="818" y="930" class="c">the one architects reach for,</text>
+<text x="818" y="952" class="c">usually the least binding</text>
+
+<rect x="50" y="990" width="1100" height="120" rx="10" class="box"/>
+<text x="600" y="1030" text-anchor="middle" class="g">THE BOUND IS THE SMALLEST OF THE THREE, AND WHICH ONE IT IS CHANGES WHAT TO DO NEXT</text>
+<text x="600" y="1070" text-anchor="middle" class="s">thermal binding means spend energy per operation · bandwidth binding means buy memory ·</text>
+<text x="600" y="1096" text-anchor="middle" class="s">area binding means the design is small and can simply be made larger</text>
+
+<rect x="50" y="1136" width="1100" height="128" rx="10" class="warn"/>
+<text x="600" y="1176" text-anchor="middle" class="g">WHY THIS ORDER MATTERS</text>
+<text x="600" y="1214" text-anchor="middle" class="s">a design at 60% of the bound and one at 90% are not two points to compare —</text>
+<text x="600" y="1244" text-anchor="middle" class="s">the first has headroom another architecture can take, the second is nearly finished</text>
+</svg>

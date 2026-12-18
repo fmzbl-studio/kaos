@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:26px}.g{font-size:17px;fill:#93650b;letter-spacing:.1em}.m{font-size:21px}.s{font-size:15px;fill:#665d52}.box{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}.hd{fill:#f6efe2;stroke:#93650b;stroke-width:2}</style></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="62" class="t">THE COMPLETE WRITTEN ALPHABET</text>
+<text x="60" y="92" class="s">four shapes, twenty-odd marks · a form says how, its body says what</text>
+
+<g><rect x="50" y="120" width="360" height="200" rx="10" class="hd"/><text x="70" y="150" class="g">VALUES</text>
+<text x="70" y="188" class="m">"…"</text><text x="175" y="188" class="s">a prompt · one call</text>
+<text x="70" y="222" class="m">word</text><text x="175" y="222" class="s">a symbol or macro name</text>
+<text x="70" y="256" class="m">nothing</text><text x="175" y="256" class="s">absence, not the word</text>
+<text x="70" y="290" class="m">&lt;&gt;</text><text x="175" y="290" class="s">the program's own source</text></g>
+
+<g><rect x="430" y="120" width="360" height="200" rx="10" class="hd"/><text x="450" y="150" class="g">FLOW</text>
+<text x="450" y="188" class="m">-&gt;</text><text x="555" y="188" class="s">move the answer forward</text>
+<text x="450" y="222" class="m">&lt;-</text><text x="555" y="222" class="s">refine backward</text>
+<text x="450" y="256" class="m">^</text><text x="555" y="256" class="s">the orientation dual</text>
+<text x="450" y="290" class="s">both fold left to right</text></g>
+
+<g><rect x="810" y="120" width="340" height="200" rx="10" class="hd"/><text x="830" y="150" class="g">BOUNDARIES</text>
+<text x="830" y="188" class="m">( )</text><text x="925" y="188" class="s">one abstraction</text>
+<text x="830" y="222" class="m">[m]</text><text x="925" y="222" class="s">mediator square</text>
+<text x="830" y="256" class="m">{ }</text><text x="925" y="256" class="s">imaginary space</text>
+<text x="830" y="290" class="m">| |</text><text x="925" y="290" class="s">the numeric plane</text></g>
+
+<g><rect x="50" y="345" width="360" height="200" rx="10" class="box"/><text x="70" y="375" class="g">CHOICE AND LAW</text>
+<text x="70" y="413" class="m">%</text><text x="175" y="413" class="s">gate · one branch runs</text>
+<text x="70" y="447" class="m">@</text><text x="175" y="447" class="s">a rule over every arrow</text>
+<text x="70" y="481" class="s">the gate is the only lazy form;</text>
+<text x="70" y="509" class="s">recursion terminates through it</text></g>
+
+<g><rect x="430" y="345" width="360" height="200" rx="10" class="box"/><text x="450" y="375" class="g">MEMORY</text>
+<text x="450" y="413" class="m">?</text><text x="555" y="413" class="s">recall · fires nothing</text>
+<text x="450" y="447" class="m">!</text><text x="555" y="447" class="s">keep beyond the run</text>
+<text x="450" y="481" class="m">*</text><text x="555" y="481" class="s">supersede a belief</text>
+<text x="450" y="515" class="m">{ }</text><text x="555" y="515" class="s">leave no evidence</text></g>
+
+<g><rect x="810" y="345" width="340" height="200" rx="10" class="box"/><text x="830" y="375" class="g">COMPOSITION</text>
+<text x="830" y="413" class="m">$</text><text x="925" y="413" class="s">one prompt, many parts</text>
+<text x="830" y="447" class="m">=</text><text x="925" y="447" class="s">bind · pay once</text>
+<text x="830" y="481" class="m">+</text><text x="925" y="481" class="s">frame a subtree</text>
+<text x="830" y="515" class="s">$ fires once, not per part</text></g>
+
+<g><rect x="50" y="570" width="360" height="200" rx="10" class="box"/><text x="70" y="600" class="g">ABSTRACTION</text>
+<text x="70" y="638" class="m">~</text><text x="175" y="638" class="s">macro over syntax</text>
+<text x="70" y="672" class="m">'</text><text x="175" y="672" class="s">quote a template</text>
+<text x="70" y="706" class="m">,</text><text x="175" y="706" class="s">splice into it</text>
+<text x="70" y="740" class="m">#</text><text x="175" y="740" class="s">import · definitions only</text></g>
+
+<g><rect x="430" y="570" width="360" height="200" rx="10" class="box"/><text x="450" y="600" class="g">MODALITY</text>
+<text x="450" y="638" class="m">/</text><text x="555" y="638" class="s">which model answers</text>
+<text x="450" y="672" class="m">&lt;-&gt;</text><text x="555" y="672" class="s">keep the reasoning</text>
+<text x="450" y="706" class="m">&gt;-&lt;</text><text x="555" y="706" class="s">close deliberation</text>
+<text x="450" y="740" class="m">:</text><text x="555" y="740" class="s">how hard to think</text></g>
+
+<g><rect x="810" y="570" width="340" height="200" rx="10" class="box"/><text x="830" y="600" class="g">SEAMS</text>
+<text x="830" y="638" class="m">&amp;</text><text x="925" y="638" class="s">receive · may suspend</text>
+<text x="830" y="672" class="m">&amp;:</text><text x="925" y="672" class="s">obtain a named source</text>
+<text x="830" y="706" class="m">&gt;&lt;</text><text x="925" y="706" class="s">generate Rebis and run it</text>
+<text x="830" y="740" class="s">the only forms that leave</text></g>
+
+<rect x="50" y="790" width="1100" height="65" rx="10" class="box"/>
+<text x="70" y="830" class="m">?&lt; ... &gt;</text><text x="245" y="830" class="s">charged context trees</text>
+<text x="700" y="830" class="m">?~</text><text x="770" y="830" class="s">legacy excerpts</text>
+<rect x="50" y="875" width="1100" height="125" rx="10" class="hd"/>
+<text x="600" y="909" text-anchor="middle" class="t">THE RULE THAT GOVERNS ALL OF THEM</text>
+<text x="600" y="949" text-anchor="middle" class="s">a form holds over its body · an inner one overrides it · closing the body restores what held before</text>
+<text x="600" y="981" text-anchor="middle" class="s">selector strings are data · context selection makes no model calls · local work is bounded</text>
+
+<text x="600" y="1035" text-anchor="middle" class="s">FOUR SHAPES UNDERNEATH</text>
+<text x="600" y="1075" text-anchor="middle" class="s">a prompt is a call · a boundary is an abstraction · an arrow moves an answer · a square mediates</text>
+<text x="600" y="1115" text-anchor="middle" class="s">every mark above is one of those four wearing a sigil</text>
+</svg>

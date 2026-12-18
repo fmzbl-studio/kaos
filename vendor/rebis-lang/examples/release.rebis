@@ -1,0 +1,36 @@
+; examples/release.rebis — the release-review program.
+;
+; This is the ONE program of the release review. The workflow itself lives in
+; the four coordination modules it imports; this file only binds the three
+; host ports and starts the run. It never publishes: the last value it can
+; answer is a decision, a held record or a refusal, and publishing stays a
+; separate host decision.
+;
+; THE THREE PORTS. `&` receives host input; the guide binds it with
+; `(= port (&) body)`. The host answers, in order:
+;
+;   rr-run-header   the run header — schema_version, run_id, program_digest,
+;                   module_digests, input_digest, runtime_version,
+;                   budget_profile, and parent_run when this run resumes a
+;                   held one. Nothing in this program or the library reads a
+;                   path, a clock, a network or a credential; the host's
+;                   answers arrive here and nowhere else.
+;   rr-now-digests  the digest of EACH imported module as it is NOW, keyed by
+;                   module path, so the resumption checks have something to
+;                   compare the recorded digests against.
+;   rr-evidence     the input the run was started on: failing_test,
+;                   patch_summary, capability, and — on a resumed run —
+;                   held_question, missing_log and first_account.
+;
+; A host that answers nothing is not an error in the language: the header
+; check refuses the run at the top, before any cell is woken.
+
+(# std/regulation)
+(# std/signals)
+(# std/roles)
+(# std/pathways)
+
+(= rr-run-header (&)
+   (= rr-now-digests (&)
+      (= rr-evidence (&)
+         (rr-release-review rr-run-header rr-now-digests rr-evidence))))

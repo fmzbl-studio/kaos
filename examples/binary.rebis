@@ -1,0 +1,16 @@
+; Binary mode — a run whose shape you choose, one door at a time.
+;
+; Run this and Kaos raises a fullscreen screen with two doors on it. ← and →
+; move; enter or a click opens one. The branch behind the other door is never
+; expanded, so this program costs its DEPTH — three model calls on any route
+; through it — rather than the seven a tree this wide would otherwise be.
+;
+; Deciding the forks costs nothing at all: the condition is a hand, not a model.
+(
+  (# kaos/binary)
+
+  (door "explain it"   (door "for me"      ("Explain this codebase to someone who will maintain it.")
+                              "for a stranger" ("Explain this codebase to someone seeing it for the first time."))
+        "change it"    (door "smallest thing" ("Find the smallest change that would improve this codebase most.")
+                              "the hard part"  ("Find the part of this codebase that is hardest to change, and say why.")))
+)

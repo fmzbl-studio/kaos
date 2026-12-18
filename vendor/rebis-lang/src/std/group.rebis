@@ -1,0 +1,327 @@
+; std/group — symmetry, and what a program is allowed to be indifferent to.
+;
+; A group is a set of transformations you can undo and compose. Rebis already
+; has several and did not name them, which is why this module is worth having:
+; `^` is an involution in every plane, `i` generates a cycle of four in the
+; numeric one, `[conjugate]` is the order-two automorphism of the turned plane,
+; and std/geometry's std-triangle is the three rotations of a circuit read as
+; three branches. The vocabulary was in use before it had a word.
+;
+; ── What the pairing actually makes ─────────────────────────────────────────
+;
+; Two things, and neither is ordinary group theory.
+;
+; FIRST: an orbit is a fan-out. A group acting on a working produces a set of
+; readings, and a square's branches are exactly a set of readings — unordered,
+; mutually isolated, merged in source order. So `([judge] work (act work)
+; (act (act work)))` IS the orbit, and the mediation asks the one question
+; group theory asks of an orbit: does it collapse to a point? An answer that
+; survives every reading is a FIXED POINT of the action, and a fixed point is
+; what a program means by a conclusion that does not depend on how it was
+; approached.
+;
+; SECOND: the action is approximate, and the defect is measured. Classical
+; group theory has exact actions — `g` fixes `x` or it does not. A model's
+; answers are not exact, so an orbit does not collapse to a point but to a
+; ball, and the radius of that ball is the holonomy the deterministic mediator
+; already computes. That is the new object here: a GROUP ACTION UP TO
+; HOLONOMY. The symmetry is real, the invariance is partial, and the amount by
+; which it fails is a number in `0..=1` that a symbol judge produces for free.
+;
+; ── Why both planes ─────────────────────────────────────────────────────────
+;
+; The same abstract group acts in both, and this is the practical point rather
+; than an aesthetic one. In `| |` its action is exact, faithful, and FREE:
+; `([product] i i i i)` is `1` with no model available at all, so a symmetry
+; argument can be developed, checked, and thrown away at no cost. In the text
+; plane the same group acts on workings, the action costs one firing per
+; reading, and the invariance holds only up to holonomy. Develop the argument
+; where it is free; spend firings only where it has to be spent.
+;
+; ── Judge convention, as everywhere in std ──────────────────────────────────
+;
+; A SYMBOL judge mediates deterministically and fires no model — which makes
+; every invariance test in this module promptless. A prompt or program judge
+; mediates conventionally and costs one call.
+;
+; Structural module: no prompt text — the transformations, the workings, and
+; the judges are all caller parameters.
+; Context integration: std-context-orbit.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  (# std/geometry)
+
+  ; ── the representation that costs nothing ───────────────────────────────
+
+  ; (std-turn n) — a quarter turn of the numeric plane.
+  ;
+  ;   n   the quantity to rotate.
+  ;
+  ; The generator of the unit cycle. Four turns are the identity — that is the
+  ; relation the plane was extended to satisfy, and it holds exactly rather
+  ; than nearly, so it is the one place in the language where a group law can
+  ; be CHECKED instead of judged.
+  ;
+  ; Example:
+  ;   (std-turn (std-turn (std-turn (std-turn |3|))))     ; 3
+  ;
+  ; Cost: nothing.
+  (_ std-turn Number Number)
+  (~ std-turn (n) '|([product] ,n i)|)
+
+  ; (std-half-turn n) — two quarter turns, which is negation.
+  ;
+  ;   n   the quantity.
+  ;
+  ; `^` was already this element and did not know it: the involution the text
+  ; plane spends on orientation and a list spends on order is, in the numeric
+  ; plane, the square of the quarter turn. One element, three representations,
+  ; picked by where it is written.
+  ;
+  ; Cost: nothing.
+  (_ std-half-turn Number Number)
+  (~ std-half-turn (n) '|(^ ,n)|)
+
+  ; (std-conjugated n) — the reflection that fixes the flat quantities.
+  ;
+  ;   n   the quantity.
+  ;
+  ; An involution, and the only nontrivial symmetry of the turned plane that
+  ; leaves every unturned quantity where it is. Conjugating twice is the
+  ; quantity you started with.
+  ;
+  ; Cost: nothing.
+  (_ std-conjugated Number Number)
+  (~ std-conjugated (n) '|([conjugate] ,n)|)
+
+  ; (std-norm-of n) — a quantity times its own reflection.
+  ;
+  ;   n   the quantity.
+  ;
+  ; The bridge OUT of the turned plane: it sends a turned quantity to a flat
+  ; one and it multiplies, so the norm of a product is the product of the
+  ; norms. That is a homomorphism, and it is the shape every useful measure of
+  ; a program has — a complicated thing mapped to a simple one in a way that
+  ; respects composition.
+  ;
+  ; Cost: nothing.
+  (_ std-norm-of Number Number)
+  (~ std-norm-of (n) '|([norm] ,n)|)
+
+  ; (std-flat-part n) — the part of a quantity that conjugation fixes.
+  ;
+  ;   n   the quantity.
+  ;
+  ; An involution decomposes whatever it acts on into what it preserves and
+  ; what it inverts, and here that split is exact. This is the half that
+  ; survives reflection.
+  ;
+  ; The fact is worth carrying to the other plane: a working read forwards and
+  ; backwards splits the same way, into the claim the reversal preserved and
+  ; the claim it turned over. std-order-two below is that question asked of a
+  ; working, where it is a question rather than an identity.
+  ;
+  ; Cost: nothing.
+  (_ std-flat-part Number Number)
+  (~ std-flat-part (n) '|([flat] ,n)|)
+
+  ; (std-turned-part n) — the part conjugation negates.
+  ;
+  ;   n   the quantity.
+  ;
+  ; The other half of the same decomposition. A quantity is its flat part plus
+  ; its turned part, and reflection is the map that keeps the first and
+  ; changes the sign of the second.
+  ;
+  ; Cost: nothing.
+  (_ std-turned-part Number Number)
+  (~ std-turned-part (n) '|([turned] ,n)|)
+
+  ; ── the orbit, as a fan-out ─────────────────────────────────────────────
+
+  ; (std-orbit-three judge act work) — a working read three ways.
+  ;
+  ;   judge   mediator over the three readings. A symbol makes the whole test
+  ;           promptless: the calculus decides whether the orbit collapsed.
+  ;   act     a one-argument caller macro — the generator. Applied zero, one,
+  ;           and two times.
+  ;   work    the material the group acts on.
+  ;
+  ; std/geometry's std-triangle is this with the generator fixed to rotation of
+  ; a circuit. This is the same figure with the generator left open, which is
+  ; the whole content of the abstraction: rotation was never the point, being
+  ; able to undo and repeat was.
+  ;
+  ; Cost: three readings of work syntax under zero, one and two expansions
+  ; of act, plus mediation. An interpolating act transforms prompt text before
+  ; firing; it does not evaluate intermediate answers. Use std-context-orbit
+  ; for actions on computed tree values.
+  ;
+  ; Example:
+  ;   (std-orbit-three stable-reading rephrase the-question)
+  (_ std-orbit-three ([Orbit] (? J) (-> (? A) (? A)) (? A)) (? A))
+  (~ std-orbit-three (judge act work)
+    '([,judge] ,work (,act ,work) (,act (,act ,work))))
+
+  ; (std-orbit-four judge act work) — a working read four ways.
+  ;
+  ; The cycle the numeric plane realises exactly. Reach for it when the
+  ; generator is a quarter turn of the material rather than a rephrasing —
+  ; four viewpoints that return to the first.
+  ;
+  ; Cost: four readings of work syntax, as std-orbit-three, plus mediation.
+  (_ std-orbit-four ([OrbitFour] (? J) (-> (? A) (? A)) (? A)) (? A))
+  (~ std-orbit-four (judge act work)
+    '([,judge] ,work (,act ,work) (,act (,act ,work))
+               (,act (,act (,act ,work)))))
+
+  ; ── invariance ──────────────────────────────────────────────────────────
+
+  ; (std-fixes judge act work) — does `act` leave this answer alone?
+  ;
+  ;   judge   mediator over the two readings. A symbol judge answers this for
+  ;           nothing and reports the holonomy — how far from fixed it is.
+  ;   act     a one-argument caller macro.
+  ;   work    the material.
+  ;
+  ; The stabiliser question, which is the useful half of a group action. What
+  ; a program wants to know is rarely what the whole group does; it is which
+  ; transformations it is allowed to be indifferent to. An answer that moves
+  ; when the material is transformed in a way that should not matter was an
+  ; artefact of the transformation, not a reading of the material.
+  ;
+  ; Cost: two firings plus `act`'s cost, plus the mediation if the judge is a
+  ; prompt.
+  ;
+  ; Example:
+  ;   (std-fixes same-verdict reorder-the-evidence weigh-the-case)
+  (_ std-fixes ([Fixes] (? J) (-> (? A) (? A)) (? A)) (? A))
+  (~ std-fixes (judge act work) '([,judge] ,work (,act ,work)))
+
+  ; (std-frame-invariant judge frame work) — does the surrounding sentence
+  ; change the answer?
+  ;
+  ;   judge   mediator over the framed and unframed readings.
+  ;   frame   the context to put around the work, as `+` takes one.
+  ;   work    the material.
+  ;
+  ; Conjugation, in the group sense: the same work carried into another frame
+  ; and read there. `+` is the conjugator the language already had — a framing
+  ; reaches every prompt inside its scope and composes outermost-first, which
+  ; is exactly how conjugation stacks.
+  ;
+  ; This is the invariance worth testing most often, because it is the one
+  ; most often false: an answer that depends on the frame is an answer about
+  ; the frame.
+  ;
+  ; Cost: two firings plus the mediation if the judge is a prompt. The framing
+  ; itself is free.
+  ;
+  ; Example:
+  ;   (std-frame-invariant unchanged-finding as-a-competitor audit-the-patch)
+  (_ std-frame-invariant ([Framing] (? J) (? F) (? A)) (? A))
+  (~ std-frame-invariant (judge frame work)
+    '([,judge] ,work (+ ,frame ,work)))
+
+  ; ── relations ───────────────────────────────────────────────────────────
+
+  ; (std-order-two judge act work) — is `act` its own undo, here?
+  ;
+  ; A presentation is generators plus the relations they satisfy, and a
+  ; relation is a claim that can be false. In the numeric plane the relation
+  ; holds exactly and there is nothing to test. On a working it holds only as
+  ; far as the model is consistent, so it becomes a question — and a question
+  ; a symbol judge answers for free.
+  ;
+  ; Cost: two firings plus twice `act`'s cost, plus the mediation if the judge
+  ; is a prompt.
+  (_ std-order-two ([OrderTwo] (? J) (-> (? A) (? A)) (? A)) (? A))
+  (~ std-order-two (judge act work)
+    '([,judge] ,work (,act (,act ,work))))
+
+  ; (std-order-three judge act work) — do three applications return?
+  ;
+  ; Cost: two firings plus three times `act`'s cost, plus the mediation if the
+  ; judge is a prompt.
+  (_ std-order-three ([OrderThree] (? J) (-> (? A) (? A)) (? A)) (? A))
+  (~ std-order-three (judge act work)
+    '([,judge] ,work (,act (,act (,act ,work)))))
+
+  ; ── where symmetry fails ────────────────────────────────────────────────
+
+  ; (std-commutator judge a b work) — does the order of two stages matter?
+  ;
+  ;   judge   mediator over the two orderings. A symbol judge reports the
+  ;           holonomy, which IS the size of the commutator: 0 when the two
+  ;           stages commute on this material, 1 when they cannot be
+  ;           reconciled at all.
+  ;   a       the first stage, as an arrow consumes an answer.
+  ;   b       the second stage.
+  ;   work    the material both orderings start from.
+  ;
+  ; The one figure here with no counterpart in std/geometry, and the reason
+  ; the module is not just a renaming. A pipeline is a composition, and the
+  ; question nobody asks of a pipeline is whether its stages commute.
+  ; Summarise-then-translate and translate-then-summarise are the same two
+  ; stages and routinely not the same answer; the difference between them is a
+  ; commutator, and a commutator that does not vanish is a fact about the
+  ; pipeline rather than about the document.
+  ;
+  ; Cost: six firings — `work`, `a`, and `b` once in each ordering — plus the
+  ; mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-commutator same-either-way summarise translate the-report)
+  ; `a` and `b` are declared over the SAME variable as `work`, not a
+  ; variable of their own. They are spliced into `(-> ,work ,a ,b)`, so
+  ; whatever `work` answers is what `a` is handed — a separate `(? S)`
+  ; claimed the two were unrelated, which the body then contradicted in
+  ; both orderings. Every other stage-taking macro in this module and in
+  ; std/geometry already reads this way; this declaration was the odd one.
+  (_ std-commutator ([Commutator] (? J) (? A) (? A) (? A)) (? A))
+  (~ std-commutator (judge a b work)
+    '([,judge] (-> ,work ,a ,b) (-> ,work ,b ,a)))
+
+  ; (std-flat judge origin a b) — a region with nothing hidden in it.
+  ;
+  ;   judge    mediator over the three readings.
+  ;   origin   the vertex the circuit leaves and returns to.
+  ;   a b      the intermediate vertices.
+  ;
+  ; The certificate, and the reason both halves of this module are one module.
+  ; Three readings converge only when the circuit closes AND the two stages
+  ; commute — going all the way around changed nothing, and the order changed
+  ; nothing. std/geometry's std-holonomy tests the first alone; a region can
+  ; close its loops and still be sensitive to order, and that sensitivity is
+  ; precisely what a single round trip cannot see.
+  ;
+  ; Flat is a strong claim and this is an expensive figure. It is worth its
+  ; cost on the conclusion a run is FOR, and nowhere else.
+  ;
+  ; Cost: ten firings — the circuit's four, plus three in each ordering — plus
+  ; the mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-flat settled state-the-invariant derive-consequences check-the-code)
+  (_ std-flat ([Flat] (? J) (? A) (? A) (? A)) (? A))
+  (~ std-flat (judge origin a b)
+    '([,judge] (std-circuit ,origin ,a ,b)
+               (-> ,origin ,a ,b)
+               (-> ,origin ,b ,a)))
+  ; (std-context-orbit scope query judge act) — Compare a selected tree with one and two applications of act. Act can be a pure tree transformation.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   judge   mediator expression; a symbol judges locally, an executable mediator may call models.
+  ;   act   one-argument macro; receives the tree or the preceding computed value.
+  ;
+  ; Example:
+  ;   (std-context-orbit scope query judge act)
+  ; Cost: Three invocations of act through structural substitution, plus judge mediation.
+  (~ std-context-orbit (scope query judge act)
+    '(= selected (std-select ,scope ,query)
+        ([,judge] selected
+          (,act selected)
+          (= once (,act selected) (,act once)))))
+)

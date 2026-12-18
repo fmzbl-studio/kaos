@@ -1,0 +1,19 @@
+; bookshop/org — this service's shape, in the platform's vocabulary.
+(
+  (# platform/sre)
+
+  ; (storefront) — the three Archons the bookshop is, each with an SLO.
+  (~ storefront ()
+    ((in-archon (service-archon "Catalogue" "catalogue" "cargo test -p catalogue")
+       (slo "catalogue" "search results served under 200ms" "99%"))
+     (in-archon (service-archon "Checkout" "checkout" "cargo test -p checkout")
+       (slo "checkout" "orders completed without error" "99.9%"))
+     (in-archon (service-archon "Search" "search" "cargo test -p search")
+       (slo "search" "queries answered under 300ms" "99%"))))
+
+  ; (sale name starts) — a sale is an age: a Fate for its duration, revealed.
+  (_ sale ([Sale] Name Text) Seal)
+  (~ sale (name starts)
+    (age name ($ "sale-" name) (prohibition "deploy a change to checkout without the Checkout Archon's review during the sale")
+      ($ "The " name " sale starts " starts ". Checkout is frozen except for fixes.")))
+)

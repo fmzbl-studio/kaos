@@ -1,0 +1,22 @@
+; examples/desktop-access.rebis — the capability-diagnostic entry program.
+;
+;   rebis check examples/desktop-access.rebis
+;   rebis run examples/desktop-access.rebis
+;
+; Produces an explicit capability diagnostic and performs zero external
+; actions: the module is the library's rr-desktop-module (roles.rebis), which
+; requires desktop access as a declared need, not a side effect. The value
+; returned is an rr-capability record naming the module and the need; a host
+; without the capability gets the diagnostic and nothing happens.
+
+(# std/canon)
+(# release-review/records)
+(# release-review/roles)
+(# release-review/signals)
+
+; The program's one top-level form: bind the host's header port, then ask for
+; the desktop surface. The host answers through `&`; a host with no desktop
+; answers with a refusal and this program returns the rr-capability diagnostic
+; unchanged. Zero firings — the diagnostic is a value, not a call.
+(= rr-run-header (&)
+   (rr-desktop-module rr-run-header))

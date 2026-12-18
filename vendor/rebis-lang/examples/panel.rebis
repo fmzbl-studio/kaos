@@ -1,0 +1,76 @@
+; A panel that reports on itself in numbers rather than adjectives.
+;
+;   kaos rebis run examples/panel.rebis
+;
+; Three reviewers score the same change. The program then asks the questions a
+; run actually has — how far apart were they, is the mean above the bar, was
+; the disagreement wide enough to matter — and every one of those is FREE.
+;
+; The point is the division of labour. Judging a change is qualitative and
+; costs a call; deciding whether three numbers agree is arithmetic and should
+; not. Before the numeric plane a program had to ask a model "did the panel
+; agree?", which costs a firing AND asks the thing that produced the scores
+; whether the scores are good. Here the run counts, and a count cannot be
+; argued with by the work it is judging.
+;
+; Cost: two firings per reviewer — the score, then the shaping call that turns
+; it into a bare figure — and one report. Seven in total, and every measurement
+; between them is free. You can see the `| |` boundaries, and you know that
+; what is inside them spends nothing.
+(
+  (# std/sample)
+  (# std/shape)
+
+  ; A text CONSTANT is a macro whose body is a prompt. `$` interpolates it
+  ; without firing it, which is the whole reason there is no separate data-string
+  ; form. Binding it with `=` instead would fire it and bind the answer — a
+  ; wasted call, and the wrong value.
+  (~ subject ()
+    "the retry queue now drops messages older than an hour")
+
+  ; Each reviewer judges in a different register, so three scores are not three
+  ; samples of one opinion. `std-one-word` costs the second firing: getting a
+  ; bare quantity out of a model is what you pay for, and it is the reason the
+  ; plane is worth having once you have one.
+  (~ score (angle)
+    '(std-one-word
+       ($ ,angle
+          " Score this change from 1 to 10. Answer with the number only.\n\n"
+          (subject))))
+
+  (= careful (score "Judge it for correctness.")
+    (= fast (score "Judge it for how quickly it ships.")
+      (= plain (score "Judge it for how easy it is to explain.")
+
+        ; Everything from here down is arithmetic, and none of it fires.
+        ;
+        ; The sample is written at the mediators, which take as many branches as
+        ; you give them — so no macro below knows or cares that there are three
+        ; reviewers. Add a fourth and only these two lines change.
+        (= mean |(std-mean ([sum] careful fast plain)
+                           ([count] careful fast plain))|
+
+          (= spread |(std-spread ([min] careful fast plain)
+                                 ([max] careful fast plain))|
+
+            ; Two gates, both free, asking different questions. A mean above the
+            ; bar with a spread of six is not the same result as a mean above
+            ; the bar with a spread of one, and a single threshold cannot tell
+            ; them apart.
+            (% (std-under spread 4)
+               (% (std-at-least mean 7)
+                  ($ "A review panel scored this " mean " out of 10 and agreed "
+                     "closely — the widest gap was " spread " points. Write the "
+                     "one-line note that goes on the change, then say what to "
+                     "watch for after it ships.\n\n" (subject))
+                  ($ "A review panel scored this " mean " out of 10, below the "
+                     "bar of 7. Reject it in one sentence, plainly.\n\n"
+                     (subject)))
+
+               ; They disagreed. That is a finding about the change rather than
+               ; a problem to average away, and it is worth saying so with the
+               ; numbers attached.
+               ($ "A review panel split on this: " careful ", " fast " and "
+                  plain " out of 10, a spread of " spread " points. Say which "
+                  "disagreement has to be settled before it can ship.\n\n"
+                  (subject)))))))))

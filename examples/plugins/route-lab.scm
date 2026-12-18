@@ -1,0 +1,43 @@
+; Optimize a round trip on a city grid. Try A1 with J1A9J9.
+(plugin "route-lab"
+  (page "Find shortest round trip" solve)
+  (tool solve "Optimize a grid trip. Depot A1 and up to six stops like J1A9J9. Columns A-J, rows 0-9.")
+  (hook solve (depot stops)
+    (define (column label i)
+      (cond ((= i 10) #f)
+            ((string=? (substring label 0 1) (substring "ABCDEFGHIJ" i (+ i 1))) i)
+            (else (column label (+ i 1)))))
+    (define (point label)
+      (let ((x (column label 0)) (y (string->number (substring label 1 2))))
+        (and x (integer? y) (list label x y))))
+    (define (parse i acc)
+      (if (= i 0) acc
+          (let ((p (point (substring stops (- i 2) i))))
+            (and p (parse (- i 2) (cons p acc))))))
+    (define (distance a b)
+      (+ (abs (- (list-ref a 1) (list-ref b 1)))
+         (abs (- (list-ref a 2) (list-ref b 2)))))
+    ; Prune a branch once its distance exceeds the best complete trip.
+    (define (visit home pos remaining cost path best)
+      (cond
+        ((>= cost (car best)) best)
+        ((null? remaining)
+         (let ((total (+ cost (distance pos home))))
+           (if (< total (car best))
+               (list total (string-append path " > " (car home))) best)))
+        (else
+          (let loop ((choices remaining) (winner best))
+            (if (null? choices) winner
+                (let ((p (car choices)))
+                  (loop (cdr choices)
+                    (visit home p (filter (lambda (q) (not (equal? p q))) remaining)
+                           (+ cost (distance pos p))
+                           (string-append path " > " (car p)) winner))))))))
+    (let ((n (string-length stops)))
+      (if (and (= 2 (string-length depot)) (> n 0) (<= n 12) (even? n))
+          (let ((home (point depot)) (points (parse n '())))
+            (if (and home points)
+                (let ((trip (visit home home points 0 depot (list 999 ""))))
+                  (string-append (number->string (car trip)) " blocks | " (list-ref trip 1)))
+                "Use columns A-J and rows 0-9"))
+          "Enter a depot and one to six stops, for example A1 and J1A9J9"))))

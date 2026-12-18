@@ -1,0 +1,307 @@
+; std/correspondence — holding one thing steady across layers, and measuring
+; where a layer fails to correspond.
+;
+; Every other module here composes WORK: a shape of prompts, judges, and
+; branches aimed at getting something done. This one composes the language's
+; own structure. Its macros are the figures that only exist because Rebis has
+; more than one layer at which a thing can be identical — and because, until
+; a value could be bound, sameness itself was not something a program could
+; say.
+;
+; THE LAYERS, AND WHAT EACH ONE MAKES IDENTICAL.
+;
+;   a word          two occurrences of one spelling
+;   a value         two mentions of one ANSWER — `=`, and nothing before it
+;   the record      two readings of one topic — `?`, at two moments
+;   the dream       two runs of one project — `!`
+;   orientation     one expression and its dual — `^`, an involution
+;
+; They are not the same relation and the difference is the module. A word
+; written twice is one word and two firings. A value bound once is one firing
+; and two mentions. A topic recalled twice is one subject and two different
+; answers, because the record grew between them. An expression and its dual
+; are one structure drawn two ways. Every macro below turns on knowing which
+; of those five sameness relations is meant.
+;
+; THE COST RULE THAT MAKES THIS POSSIBLE. One occurrence of a firing form is
+; one firing, and a bound name is never a firing form. So a figure that shows
+; one answer to three readers costs one firing and not three — which is not an
+; optimization, it is the difference between three readers examining one thing
+; and three readers examining three things that happened to be asked for the
+; same way. See std/memory for the pair of operators, and the Bindings section
+; of docs/SPEC.md for the rule.
+;
+; A NOTE ON WHAT THESE MEASURE. Several of the macros below compare an answer
+; with itself along a second path. Under a deterministic host they measure the
+; language's laws. Under a model they measure the laws PLUS the model's own
+; variance, and there is no way to separate the two from inside — which is why
+; std/science's sci-rerun exists: run one of these against an unchanged claim
+; first, and read everything else against that floor.
+;
+; Structural module: no prompt text of its own — every phrasing is a caller's.
+; Context integration: std-shared-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  (# std/canon)
+  (# std/memory)
+
+  ; (std-share judge first second third subject) — one answer, three readers.
+  ;
+  ;   judge     mediator over the three readings. A symbol mediates
+  ;             deterministically and fires no model; a prompt costs one call.
+  ;   first     a one-argument caller macro.
+  ;   second    a one-argument caller macro.
+  ;   third     a one-argument caller macro.
+  ;   subject   the working whose answer all three read. Fires ONCE.
+  ;
+  ; The figure a square could not draw. Square branches are isolated, so a
+  ; subject written into three of them was derived three times and the three
+  ; readers examined three different subjects; the mediator then reported
+  ; agreement or disagreement about nothing in particular. Binding the subject
+  ; first is what makes the readings comparable, and it is the whole content of
+  ; the macro.
+  ;
+  ; Distinct from std/geometry's std-radial, which delivers a hub down an arrow
+  ; to each spoke: there the spokes receive the hub as INPUT and are otherwise
+  ; unconstrained, here the readers are named macros applied to it. Use the
+  ; wheel for a shared briefing, this for three lenses on one result.
+  ;
+  ; Cost: the subject once, one reading each, plus the mediation if the judge
+  ; is a prompt.
+  ;
+  ; Example:
+  ;   (std-share agreed-risk assess-blast-radius assess-detection
+  ;     assess-rollback (diagnose the-incident))
+  (_ std-share
+     ([Sharing] (-> ([Triple] (? A) (? A) (? A)) (? R))
+                (-> (? S) (? A)) (-> (? S) (? A)) (-> (? S) (? A))
+                (? S))
+     (? R))
+  (~ std-share (judge first second third subject)
+    '(= seen ,subject
+        ([,judge] (,first seen) (,second seen) (,third seen))))
+
+  ; (std-memo topic work) — recall the topic, and only pay for the work when
+  ; the project does not already know.
+  ;
+  ;   topic   the subject, recalled before the work and kept under after it.
+  ;   work    a one-argument caller macro. Fires only on a miss.
+  ;
+  ; The cache, and it is composed rather than built in: `?` reads, `=` holds
+  ; what was read so it can be judged and returned as one value, `%` spends
+  ; nothing on a hit, and `!` puts a miss where the next run will find it. No
+  ; operator here knows what a cache is.
+  ;
+  ; It is worth being exact about what makes a hit. Recall is TOPICAL — it
+  ; answers with what the project knows about the subject, not with a value
+  ; filed under a key — so a hit means the project has said something
+  ; substantive about this, never that the value was computed before. That is
+  ; the honest promise, and it is why the judge is std-substantive rather than
+  ; an equality test: there is nothing to be equal to.
+  ;
+  ; Cost: one judge on a hit, and one judge plus the work on a miss. The recall
+  ; and the keeping are both free.
+  ;
+  ; Example:
+  ;   (std-memo the-retry-queue diagnose)
+  (_ std-memo ([Memo] Topic (-> Topic (? A))) (? A))
+  (~ std-memo (topic work)
+    '(= remembered (? ,topic)
+        (% (std-substantive remembered)
+           remembered
+           (! (,work ,topic)))))
+
+  ; (std-settled topic work same) — work a subject until what the PROJECT knows
+  ; about it stops changing.
+  ;
+  ;   topic   the subject. Recalled before each round and after it.
+  ;   work    a one-argument caller macro; its answer enters the record.
+  ;   same    a TWO-argument 0/1 comparator (see std/canon's std-agreed).
+  ;
+  ; Every other loop in this library carries its state in an argument. This one
+  ; does not carry state at all: the round's work appends to the record, so the
+  ; next recall on the topic answers differently, and the loop stops when it
+  ; stops. The subject of the fixed point is the RECORD, not a value — which is
+  ; a fixed point no arrow could express, because an arrow carries one answer
+  ; forward and this carries everything the run has learned.
+  ;
+  ; Both recalls are bound. They have to be: the two readings of the topic are
+  ; taken at different moments and are genuinely different values, so comparing
+  ; `(? topic)` with `(? topic)` written twice would compare the second reading
+  ; with a third one taken later still.
+  ;
+  ; Termination is the comparator plus the runtime budgets. A comparator that
+  ; never answers 1 will reach them; recall is capped at eight lines, so the
+  ; reading does settle once the topic's strongest evidence stops moving.
+  ;
+  ; Cost: one work and one comparator call per round. Both recalls are free.
+  ;
+  ; Example:
+  ;   (std-settled the-migration investigate std-agreed)
+  (_ std-settled
+     ([Settled-Record] Topic (-> Topic (? A)) (-> ([Pair] (? B) (? B)) Verdict))
+     (? A))
+  (~ std-settled (topic work same)
+    '(= before (? ,topic)
+        (= after (,work ,topic)
+           (% (,same before (? ,topic))
+              after
+              (std-settled ,topic ,work ,same)))))
+
+  ; (std-invariant judge work) — the orientation law, as a program that runs it.
+  ;
+  ;   judge   mediator over the two readings.
+  ;   work    the working to run both ways round.
+  ;
+  ; `^` is an involution: inverting twice returns the expression unchanged, and
+  ; that is a fact about syntax the parser could assert on its own. This asserts
+  ; the consequence instead — that a working and its double dual do the same
+  ; thing — which is not a fact about syntax but about what the host does with
+  ; it, and is therefore worth a firing to check.
+  ;
+  ; The inversion is applied to the EXPRESSION, twice, and only the first result
+  ; is bound. Inverting a bound name would invert nothing: `^` transforms
+  ; structure, and an answer has no structure left.
+  ;
+  ; What it actually measures under a model is the law AND the model's variance
+  ; together. Read it against a std/science sci-rerun of the same working, which
+  ; measures the variance alone.
+  ;
+  ; Cost: two firings of the working, plus the mediation if the judge is a
+  ; prompt.
+  ;
+  ; Example:
+  ;   (std-invariant orientation-holds (-> the-claim derive-consequences))
+  (_ std-invariant ([Invariance] (-> ([Pair] (? A) (? A)) (? R)) (? A)) (? R))
+  (~ std-invariant (judge work)
+    '(= direct ,work
+        ([,judge] direct (^ (^ ,work)))))
+
+  ; (std-through wrap step stop value) — a loop every round of which passes
+  ; through a caller's hands before it continues.
+  ;
+  ;   wrap    a one-argument caller macro applied to each round's result. Its
+  ;           answer is what the next round receives, so it may transform as
+  ;           well as observe.
+  ;   step    a one-argument caller macro producing the next value.
+  ;   stop    a one-argument 0/1 judge.
+  ;   value   the current subject.
+  ;
+  ; Open iteration. std/loops fixes what happens between rounds; here that is a
+  ; parameter, so a caller can insert anything that has the shape of a macro:
+  ; std/memory's std-keep-if to curate what the loop learns, std/shape's
+  ; std-with-evidence to force each round to show its work, std/canon's
+  ; std-final-only to strip commentary before the next round reads it.
+  ;
+  ; This is the seam a program uses when the loop is right and the policy is
+  ; not. Writing a new loop for each policy duplicates the termination
+  ; argument; passing the policy in does not.
+  ;
+  ; Cost: one step, one wrap, and one stop call per round.
+  ;
+  ; Example:
+  ;   (std-through std-with-evidence tighten short-enough rough-draft)
+  (_ std-through
+     ([Through] (-> (? B) (? A)) (-> (? A) (? B)) (-> (? A) Verdict) (? A))
+     (? A))
+  (~ std-through (wrap step stop value)
+    '(% (,stop ,value)
+        ,value
+        ; The step is bound BEFORE the wrap sees it, so the wrap receives an
+        ; answer rather than an expression. Handed the expression instead, a
+        ; wrap built on `$` would interpolate the step's text without ever
+        ; running it — `$` composes strings and fires nothing — and the loop
+        ; would carry the name of the work instead of the work.
+        (= stepped (,step ,value)
+           (= carried (,wrap stepped)
+              (std-through ,wrap ,step ,stop carried)))))
+
+  ; (std-descend topic outer inner) — do the coarse work, then do the fine work
+  ; knowing both the coarse answer and everything the project already knew.
+  ;
+  ;   topic   the subject. Recalled for the inner stage.
+  ;   outer   a one-argument caller macro: the reading at the larger scale.
+  ;   inner   a one-argument caller macro: the reading at the smaller one.
+  ;
+  ; An arrow gives the inner stage its predecessor's answer and nothing else; a
+  ; flashback gives it the record and not its predecessor. This gives it both,
+  ; and they are different kinds of knowledge: what was just concluded, and what
+  ; was already established. A long program that only ever has the first
+  ; forgets its own beginning, and one that only ever has the second cannot act
+  ; on the step it just took.
+  ;
+  ; The outer answer is bound, so the inner stage reads exactly what the outer
+  ; stage produced rather than a second attempt at it.
+  ;
+  ; Cost: two firings. The recall is free.
+  ;
+  ; Example:
+  ;   (std-descend the-service-boundary sketch-the-shape specify-the-interface)
+  ; `outer` answers a Topic, not a free `(? B)`. Its answer is bound to
+  ; `above` and then handed to std-preface in the position std-preface
+  ; declares as `Topic` — so the body already required this, and the wider
+  ; declaration was a promise the body could not keep. Written out, it also
+  ; says something true about the shape: descending means the coarse
+  ; reading names the subject the fine reading is then given.
+  (_ std-descend ([Descend] Topic (-> Topic Topic) (-> Topic (? A))) (? A))
+  (~ std-descend (topic outer inner)
+    '(= above (,outer ,topic)
+        (,inner (std-preface ,topic (std-preface above (? ,topic))))))
+
+  ; (std-corresponds judge topic work) — does the fine reading still say what
+  ; the coarse one said?
+  ;
+  ;   judge   mediator over the two readings.
+  ;   topic   the subject.
+  ;   work    a one-argument caller macro, run once at each scale.
+  ;
+  ; The measurement std-descend implies. The same working is run knowing only
+  ; the subject, and then run again knowing everything the project has recorded
+  ; about it; the mediation is the distance between them. Agreement means the
+  ; record added nothing the working needed. Disagreement is the interesting
+  ; case, and it is the one a program cannot otherwise see: it says the project
+  ; knows something that changes the answer, which is exactly when a
+  ; long-running body of work has earned its memory.
+  ;
+  ; This is the holonomy of std/geometry applied to a layer rather than a loop.
+  ; There the transport is around a circuit of workings; here it is from the
+  ; bare subject to the remembered one, and the disagreement is what the
+  ; remembering bent.
+  ;
+  ; Cost: two firings, plus the mediation if the judge is a prompt. The recall
+  ; is free.
+  ;
+  ; Example:
+  ;   (std-corresponds unchanged-by-memory the-retry-queue diagnose)
+  (_ std-corresponds
+     ([Correspondence] (-> ([Pair] (? A) (? A)) (? R)) Topic (-> Topic (? A)))
+     (? R))
+  (~ std-corresponds (judge topic work)
+    '(= bare (,work ,topic)
+        ([,judge] bare (std-grounded ,topic ,work))))
+
+  ; (std-shared-context scope query judge first second third) — Compare three readings of the same snapshot instead of three fresh retrievals.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   judge   mediator expression; a symbol judges locally, an executable mediator may call models.
+  ;   first   one-argument worker macro; receives the selected tree.
+  ;   second   one-argument worker macro; receives the selected tree.
+  ;   third   one-argument worker macro; receives the selected tree.
+  ;
+  ; Example:
+  ;   (std-shared-context scope query judge first second third)
+  ; Cost: One invocation per reading, plus judge mediation.
+  (~ std-shared-context (scope query judge first second third)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      std-share
+      ,judge
+      ,first
+      ,second
+      ,third
+      selected)))
+)

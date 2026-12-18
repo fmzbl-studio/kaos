@@ -1,0 +1,255 @@
+; std/memory — flashbacks: reading what the run already learned.
+;
+; Every answer a run accepts becomes evidence in the record. Until `?` there was
+; no way to READ it: a value reached the next stage through an arrow, one value
+; at a time, and a value not threaded forward was gone. A program that needed
+; stage 1's finding at stage 7 had to re-derive it, and re-deriving means firing
+; again — the same question paid for twice, with a different answer both times.
+;
+; `(? topic)` answers from the record instead. It costs nothing: no model fires,
+; and the recalled text is not appended back, so recall cannot feed on its own
+; echo. A flashback is always zero firings.
+;
+; The binding operator this library once argued against was the LAZY kind — a
+; name that fires on first use and not after, so the same name in two places
+; sometimes costs and sometimes does not, and no macro's cost can be stated.
+; `(= name value body)` is the eager kind: the value fires where the binding is
+; written, exactly once, and the name is free everywhere. The property every
+; cost note here depends on survives in a sharper form — one occurrence of a
+; FIRING FORM is one firing, and a name is never a firing form.
+;
+; The two are for different things and both are needed. A flashback asks what
+; the run learned about a subject; a binding names one exact answer. Recall is
+; topical and cannot promise you the answer stage three gave; a binding cannot
+; reach past its own body. Between them:
+;
+;   the value of the previous stage, exactly      ->  an arrow
+;   one exact answer, in several later places     ->  a binding
+;   whatever the run learned about a subject      ->  a flashback
+;   what a later RUN should still know            ->  a dream
+;
+; WHAT A DREAM IS. `(! A)` runs `A`, answers exactly what `A` answered, and
+; marks that answer to outlive the run. Every accepted answer is already in the
+; record while the run lasts — that is what a flashback reads — and then the
+; record is gone. Forgetting is the default because recall is topical: a memory
+; holding every answer of every run is a memory nothing can be found in. A dream
+; is how one answer opts out of being forgotten, and a host with no durable
+; memory ignores the mark, so a program means the same thing either way.
+;
+; WHAT RECALL IS, EXACTLY. The topic's content tokens are broadened one hop
+; through the record's co-occurrence graph, and the lines they reach come back
+; strongest first, newest breaking a tie. So recall is TOPICAL, not addressed:
+; ask what the run knows about the retry queue and the lines about it come back.
+; There is no way to ask for the answer stage 3 gave — that is what arrows are
+; for. Pick by what you need:
+;
+;   the value of the previous stage, exactly      ->  an arrow
+;   several values at once, for one step          ->  a square
+;   whatever the run learned about a subject      ->  a flashback
+;
+; RECALL IS EVALUATED WHERE IT SITS, not where it was written. A macro that
+; expands to a flashback reads the record at the moment its stage runs, so two
+; identical recalls in one program answer differently: the later one sees what
+; the earlier stages added. Memory here accumulates during the run.
+;
+; A topic the record holds nothing on answers with nothing, and nothing is a
+; non-answer everywhere in the language: it does not flow, and a prompt built
+; around an empty recall is just the prompt. So a flashback degrades to the
+; memoryless program rather than to a lie about what was remembered. This is
+; also why std-recalled exists — when the difference matters, gate on it.
+;
+; The cost notes below count the recall as free and the working once, which
+; holds when the working INTERPOLATES its argument. A working that instead puts
+; its argument in a firing position — an arrow producer, a bare branch — fires it
+; too, exactly as everywhere else in the library.
+;
+; Structural module: no prompt text. The two macros that need a wording —
+; std-grounded's preface and std-recalled's emptiness test — take it from
+; std/canon, where every phrasing in the library lives.
+; Context integration: std-context-informed.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  (# std/canon)
+
+  ; (std-recall topic) — the bare flashback, named.
+  ;
+  ;   topic   the subject, interpolated exactly as under `$`: a prompt's
+  ;           characters, a symbol's name, a macro's expanded text.
+  ;
+  ; Cost: nothing.
+  ;
+  ; Example:
+  ;   (std-recall the-retry-queue)
+  (_ std-recall Topic Memory)
+  (~ std-recall (topic) '(? ,topic))
+
+  ; (std-informed topic work) — run `work` with what the record holds on
+  ; `topic` delivered to it as input.
+  ;
+  ;   topic   the subject to recall.
+  ;   work    a one-argument caller macro; receives the topic, and reads the
+  ;           recalled evidence as the arrow's input.
+  ;
+  ; The plain shape of a flashback: a stage that acts in light of what the run
+  ; already found, without re-deriving it. When the recall is empty the working
+  ; still runs — on the topic alone — so this never blocks.
+  ;
+  ; Cost: whatever `work` costs. The recall is free.
+  ;
+  ; Example:
+  ;   (std-informed the-retry-queue propose-a-fix)
+  (_ std-informed ([Informed] Topic (-> Topic (? A))) (? A))
+  (~ std-informed (topic work) '(-> (? ,topic) (,work ,topic)))
+
+  ; (std-grounded topic work) — run `work` on a prompt that CONTAINS the
+  ; recalled evidence, rather than receiving it as separate input.
+  ;
+  ;   topic   the subject to recall.
+  ;   work    a one-argument caller macro. Its argument is std/canon's preface
+  ;           over the topic and its memory, so the working reads one continuous
+  ;           statement instead of a task plus an attachment.
+  ;
+  ; Use this over std-informed when the memory belongs INSIDE the question: what
+  ; to do given that the queue drops after three redeliveries is one question,
+  ; where a task with an appended context section is two.
+  ;
+  ; Cost: whatever `work` costs. The recall and the preface are free.
+  ;
+  ; Example:
+  ;   (std-grounded the-retry-queue propose-a-fix)
+  (_ std-grounded ([Grounded] Topic (-> Topic (? A))) (? A))
+  (~ std-grounded (topic work) '(,work (std-preface ,topic (? ,topic))))
+
+  ; (std-recalled topic remembered forgotten) — branch on whether the record
+  ; holds anything on `topic` at all.
+  ;
+  ;   topic        the subject to test.
+  ;   remembered   complete expression run when there is memory of it.
+  ;   forgotten    complete expression run when there is none.
+  ;
+  ; A flashback that finds nothing is silent, which is the right default and the
+  ; wrong one when the two cases deserve different programs: recall the earlier
+  ; finding, or go and establish it. The gate's condition is a model reading the
+  ; recall, so unlike the recall itself this costs one call — the cheapest place
+  ; to spend it, since it decides whether a whole stage runs.
+  ;
+  ; Cost: one firing for the gate, plus exactly one branch. The recall is free.
+  ;
+  ; Example:
+  ;   (std-recalled the-retry-queue
+  ;     (std-informed the-retry-queue propose-a-fix)
+  ;     investigate-the-retry-queue)
+  (_ std-recalled ([Recalled] Topic (? A) (? A)) (? A))
+  (~ std-recalled (topic remembered forgotten)
+    '(% (std-substantive (? ,topic)) ,remembered ,forgotten))
+
+  ; (std-continuity topic work) — run `work`, then run it again grounded in
+  ; everything the record now holds on `topic`, the first pass included.
+  ;
+  ;   topic   the subject; read by both passes.
+  ;   work    a one-argument caller macro. Fired twice.
+  ;
+  ; The retry that std/reflexion pays a critic for, paid for with memory
+  ; instead: the second pass differs from the first because it can see what the
+  ; first established, not because a critic told it what was wrong. Cheaper than
+  ; std-reflexion by one firing, and weaker — memory is not judgement. Reach for
+  ; std-reflexion when the first pass may be WRONG, for this when it is merely
+  ; INCOMPLETE.
+  ;
+  ; Cost: two firings of `work`. The recall between them is free.
+  ;
+  ; Example:
+  ;   (std-continuity the-retry-queue survey)
+  (_ std-continuity ([Continuity] Topic (-> Topic (? A))) (? A))
+  (~ std-continuity (topic work)
+    '(-> (,work ,topic) (std-grounded ,topic ,work)))
+
+  ; (std-arc topic first second third) — three stages on one subject, each
+  ; reading the whole record on it rather than only its predecessor's answer.
+  ;
+  ;   topic    the subject every stage recalls under.
+  ;   first    a one-argument caller macro; runs with whatever was already
+  ;            known, which on a fresh record is nothing.
+  ;   second   a one-argument caller macro; sees the first stage's findings.
+  ;   third    a one-argument caller macro; sees both.
+  ;
+  ; This is the shape an arrow chain cannot express. `(-> a b c)` gives `c` only
+  ; `b`'s answer, so `a`'s finding is two steps back and unreachable; the arrows
+  ; here carry sequencing only, and each stage's knowledge arrives through its
+  ; own recall. A long program stops forgetting its own beginning.
+  ;
+  ; Cost: three firings, one per stage. Every recall is free.
+  ;
+  ; Example:
+  ;   (std-arc the-retry-queue reproduce diagnose repair)
+  (_ std-arc
+     ([Arc] Topic (-> Topic (? A)) (-> Topic (? B)) (-> Topic (? C)))
+     (? C))
+  (~ std-arc (topic first second third)
+    '(-> (std-grounded ,topic ,first)
+         (std-grounded ,topic ,second)
+         (std-grounded ,topic ,third)))
+
+  ; (std-keep topic work) — work on a subject with everything already known
+  ; about it, and keep the answer for the runs that come after this one.
+  ;
+  ;   topic   the subject, recalled before the work and kept under afterwards.
+  ;   work    a one-argument caller macro.
+  ;
+  ; std-grounded makes a stage remember what THIS run learned. This makes it
+  ; remember what every run learned. Use it for findings that are about the
+  ; project rather than about today: an interface's shape, a failure's cause, a
+  ; decision and why. Do not use it for a draft — a memory full of drafts is a
+  ; memory recall cannot find a finding in.
+  ;
+  ; Cost: one firing. The recall and the keeping are both free.
+  ;
+  ; Example:
+  ;   (std-keep the-retry-queue diagnose)
+  (_ std-keep ([Keep] Topic (-> Topic (? A))) (? A))
+  (~ std-keep (topic work)
+    '(! (std-grounded ,topic ,work)))
+
+  ; (std-keep-if topic work judge) — keep the answer only if it survives a test.
+  ;
+  ;   topic   the subject, as std-keep.
+  ;   work    a one-argument caller macro producing the finding.
+  ;   judge   a one-argument 0/1 judge over that finding (see std/canon's
+  ;           std-binary). Answering 1 keeps it; 0 answers it and forgets it.
+  ;
+  ; The answer is bound before it is judged, so the finding that passes the test
+  ; is the finding that is kept and the finding that is returned — one answer,
+  ; not three. Written without the binding this macro could not exist: judging
+  ; `(work topic)` and then keeping `(work topic)` fires the work twice and
+  ; keeps something the judge never saw.
+  ;
+  ; This is the curating shape. A durable memory is only worth reading if
+  ; something decided what went into it.
+  ;
+  ; Cost: two firings — the work and the judge.
+  ;
+  ; Example:
+  ;   (std-keep-if the-retry-queue diagnose std-substantive)
+  (_ std-keep-if ([KeepIf] Topic (-> Topic (? A)) (-> (? A) Verdict)) (? A))
+  (~ std-keep-if (topic work judge)
+    '(= finding (std-grounded ,topic ,work)
+        (% (,judge finding) (! finding) finding)))
+
+  ; (std-context-informed scope query worker) — Read retained archive data separately from accepted-evidence recall. No automatic dream or acceptance.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;
+  ; Example:
+  ;   (std-context-informed scope query worker)
+  ; Cost: One invocation of worker.
+  (~ std-context-informed (scope query worker)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      ,worker
+      selected)))
+)

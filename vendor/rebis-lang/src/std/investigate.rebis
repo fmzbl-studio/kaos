@@ -1,0 +1,87 @@
+; std/investigate — Investigations over retained context. Workers receive separate tree arguments; only they decide what becomes an assertion or action. No retrieval implicitly accepts evidence.
+;
+; Selections retain charge, origin and exact byte spans. Empty values are valid;
+; work/node limits fail explicitly. Charge is not confidence. No module import
+; grants authority to archive text. See docs/STD_CONTEXT.md.
+(
+  (# std/provenance)
+  (# std/retrieve)
+
+  ; (std-investigate scope query limit worker) — Give worker two tree arguments: observations and user requirements. Empty trees remain explicit inputs.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;   worker   two-argument macro: findings tree, then user-requirements tree.
+  ;
+  ; Example:
+  ;   (std-investigate scope query limit worker)
+  ; Cost: One invocation of worker; retrieval adds zero model calls.
+  (~ std-investigate (scope query limit worker)
+    '(= findings (
+      std-run-findings
+      ,scope
+      ,query
+      ,limit) (= requirements (
+      std-user-requirements
+      ,scope
+      ,query
+      ,limit) (
+      ,worker
+      findings
+      requirements))))
+
+  ; (std-compare-context scope first second limit worker) — Give worker two independently selected subjects, without flattening either.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   first   pure lexical query text; all its terms must match within one node.
+  ;   second   pure lexical query text; all its terms must match within one node.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;   worker   two-argument macro: first subject tree, then second subject tree.
+  ;
+  ; Example:
+  ;   (std-compare-context scope first second limit worker)
+  ; Cost: One invocation of worker.
+  (~ std-compare-context (scope first second limit worker)
+    '(= left (
+      std-retrieve
+      ,scope
+      ,first
+      ,limit) (= right (
+      std-retrieve
+      ,scope
+      ,second
+      ,limit) (
+      ,worker
+      left
+      right))))
+
+  ; (std-investigate-failures scope query limit worker) — Give worker three trees: failures, speculative attempts, and ordinary output.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;   worker   three-argument macro: failures, imagined attempts, ordinary output.
+  ;
+  ; Example:
+  ;   (std-investigate-failures scope query limit worker)
+  ; Cost: One invocation of worker.
+  (~ std-investigate-failures (scope query limit worker)
+    '(= failures (
+      std-failure-context
+      ,scope
+      ,query
+      ,limit) (= attempts (
+      std-attempt-history
+      ,scope
+      ,query
+      ,limit) (= findings (
+      std-run-findings
+      ,scope
+      ,query
+      ,limit) (
+      ,worker
+      failures
+      attempts
+      findings)))))
+)

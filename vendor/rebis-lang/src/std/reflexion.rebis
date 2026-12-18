@@ -1,0 +1,115 @@
+; std/reflexion — critique-and-retry structures.
+;
+; Where std/debate converges two sides through a judge, this module lets them
+; take turns. Order is the content here: who speaks after whom, and who ends
+; holding the floor, is exactly what these three macros differ on.
+;
+; The retry idea is the one worth stating. A second attempt at the same task is
+; only worth paying for if it knows something the first did not, and a critique
+; is the cheapest way to give it that. std-reflexion is therefore a retry with
+; the critique arriving as INPUT — not a re-roll.
+;
+; Structural module: no prompt text — workers, critics, advocates, and judges
+; are caller parameters. See std/canon for canonical adversarial phrasings.
+;
+; Judge convention, as everywhere in std: a SYMBOL judge mediates
+; deterministically and fires no model; a prompt or program judge mediates
+; conventionally and costs one call.
+; Context integration: std-reflexion-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-reflexion worker critic task) — attempt, critique the attempt, then
+  ; retry the task with the critique as input.
+  ;
+  ;   worker   a one-argument caller macro. Fired twice: once for the attempt
+  ;            being critiqued, once for the retry that consumes the critique.
+  ;   critic   a one-argument caller macro; receives the first attempt as its
+  ;            argument and produces the critique.
+  ;   task     the subject; read by the critic's target and by the retry.
+  ;
+  ; The retry is the value of the whole — the critique is scaffolding, not the
+  ; deliverable. When the critique itself is what you want, use std/debate's
+  ; std-cross-examine, which returns the examination instead.
+  ;
+  ; Cost: three firings — the worker twice, the critic once.
+  ;
+  ; Example:
+  ;   (std-reflexion draft-the-answer find-the-gaps the-question)
+  (_ std-reflexion
+     ([Reflexion] (-> (? T) (? A)) (-> (? A) (? C)) (? T))
+     (? A))
+  (~ std-reflexion (worker critic task)
+    '(-> (,critic (,worker ,task)) (,worker ,task)))
+
+  ; (std-exchange advocate critic claim) — argue, rebut, respond.
+  ;
+  ;   advocate   a one-argument caller macro; opens, and closes. Fired twice.
+  ;   critic     a one-argument caller macro; rebuts in the middle, receiving
+  ;              the opening as INPUT.
+  ;   claim      the subject, read by every stage.
+  ;
+  ; Each stage sees the previous as input, and the advocate ends holding the
+  ; floor — which is an advantage, and is why std-duel exists. Use this directly
+  ; only when one side genuinely should have the last word.
+  ;
+  ; Cost: three firings — the advocate twice, the critic once.
+  ;
+  ; Example:
+  ;   (std-exchange argue-for argue-against ship-on-friday)
+  (_ std-exchange
+     ([Exchange] (-> (? C) (? A)) (-> (? C) (? B)) (? C))
+     (? A))
+  (~ std-exchange (advocate critic claim)
+    '(-> (,advocate ,claim) (,critic ,claim) (,advocate ,claim)))
+
+  ; (std-duel judge advocate critic claim) — two exchanges with the floor
+  ; reversed, converged.
+  ;
+  ;   judge      mediator over the two exchanges.
+  ;   advocate   opens and closes the FIRST exchange; rebuts in the second.
+  ;   critic     rebuts in the first exchange; opens and closes the second.
+  ;   claim      the subject, read by every stage of both exchanges.
+  ;
+  ; Symmetric by construction, so neither side wins merely by going last — the
+  ; structural bias in std-exchange is cancelled by running it both ways. This
+  ; is the honest form when the two sides are equally entitled to the argument.
+  ;
+  ; Cost: six firings — three per exchange, and each side speaks twice in one
+  ; exchange and once in the other — plus the mediation if the judge is a
+  ; prompt.
+  ;
+  ; Example:
+  ;   (std-duel strongest-case argue-for argue-against ship-on-friday)
+  (_ std-duel
+     ([Duel] (? J) (-> (? C) (? A)) (-> (? C) (? A)) (? C))
+     (? A))
+  (~ std-duel (judge advocate critic claim)
+    '([,judge]
+      (std-exchange ,advocate ,critic ,claim)
+      (std-exchange ,critic ,advocate ,claim)))
+
+  ; (std-reflexion-context scope query worker critic) — Bind draft before criticism and deliver the critique to the second worker attempt.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;   critic   one-argument macro; receives the subject or previous result as specified by the strategy.
+  ;
+  ; Example:
+  ;   (std-reflexion-context scope query worker critic)
+  ; Cost: Two worker invocations and one critic invocation.
+  (~ std-reflexion-context (scope query worker critic)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (= draft (
+      ,worker
+      selected) (= critique (
+      ,critic
+      draft) (->
+      critique
+      (
+        ,worker
+        selected))))))
+)

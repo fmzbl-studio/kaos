@@ -1,0 +1,91 @@
+; A release gate that decides on numbers, and a trend that decides on more of
+; them.
+;
+;   kaos rebis run --dry examples/linear.rebis
+;
+; One reading rarely decides anything. A change that raises the pass rate and
+; doubles the latency is not obviously an improvement, and the usual way to
+; settle that is to ask a model — which is to let the thing being judged supply
+; the judgement, in prose, about itself.
+;
+; The numeric plane holds many quantities as readily as one, so the whole policy
+; is written down instead:
+;
+;   '(1/2 1/3 1/6)      a vector — what each reading is worth
+;   ([product] w r)     two vectors contract: the weighted score
+;   [solve] [rank]      exact answers, or a refusal; never a residual
+;
+; Nothing below the text-plane work fires. The weighting, the fit, and both
+; gates cost zero model calls between them, so a run can be strict about what it
+; ships without paying to be.
+;
+; Two rules are visible and both are deliberate. The readings arrive as one
+; quantity per port rather than as an obtained list, because text may never
+; become structure — a host supplies quantities, and the program writes the
+; vector. And the weights sit in the source, where someone can disagree with
+; them, rather than inside a number that appeared from somewhere.
+(
+  (# std/linear)
+
+  ; ── what the run is judged on ──────────────────────────────────────────
+
+  ; Each reading is obtained, not restated: a model asked to read a pass rate
+  ; and report it can be wrong in a way nothing downstream detects.
+  (~ reading (path) '(&: ,path))
+
+  ; The policy. Three weights that sum to one, exact — the same policy written
+  ; with 0.5, 0.33 and 0.17 decides differently at the boundary and nobody can
+  ; say by how much.
+  (~ policy () '|'(1/2 1/3 1/6)|)
+
+  ; Good enough to ship? A weighted score against a threshold, answering 0 or 1
+  ; so the gate reads it unchanged.
+  ;
+  ; The three readings are named before the vector is written: inside `'(…)`
+  ; everything is data, so a parameter reaches it as a name it was bound to
+  ; rather than through a comma.
+  (~ shippable (tests latency size)
+    '|(= t ,tests
+        (= l ,latency
+          (= s ,size
+            (= score ([product] (policy) '(t l s))
+              ([more] score 4/5)))))|)
+
+  ; ── whether it is getting better ───────────────────────────────────────
+
+  ; Four measurements at four moments, fitted with a line: the design matrix is
+  ; a column of ones beside the moments, and the exact minimiser is the solution
+  ; of the normal equations. `std-least-squares` is that, and it is free.
+  (~ moments () '|'('(1 0) '(1 1) '(1 2) '(1 3))|)
+
+  (~ improving (one two three four)
+    '|(= a ,one
+        (= b ,two
+          (= c ,three
+            (= d ,four
+              (= fit (std-least-squares (moments) '(a b c d))
+                ([more] (std-entry 2 fit) 0))))))|)
+
+  ; ── the run ────────────────────────────────────────────────────────────
+
+  (= tests (reading "state/score/tests")
+    (= latency (reading "state/score/latency")
+      (= size (reading "state/score/binary")
+        (= before-two (reading "state/history/two")
+          (= before-one (reading "state/history/one")
+            (= before-now (reading "state/history/now")
+
+              ; The work, in the text plane, where models belong.
+              (-> "Summarise what this change does and what it risks."
+
+                ; Then three free decisions, in the other plane.
+                (% (shippable tests latency size)
+                   (-> "Write the release note: name the weighted score and all
+                        three readings."
+                       "State the one reading a reviewer should check first.")
+                   (% (improving before-two before-one before-now tests)
+                      (-> "Say which reading pulled the total down, and what the
+                           trend across the last four measurements suggests."
+                          "Name the smallest change that would lift that reading.")
+                      "Say plainly that the score is below threshold and not
+                       improving, and that this should not ship."))))))))))

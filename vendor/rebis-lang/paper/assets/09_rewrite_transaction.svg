@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:25px}.s{font-size:18px;fill:#665d52}.box{fill:#fffdfa;stroke:#29231d;stroke-width:3}.gate{fill:#f6efe2;stroke:#93650b;stroke-width:3}.edge{fill:none;stroke:#93650b;stroke-width:4}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/><text x="60" y="70" class="t">SELF-REWRITE · TRANSACTION AND IRREDUCIBLE TRUST BASE</text>
+<rect x="70" y="120" width="1060" height="900" rx="24" fill="none" stroke="#b9aa91" stroke-width="3"/><text x="600" y="160" text-anchor="middle" class="s">SUPERVISOR: parser · policy · checkpoint integrity · adoption</text>
+<g class="edge" marker-end="url(#a)"><path d="M250 330 H430"/><path d="M690 330 H870"/><path d="M1000 390 V555"/><path d="M870 620 H690"/><path d="M430 620 H250"/><path d="M250 685 V820"/><path d="M380 875 H760"/></g>
+<rect x="100" y="260" width="280" height="130" rx="12" class="box"/><text x="240" y="315" text-anchor="middle" class="t">FREEZE</text><text x="240" y="350" text-anchor="middle" class="s">accepted source + checkpoint</text>
+<rect x="430" y="260" width="260" height="130" rx="12" class="box"/><text x="560" y="315" text-anchor="middle" class="t">GENERATE</text><text x="560" y="350" text-anchor="middle" class="s">candidate remains data</text>
+<rect x="820" y="260" width="280" height="130" rx="12" class="gate"/><text x="960" y="315" text-anchor="middle" class="t">PARSE + INSPECT</text><text x="960" y="350" text-anchor="middle" class="s">routes · effects · budgets</text>
+<rect x="820" y="555" width="280" height="130" rx="12" class="box"/><text x="960" y="610" text-anchor="middle" class="t">ISOLATE</text><text x="960" y="645" text-anchor="middle" class="s">reversible execution</text>
+<rect x="430" y="555" width="260" height="130" rx="12" class="gate"/><text x="560" y="610" text-anchor="middle" class="t">MEASURE</text><text x="560" y="645" text-anchor="middle" class="s">regression + held-out</text>
+<rect x="100" y="555" width="280" height="130" rx="12" class="gate"/><text x="240" y="610" text-anchor="middle" class="t">ADOPTION GATE</text><text x="240" y="645" text-anchor="middle" class="s">objective + mandates</text>
+<rect x="100" y="820" width="280" height="115" rx="12" class="box"/><text x="240" y="870" text-anchor="middle" class="t">COMMIT v(n+1)</text><text x="240" y="905" text-anchor="middle" class="s">atomic + attributable</text>
+<rect x="760" y="820" width="340" height="115" rx="12" class="box"/><text x="930" y="870" text-anchor="middle" class="t">RETAIN v(n)</text><text x="930" y="905" text-anchor="middle" class="s">rollback is always runnable</text>
+<path d="M240 555 Q170 470 240 390" class="edge" marker-end="url(#a)"/><text x="105" y="475" class="s">reject</text>
+<text x="600" y="1080" text-anchor="middle" class="s">the candidate never validates the machinery that decides its acceptance</text>
+</svg>

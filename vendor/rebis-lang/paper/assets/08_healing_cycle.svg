@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:27px}.s{font-size:18px;fill:#665d52}.edge{fill:none;stroke:#93650b;stroke-width:4}.node{fill:#fffdfa;stroke:#29231d;stroke-width:3}.exit{fill:#f2e4de;stroke:#8a3328;stroke-width:3}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/><text x="60" y="70" class="t">SELF-HEALING · ONE BOUNDED FAULT EPISODE</text>
+<circle cx="600" cy="585" r="390" fill="none" stroke="#d3c7b4" stroke-width="2"/><circle cx="600" cy="585" r="240" fill="none" stroke="#d3c7b4" stroke-width="2"/>
+<g class="edge" marker-end="url(#a)"><path d="M600 215 Q830 220 930 400"/><path d="M990 490 Q1030 690 870 820"/><path d="M790 900 Q600 1015 410 900"/><path d="M330 820 Q170 690 210 490"/><path d="M270 400 Q370 220 600 215"/></g>
+<g><rect x="470" y="125" width="260" height="100" rx="50" class="node"/><text x="600" y="185" text-anchor="middle" class="t">DETECT</text>
+<rect x="860" y="380" width="260" height="110" rx="55" class="node"/><text x="990" y="430" text-anchor="middle" class="t">CLASSIFY</text><text x="990" y="462" text-anchor="middle" class="s">transient / source / authority</text>
+<rect x="740" y="820" width="260" height="110" rx="55" class="node"/><text x="870" y="870" text-anchor="middle" class="t">CONTAIN</text><text x="870" y="902" text-anchor="middle" class="s">preserve accepted state</text>
+<rect x="200" y="820" width="260" height="110" rx="55" class="node"/><text x="330" y="870" text-anchor="middle" class="t">REPAIR</text><text x="330" y="902" text-anchor="middle" class="s">isolated candidate</text>
+<rect x="80" y="380" width="260" height="110" rx="55" class="node"/><text x="210" y="430" text-anchor="middle" class="t">VALIDATE</text><text x="210" y="462" text-anchor="middle" class="s">regression + invariant</text></g>
+<circle cx="600" cy="585" r="145" class="node"/><text x="600" y="555" text-anchor="middle" class="t">OBSERVE</text><text x="600" y="595" text-anchor="middle" class="s">commit only after proof</text><text x="600" y="628" text-anchor="middle" class="s">attempt n / episode limit</text>
+<path d="M600 730 L600 1030" class="edge" marker-end="url(#a)"/><rect x="385" y="1020" width="430" height="110" rx="12" class="exit"/><text x="600" y="1065" text-anchor="middle" class="t">BOUNDED EXIT</text><text x="600" y="1100" text-anchor="middle" class="s">rollback · quarantine · await · escalate</text>
+</svg>

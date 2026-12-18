@@ -1,0 +1,140 @@
+; portable/release-review/signals.rebis
+;
+; THE SIGNALS — what a cell is allowed to say, and what a pathway branches on.
+;
+; Rebis has no signal primitive, and this library does not invent one. A
+; "signal" here is a TYPED VALUE a cell answers with, plus the gate that reads
+; it. That is the honest description: a signal is a record (records.rebis)
+; whose one distinguishing field is a token, and the pathway's branch is `%`
+; over that token. Nothing is sent, posted, or watched — the value is passed,
+; exactly as every other value in the language is.
+;
+; EXACT SYNTAX RELIED ON (docs/AGENT_GUIDE.md, "Working vocabulary"):
+;
+;   (% c yes no)   lazy binary branch; c yields one 0-or-1 token
+;   (%? a b)       try; if it answered nothing, repair reads why as INPUT
+;   (>-< expr)     suppress reasoning for terse protocols and gates
+;   '"text"        held text: answers its words, never fires
+;   (>-< ($ ...))  a gate: one digit, one firing, no deliberation
+;
+; WHY THE TOKENS ARE ASKED FOR AS 0/1 AND NOT AS WORDS. `%` branches on a token
+; and nothing else. A gate that returns the word "agreed" cannot drive `%`, so
+; the word would have to be converted somewhere — and a conversion is a second
+; firing that decides, silently, what the word meant. The library therefore
+; keeps the token as the driving value and derives the word from it (see
+; roles.rebis, `rr-decide`), so the word can never disagree with the branch that
+; was actually taken.
+;
+; THE FOUR SIGNALS THIS WORKFLOW USES:
+;
+;   complete      the cell had everything it needed           (1 = yes)
+;   agreed        both accounts support the same defect       (1 = yes)
+;   capability    a capability this host lacks                (a symbol need)
+;   held          waiting on the host for the missing log     (asked-once = 1)
+
+(# std/canon)
+(# release-review/records)
+(# release-review/budget)
+
+; ── completeness ───────────────────────────────────────────────────────────
+;
+; (rr-complete-signal receipt) — 1 when the cell had everything it needed.
+;
+; The receipt already carries the cell's own answer in its `complete` field.
+; This macro reads it rather than asking again: asking a second model "was the
+; first model complete?" costs a firing and adds an opinion where the library
+; wants the cell's own report. The one place a gate IS fired is inside the
+; roles, where the cell is asked for the digit while its account is still in
+; hand — see roles.rebis, `rr-investigator`.
+(_ rr-complete-signal ([Complete] Receipt) Token)
+(~ rr-complete-signal (receipt)
+  '(rr-field ,receipt "whether the cell had everything it needed, as 1 or 0"))
+
+; (rr-incomplete receipt) — branch on the completeness signal.
+;
+; `(% token when-complete when-incomplete)` with the token read from the
+; receipt. Written as a macro so both pathways that care — the missing-log path
+; and the bounded retry — branch on the SAME question, rather than each writing
+; its own version of "was this enough".
+(_ rr-incomplete ([BranchOn] Receipt (? A) (? A)) (? A))
+(~ rr-incomplete (receipt when-complete when-incomplete)
+  '(% ,(rr-complete-signal receipt)
+      ,when-complete
+      ,when-incomplete))
+
+; ── agreement ──────────────────────────────────────────────────────────────
+;
+; (rr-agreement-signal accounts) — the mediator's 0/1 over two accounts.
+;
+; This is `std-agreed`, canon's own two-argument comparator: a square over the
+; two accounts whose mediator answers a 0/1 verdict on whether they agree in
+; substance. The library uses canon's comparator rather than writing a third
+; one, because "do these two accounts support the same defect" is exactly the
+; question canon already asks.
+;
+; The mediator's WORDING lives in roles.rebis (`rr-mediator`): this file hands
+; it to canon as the square's MEDIATOR, with the two accounts as the square's
+; two branches, so the model judging agreement is told what a defect is. The
+; `>-<` takes the square as its ONE expression — `>-<` is unary, and a square
+; is one expression — so the answer comes back as one token.
+(_ rr-agreement-signal ([Agreement] (? H) (? A) (? B)) Token)
+(~ rr-agreement-signal (header first second)
+  '(>-< ([(rr-mediator ,header)]
+         ,first
+         ,second)))
+
+; (rr-agreed accounts when-agreed when-not) — branch on the agreement signal.
+(_ rr-agreed ([BranchOn] Token (? A) (? A)) (? A))
+(~ rr-agreed (signal when-agreed when-not)
+  '(% ,signal ,when-agreed ,when-not))
+
+; ── capability ─────────────────────────────────────────────────────────────
+;
+; (rr-needs capability need) — 1 when a diagnostic names this capability.
+;
+; A capability signal is not a 0/1 token and is not forced into one. It is a
+; record with a `need` symbol in it (records.rebis, `rr-capability`), and the
+; question "is this the capability we asked about" is a comparison of two
+; symbols — a reading, done with `std-bearing-on`, not a model call.
+(_ rr-needs ([Needs] Capability Need) Memory)
+(~ rr-needs (capability need)
+  '(std-bearing-on
+     ($ "Return exactly one token: 1 if this diagnostic names the capability "
+        ,need ", and 0 if it names any other capability or none.\n\n"
+        "Diagnostic:\n" ,capability)
+     ,capability))
+
+; (rr-capability-signal header module need reason) — the diagnostic as a signal.
+;
+; Kept here beside the other signals so all four are readable in one place,
+; even though `rr-desktop-module` in roles.rebis is the module that produces
+; the desktop instance of it. This macro fires nothing.
+(_ rr-capability-signal ([rr-capability-signal-dom] (? H) (? M) (? N) (? R)) Capability)
+(~ rr-capability-signal (header module need reason)
+  (rr-capability ,header ,module ,need ,reason))
+
+; ── held ───────────────────────────────────────────────────────────────────
+;
+; (rr-held-signal header request-key missing) — the held state as a signal.
+;
+; `asked-once` is 1 in every value this macro can produce, and the macro is the
+; only way this library builds a held record. That is the enforcement of "asks
+; once": there is no second-ask shape to write, so a second ask cannot be
+; expressed without editing the library. The field is carried in the record
+; anyway so a reader of a trace can see the bound rather than infer it.
+(_ rr-held-signal ([rr-held-signal-dom] (? H) (? K) (? M)) Held)
+(~ rr-held-signal (header request-key missing)
+  (rr-held ,header ,request-key ,missing 1))
+
+; (rr-holds held) — 1 for a value that is a held signal.
+;
+; Used by the closing path to state in the trace that the run ended held rather
+; than failed. It fires nothing: a held record is a value in hand, and asking a
+; model whether it is held would be paying to re-read what is already known.
+(_ rr-holds ([rr-holds-dom] Held) Memory)
+(~ rr-holds (held)
+  '(std-bearing-on
+     ($ "Return exactly one token: 1 if this record is the held state — it "
+        "carries asked-once and a missing item — and 0 otherwise.\n\n"
+        "Record:\n" ,held)
+     ,held))

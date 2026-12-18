@@ -1,0 +1,58 @@
+; A program that holds a program, decides whether to run it, and says so.
+;
+;   kaos rebis run examples/held.rebis
+;
+; Syntax is a value. `'A` answers with A as syntax — a name can hold it, `$` can
+; interpolate it, and calling that name runs it. That last one is `eval`, and it
+; took no operator: two that the language already had, in a position where the
+; combination now means something.
+;
+; What makes this worth having is not that a program can be stored. It is that
+; storing one costs NOTHING. The plan below is held, described, weighed against
+; a budget, and only then run — and everything before the run is free, so a
+; program can decide what it is about to spend before it spends it.
+;
+; ── The rule that lets this exist ────────────────────────────────────────────
+;
+; Text may fill a hole in syntax. Text may never become structure.
+;
+; A model's answer is text. Bind it, call it, and you get an undefined macro,
+; not an execution — see `examples/../kaos-conformance/programs/75`. So the
+; prompts this run can produce are still exactly the ones written on this page,
+; which is what keeps the price countable by reading. `eval` did not cost the
+; language its one real claim, because the value kind bounds it structurally
+; rather than by a rule someone has to keep.
+(
+  (# std/measure)
+  (# std/sample)
+
+  ; A plan, held rather than run. Nothing fires on this line.
+  (= plan '(-> "Name the single most likely cause of a queue that stalls under
+                load. One sentence."
+               "Name the cheapest observation that would rule that cause out.")
+
+    ; Weigh it before running it. Both measurements are free: one counts the
+    ; characters of a program the run has not executed, the other counts what
+    ; the run has spent so far. Neither could be asked before — a program had no
+    ; way to hold its own next step, and no way to count anything.
+    (= size |([length] plan)|
+      (= spent (std-spent)
+
+        ; The gate. A plan longer than the budget allows is described rather
+        ; than run — and the description costs one call, where running it would
+        ; have cost two.
+        (% (std-under size 400)
+
+           ; Cheap enough. Run the held plan, then report on what was run,
+           ; interpolating the program itself into the report. The model is
+           ; shown the source it just executed, which it could not otherwise
+           ; see.
+           ((plan)
+            ($ "Summarise in one sentence what was just established. For "
+               "context, the plan that produced it was:\n\n" plan))
+
+           ; Too long. Say so, with the number attached, and do not run it.
+           ($ "State plainly that a plan was skipped for being too long: it "
+              "measured " size " characters against a limit of 400, and "
+              (% (std-under spent 1) "nothing had been spent yet" "work was already underway")
+              ".\n\nThe plan was:\n\n" plan))))))

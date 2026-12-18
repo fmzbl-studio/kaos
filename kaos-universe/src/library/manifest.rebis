@@ -1,0 +1,40 @@
+; pleroma/manifest — what a project's .pleroma/manifest.rebis is made of.
+;
+; The manifest is Rebis, evaluated with no models and no Pleroma: each form
+; is a declaration the project root reads.
+;
+;   (
+;     (# pleroma/manifest)
+;     (project "acme" "Keep the Acme services healthy.")
+;     (depends "shared" "../shared")                 ; a Pleroma on disk
+;     (depends-git "forge" "https://…/forge.git" "4f2a9c1")   ; pinned
+;     (default-model "openrouter:z-ai/glm-5.3-flash"))
+;
+; A dependency is another project — a directory holding .pleroma/ — whose
+; modules become importable here, with its own dependencies after it. It
+; shares its modules, never its Archons.
+(
+  ; (project name purpose) — what this Pleroma is called and is for.
+  (~ project (name purpose)
+    ($ "⟦project\n::name\n" name "\n::purpose\n" purpose "\n⟧"))
+
+  ; (depends as path) — build on the Pleroma at `path`, relative to this
+  ; project.
+  (~ depends (as path)
+    ($ "⟦depends\n::as\n" as "\n::path\n" path "\n⟧"))
+
+  ; (depends-git as url rev) — build on a Pleroma in a git repository,
+  ; pinned to `rev`. `kaos pleroma deps` fetches it into state/deps/.
+  (~ depends-git (as url rev)
+    ($ "⟦depends\n::as\n" as "\n::git\n" url "\n::rev\n" rev "\n⟧"))
+
+  ; (uses-collection) — also resolve modules from the machine's rebis
+  ; collection. Off unless declared, so a project means the same everywhere.
+  (~ uses-collection ()
+    ($ "⟦uses-collection\n⟧"))
+
+  ; (default-model model) — the mind this project's Archons think with unless
+  ; an Angel is ensouled otherwise.
+  (~ default-model (model)
+    ($ "⟦default-model\n::model\n" model "\n⟧"))
+)

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 700" role="img" aria-labelledby="title desc">
+  <title id="title">A functor between two categories</title>
+  <desc id="desc">A covariant functor F sends objects and morphisms of C to objects and morphisms of D, preserving identity and composition, beside a contravariant functor that reverses every arrow.</desc>
+  <defs>
+    <marker id="arrc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#087e99"/></marker>
+    <marker id="arrg" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#9b6a00"/></marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#261c35" flood-opacity=".12"/></filter>
+    <style>
+      .bg{fill:#f6f1e7}.card{fill:#fffdf8;stroke:#d8cfc0;stroke-width:2}
+      .title{font:700 36px ui-serif,Georgia,serif;fill:#251d30}
+      .subtitle{font:500 17px system-ui,sans-serif;fill:#6d6475}
+      .tag{font:700 14px system-ui,sans-serif;fill:#a92a68}
+      .obj{font:700 22px ui-serif,Georgia,serif;fill:#251d30}
+      .copy{font:500 14px system-ui,sans-serif;fill:#4c4455}
+      .lbl{font:600 15px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#087e99}
+      circle.node{fill:#fffdf8;stroke:#251d30;stroke-width:2.5}
+    </style>
+  </defs>
+  <rect width="1440" height="700" class="bg"/>
+  <text x="720" y="56" text-anchor="middle" class="title">A functor F : C → D</text>
+  <text x="720" y="84" text-anchor="middle" class="subtitle">Covariant preserves every arrow's direction; contravariant reverses it. Both preserve identity and composition.</text>
+
+  <g transform="translate(80 130)" filter="url(#shadow)">
+    <rect width="600" height="460" rx="18" class="card"/>
+    <text x="30" y="42" class="tag">COVARIANT</text>
+
+    <text x="140" y="90" text-anchor="middle" class="copy" font-weight="700">category C</text>
+    <circle cx="100" cy="150" r="34" class="node"/><text x="100" y="158" text-anchor="middle" class="obj" font-size="18">A</text>
+    <circle cx="260" cy="150" r="34" class="node"/><text x="260" y="158" text-anchor="middle" class="obj" font-size="18">B</text>
+    <line x1="138" y1="150" x2="222" y2="150" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <text x="180" y="130" text-anchor="middle" class="lbl" font-size="13">f</text>
+
+    <text x="440" y="90" text-anchor="middle" class="copy" font-weight="700">category D</text>
+    <circle cx="400" cy="150" r="34" class="node"/><text x="400" y="158" text-anchor="middle" class="obj" font-size="16">F(A)</text>
+    <circle cx="560" cy="150" r="34" class="node"/><text x="560" y="158" text-anchor="middle" class="obj" font-size="16">F(B)</text>
+    <line x1="438" y1="150" x2="522" y2="150" stroke="#9b6a00" stroke-width="3" marker-end="url(#arrg)"/>
+    <text x="480" y="130" text-anchor="middle" class="lbl" fill="#9b6a00" font-size="13">F(f)</text>
+
+    <path d="M180 175 C 240 220, 320 220, 380 175" fill="none" stroke="#a92a68" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrc)"/>
+
+    <text x="30" y="290" class="copy">F(id_A) = id_F(A)</text>
+    <text x="30" y="316" class="copy">F(g ∘ f) = F(g) ∘ F(f)</text>
+    <text x="30" y="360" class="copy">Direction preserved: f : A → B becomes</text>
+    <text x="30" y="382" class="copy">F(f) : F(A) → F(B), same orientation.</text>
+    <text x="30" y="420" class="copy">Example: the power-set functor P,</text>
+    <text x="30" y="442" class="copy">sending a function to its image map.</text>
+  </g>
+
+  <g transform="translate(760 130)" filter="url(#shadow)">
+    <rect width="600" height="460" rx="18" class="card"/>
+    <text x="30" y="42" class="tag">CONTRAVARIANT</text>
+
+    <text x="140" y="90" text-anchor="middle" class="copy" font-weight="700">category C</text>
+    <circle cx="100" cy="150" r="34" class="node"/><text x="100" y="158" text-anchor="middle" class="obj" font-size="18">A</text>
+    <circle cx="260" cy="150" r="34" class="node"/><text x="260" y="158" text-anchor="middle" class="obj" font-size="18">B</text>
+    <line x1="138" y1="150" x2="222" y2="150" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <text x="180" y="130" text-anchor="middle" class="lbl" font-size="13">f</text>
+
+    <text x="440" y="90" text-anchor="middle" class="copy" font-weight="700">category D</text>
+    <circle cx="400" cy="150" r="34" class="node"/><text x="400" y="158" text-anchor="middle" class="obj" font-size="16">F(A)</text>
+    <circle cx="560" cy="150" r="34" class="node"/><text x="560" y="158" text-anchor="middle" class="obj" font-size="16">F(B)</text>
+    <line x1="522" y1="150" x2="438" y2="150" stroke="#a92a68" stroke-width="3" marker-end="url(#arrc)"/>
+    <text x="480" y="130" text-anchor="middle" class="lbl" fill="#a92a68" font-size="13">F(f)</text>
+
+    <text x="30" y="290" class="copy">F(id_A) = id_F(A)</text>
+    <text x="30" y="316" class="copy">F(g ∘ f) = F(f) ∘ F(g)</text>
+    <text x="30" y="360" class="copy">Direction REVERSED: f : A → B becomes</text>
+    <text x="30" y="382" class="copy">F(f) : F(B) → F(A), opposite orientation.</text>
+    <text x="30" y="420" class="copy">Rebis ^ reverses syntax only;</text>
+    <text x="30" y="442" class="copy">these typed laws are not established.</text>
+  </g>
+</svg>

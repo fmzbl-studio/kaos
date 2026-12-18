@@ -1,0 +1,59 @@
+; Theatron's trials: they plan a mystery, never cast it, to a blank officiant —
+; no Aeon or Archon pre-exists, so the whole world can be planned in one go.
+; `kaos pleroma test` runs them.
+(
+  (# theatron/court)
+
+  ; The exhibit court: three Angels, two yokes, all reversible.
+  (test "the exhibit court is three yoked Angels under one Archon"
+    '(exhibit "Exhibit" "Keep one running demonstration of the framework: a small mystery planned, cast, and verified, end to end.")
+    '((expect-rites "found" "1")
+      (expect-rites "emanate" "3")
+      (expect-rites "yoke" "2")
+      (expect-being "Seer")
+      (expect-being "Maker")
+      (expect-being "Critic")
+      (expect-reversible)))
+
+  ; The dollar is a Fate of a named Aeon: a decree at scope Theatron.
+  (test "the dollar Fate decrees at the named Aeon"
+    '(in-aeon "Theatron" "spend" (ceiling "model calls" "one dollar, total"))
+    '((expect-rites "decree" "1")
+      (expect-law "spend")
+      (expect-reversible)))
+
+  ; The warden: one Angel, one watch, alone with the ceiling.
+  (test "the warden is a single watched Angel"
+    '(warden "Dollar-keeper" "1800" "Audit this Aeon against its Fate spend: the ceiling of one dollar of model calls. Answer with the numbers.")
+    '((expect-rites "found" "1")
+      (expect-rites "emanate" "1")
+      (expect-rites "set-watch" "1")
+      (expect-at-most "3")
+      (expect-being "Warden")
+      (expect-reversible)))
+
+  ; The money test: the whole world quoted whole, planned in one go.
+  (test "the whole world plans to a small reversible plan"
+    '((constitution)
+      (= world (aeon "Theatron")
+        ((in-aeon "Theatron" "spend" (ceiling "model calls" "one dollar, total; no Angel takes a task that cannot be finished inside what remains"))
+         (in-aeon "Theatron" "proof" (gate "the framework is working" "the command output, log line or rite receipt attached in the report that claims it"))
+         (in-aeon "Theatron" "finish" (obligation "run the check the work names and paste its result"))
+         (in-aeon "Theatron" "voice" (manner "short, concrete, evidence first"))
+         (= court (exhibit "Exhibit" "Keep one running demonstration of the framework: a small mystery planned, cast, and verified, end to end.")
+           (place court world)))))
+    '((expect-at-most "20")
+      (expect-reversible)
+      (expect-rites "decree" "4")))
+
+  ; The showcase gate: a mystery that would fire a model is refused — a test
+  ; plans, and the plan is judged; nothing reaches a model.
+  (test "a mystery that would fire a model is refused before anything is cast"
+    '"Write me a nice ritual."
+    '((expect-refused)))
+
+  ; The showcase refusal: a charge to a nobody is refused before it is applied.
+  (test "a charge to a being that exists nowhere is refused"
+    '(command "Nobody" "hello")
+    '((expect-refusal "Nobody")))
+)

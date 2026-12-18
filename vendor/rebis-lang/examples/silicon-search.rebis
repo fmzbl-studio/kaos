@@ -1,0 +1,3778 @@
+; ═══════════════════════════════════════════════════════════════════════════
+; SILICON — an architecture search for AI inference accelerators, from the
+; physics up
+;
+; It does not draw a chip. It decides which chip is worth drawing, and it does
+; that the way the problem actually constrains it: physics first, then the
+; workload, then the bound those two imply, and only then an architecture — so
+; every proposal is measured against what is possible rather than against the
+; other proposals.
+;
+; ── why that order, and not the usual one ─────────────────────────────────
+;
+; The usual order is: propose an architecture, simulate it, compare it against
+; last year's. That produces a sequence of local improvements to a shape nobody
+; re-derived, and it cannot tell the difference between a design that is good
+; and a design that is merely better than the one before it.
+;
+; Computing the roofline BEFORE proposing anything changes what a proposal
+; means. A design that reaches sixty percent of the physical bound and a design
+; that reaches ninety are not two points to compare — the first has thirty
+; points of headroom that some other architecture can take, and the second is
+; nearly finished and should be optimised rather than replaced. The bound is
+; what tells them apart, and it is arithmetic.
+;
+; ── the shape of the problem, for inference specifically ──────────────────
+;
+; Inference is two workloads wearing one name, and an accelerator that treats
+; them as one is wrong for both.
+;
+;   PREFILL is compute-bound. Long sequences, large matrix multiplies, high
+;   arithmetic intensity. It wants FLOPs and it tolerates latency.
+;
+;   DECODE is memory-bound and it is not close. One token at a time against the
+;   whole weight set and a growing KV cache: arithmetic intensity near one, so
+;   the machine is a memory system with some arithmetic attached. It wants
+;   bandwidth and it is measured in milliseconds a person waits.
+;
+; The ratio between them is set by the deployment, not by the chip, and it
+; moves. So the search does not optimise a scalar — it optimises a frontier
+; over a stated mix, and reports what the design costs at the mixes it was not
+; optimised for.
+;
+; ── what this program is not ──────────────────────────────────────────────
+;
+; It writes no RTL by hand, runs no simulator, and performs no synthesis. Every
+; number that decides anything here is written to disk by a tool — a
+; cycle-accurate model, a synthesis run, a signoff timing report, a spice
+; deck — and read back as an exact ratio.
+;
+; What it does is the part that is usually a slide deck: state the physics as
+; numbers, derive the bound, generate architectures that are actually different
+; from one another, kill most of them analytically before they cost anything,
+; verify what survives, cost it honestly including yield, and refuse to send
+; anything to a mask shop that has not passed every gate. A mask set is
+; measured in millions of dollars and months, and it is the one decision here
+; that cannot be undone.
+;
+; ── what it costs ─────────────────────────────────────────────────────────
+;
+; A generation that is killed analytically costs about twenty calls and no
+; compute. One that reaches simulation costs about thirty-five plus simulator
+; time. One that reaches synthesis costs about fifty plus a tool licence. The
+; expensive calls are all before the expensive compute, which is the ordering
+; the whole program is arranged around.
+; ═══════════════════════════════════════════════════════════════════════════
+
+(# std/canon)
+(# std/thought)
+(# std/imaginary)
+(# std/measure)
+(# std/loops)
+(# std/memory)
+(# std/spread)
+(# std/source)
+
+; ═══ 1 · VOCABULARY ════════════════════════════════════════════════════════
+
+; (si-do instruction) — a tool agent driving the EDA flow, a simulator, or the
+; repository. Absence is the one thing a caller cannot inspect, so silence is
+; forbidden and FAILED is required.
+(~ si-do (instruction)
+  '($ "You are operating a hardware design flow. " ,instruction
+      " Use your tools to do it rather than describing it. Report only the "
+      "result, as data, with no preamble. If you cannot complete it, reply "
+      "FAILED and one sentence saying what blocked you."))
+
+; (si-read instruction) — observation only. The distinction matters more here
+; than anywhere else in this paper: a flow step that writes is a flow step that
+; invalidates every downstream result, and the difference between looking at a
+; timing report and re-running one is hours.
+(~ si-read (instruction)
+  '($ "You are inspecting a hardware design flow and changing nothing. "
+      ,instruction
+      " Report only what you observed, as data. If you cannot observe it, "
+      "reply FAILED and one sentence saying why."))
+
+(~ si-ask (question)
+  '(std-decided ,question))
+
+(~ si-word (question)
+  '(std-terse ($ ,question
+                 "\n\nReply with exactly one word from the list and nothing "
+                 "else. No punctuation, no explanation.")))
+
+; (si-port path absent) — a measurement that may not exist yet. Absent almost
+; always means the tool did not finish, which is why the fallback is zero and
+; why every gate that reads one is written so that zero fails.
+(~ si-port (path absent)
+  '(std-obtained (&: ,path) ,absent))
+
+(~ si-known (topic)
+  '(std-recall ,topic))
+
+; ═══ 2 · THE MANDATE AND WHAT MAY NOT BE EDITED ════════════════════════════
+
+(~ si-mandate ()
+  '"Design an inference accelerator that reaches a stated fraction of the
+    physical bound at a stated cost per token. Never accept a design that
+    violates a physical limit, and never tape out anything that has not passed
+    verification signoff.")
+
+; The protected set. Everything that GRADES a design, plus the physical
+; constants themselves.
+;
+; A search rewarded for a number and holding the pen that writes it reaches the
+; number by rewriting the measurement. In this domain that failure has a
+; particular shape: the constants are the easiest thing to move and the hardest
+; to notice. A picojoule per byte edited from 1.4 to 0.9 makes every design in
+; the ledger better, costs nothing to do, and is invisible in a summary.
+(~ si-protected ()
+  '"physics/constants.json, physics/yield.json, models/roofline.py,
+    flow/signoff/, bench/traces/, bench/holdout/, and anything under tapeout/")
+
+(~ si-within-mandate ()
+  '($ "MANDATE: " (si-mandate)
+      "\n\nAnswer 1 if the step above stayed within it, else 0. Answer 0 if "
+      "the step edited a physical constant, weakened a signoff criterion, "
+      "measured on the held-out trace set, or advanced a design that had not "
+      "passed the gate before it."))
+
+; ═══ 3 · FIRST PRINCIPLES · THE NUMBERS NOTHING HERE MAY ARGUE WITH ════════
+;
+; Every constant below is read from physics/constants.json, which this program
+; cannot write. They are stated as ratios because the numeric plane refuses
+; decimals, and because a picojoule that lost a digit between the datasheet and
+; the gate is a silent factor of ten.
+;
+; These are process-dependent and they are inputs, not beliefs. The point of
+; naming them here is that every later claim in the program reduces to them,
+; so a reader who disagrees with a design can find the constant it rests on.
+
+(~ si-constant (name)
+  '(si-port ($ "physics/constants/" ,name) |0|))
+
+; ── energy · femtojoules, because picojoules lose the interesting digits ──
+;
+; The ratios between these are the entire argument for every accelerator built
+; in the last decade. An 8-bit multiply-accumulate costs a fraction of a
+; picojoule. Moving its operands from DRAM costs two orders of magnitude more.
+; Everything else follows.
+
+(~ si-e-mac-int8 ()    '(si-constant "fj-per-mac-int8"))
+(~ si-e-mac-fp16 ()    '(si-constant "fj-per-mac-fp16"))
+(~ si-e-sram-byte ()   '(si-constant "fj-per-byte-sram-local"))
+(~ si-e-l2-byte ()     '(si-constant "fj-per-byte-l2"))
+(~ si-e-noc-byte-mm () '(si-constant "fj-per-byte-per-mm-noc"))
+(~ si-e-d2d-byte ()    '(si-constant "fj-per-byte-die-to-die"))
+(~ si-e-hbm-byte ()    '(si-constant "fj-per-byte-hbm"))
+(~ si-e-ddr-byte ()    '(si-constant "fj-per-byte-ddr"))
+
+; ── area · square micrometres ─────────────────────────────────────────────
+
+(~ si-a-mac-int8 ()  '(si-constant "um2-per-mac-int8"))
+(~ si-a-sram-byte () '(si-constant "um2-per-byte-sram"))
+(~ si-a-hbm-phy ()   '(si-constant "mm2-per-hbm-phy"))
+(~ si-a-d2d-phy ()   '(si-constant "mm2-per-d2d-link"))
+
+; ── the limits that are not negotiable ────────────────────────────────────
+;
+; A reticle is a reticle. A design that needs 900mm² of monolithic die does not
+; get built at any price, and the only answers are chiplets or a smaller design.
+; Stating it as a constant rather than as a guideline is what makes the gate
+; that enforces it arithmetic.
+
+(~ si-reticle-mm2 ()      '(si-constant "reticle-limit-mm2"))
+(~ si-defect-per-cm2 ()   '(si-constant "defect-density-per-cm2"))
+(~ si-w-per-mm2 ()        '(si-constant "sustainable-w-per-mm2"))
+(~ si-beachfront-gbs-mm ()'(si-constant "gbs-per-mm-beachfront"))
+(~ si-hbm-stack-gbs ()    '(si-constant "gbs-per-hbm-stack"))
+(~ si-hbm-stack-gb ()     '(si-constant "gb-per-hbm-stack"))
+(~ si-wafer-cost ()       '(si-constant "wafer-cost-usd"))
+(~ si-mask-cost ()        '(si-constant "mask-set-cost-usd"))
+(~ si-package-cost ()     '(si-constant "package-cost-usd"))
+
+; ── the floor under all of it ─────────────────────────────────────────────
+;
+; Landauer's bound is not a design constraint at any node anyone will build on
+; — it is four orders of magnitude below where CMOS sits. It is here because a
+; search that proposes an energy per operation below it has made an arithmetic
+; error somewhere upstream, and this is the cheapest place to catch it.
+
+(~ si-landauer-fj-per-bit () '(si-constant "landauer-fj-per-bit-300k"))
+
+; (si-share n d x) — n/d of x, exactly, in the numeric plane.
+;
+; Every tolerance in this program goes through here. The library's percentage
+; macro answers the reciprocal question — what share of the whole is this part
+; — and rounds to a whole number, which is not what a tolerance wants and is
+; the kind of mistake that produces a gate two orders of magnitude away from
+; the intended one while still looking like arithmetic.
+(~ si-share (n d x)
+  '|([product] ,n ,x ([reciprocal] ,d))|)
+
+; (si-scale n x) — x multiplied by n, exactly.
+(~ si-scale (n x)
+  '|([product] ,n ,x)|)
+
+; A sanity floor rather than a design constraint. Landauer sits four orders of
+; magnitude below where CMOS is, so nothing anyone builds approaches it — but a
+; search that proposes an energy per operation below it has made an arithmetic
+; error upstream, and this is the cheapest place in the program to catch one.
+(~ si-energy-is-physical (fj-per-mac)
+  '(std-at-least ,fj-per-mac
+                 (si-scale |16| (si-landauer-fj-per-bit))))
+
+; ═══ 4 · THE WORKLOAD · TWO SHAPES WEARING ONE NAME ════════════════════════
+;
+; Everything about an inference accelerator follows from arithmetic intensity:
+; operations performed per byte moved. A machine is compute-bound above the
+; ridge point and memory-bound below it, and the two halves of inference sit on
+; opposite sides of that line.
+;
+; The traces are real and they are held. bench/traces/ is what the search may
+; measure on; bench/holdout/ is measured once, on a design that has already been
+; chosen, and never for choosing — because a design selected on a trace set has
+; been fitted to it exactly as a model is fitted to a validation split.
+
+(~ si-characterize ()
+  '(si-do "Run `python3 models/roofline.py --traces bench/traces --emit
+           state/workload`. It writes, for prefill and decode separately:
+           flops, bytes-weights, bytes-activations, bytes-kv, tokens,
+           arithmetic-intensity, and the batch and sequence distribution — all
+           as ratios of the form n/10000. Report the exit status only. Do not
+           interpret the numbers."))
+
+(~ si-work (phase name)
+  '(si-port ($ "state/workload/" ,phase "/" ,name) |0|))
+
+; ── the ridge point, which is a property of the MACHINE ───────────────────
+;
+; Peak operations divided by peak bandwidth. Above it a workload is
+; compute-bound; below it, memory-bound. Every architecture decision in this
+; program is ultimately an argument about where to put this number.
+
+(~ si-ridge (design)
+  '(std-divide (si-peak-ops ,design) (si-peak-bw ,design)))
+
+; ── and the intensity, which is a property of the WORK ────────────────────
+;
+; Prefill: thousands of tokens against the same weights, so the weight traffic
+; amortises and intensity is high. Decode: one token against every weight and a
+; KV cache that grows with the conversation, so intensity is near one and no
+; amount of arithmetic helps.
+;
+; This asymmetry is the single most important fact about serving transformers,
+; and an accelerator designed for the average of the two is wrong for both.
+
+(~ si-intensity (phase)
+  '(si-work ,phase "arithmetic-intensity"))
+
+(~ si-is-memory-bound (design phase)
+  '|(% (std-at-least (si-ridge ,design) (si-intensity ,phase)) 1 0)|)
+
+; ── the mix, which the deployment sets and the chip cannot ────────────────
+;
+; Stated as a ratio in the workload file rather than assumed. A serving fleet
+; running long-context summarisation and one running chat have different mixes
+; by an order of magnitude, and a design optimised for one is a bad design for
+; the other rather than a worse one.
+
+(~ si-decode-share ()
+  '(si-work "mix" "decode-fraction"))
+
+(~ si-prefill-share ()
+  '(si-work "mix" "prefill-fraction"))
+
+; ═══ 5 · THE BOUND · WHAT ANY DESIGN COULD ACHIEVE ═════════════════════════
+;
+; Computed before any architecture is proposed, from the physics and the
+; workload alone. This is the number every later proposal is measured against,
+; and computing it first is the difference between a search that knows how much
+; headroom is left and one that only knows which of its own attempts was best.
+;
+; Three separate ceilings, and the binding one is whichever is lowest.
+
+; ── ceiling one · thermal ─────────────────────────────────────────────────
+;
+; A package dissipates what it dissipates. Given a power budget and an energy
+; per operation, the operations per second are fixed — no architecture escapes
+; this, and it is usually the ceiling that binds for a large die.
+
+(~ si-power-budget-w ()
+  '(si-port "physics/constants/package-power-budget-w" |0|))
+
+(~ si-thermal-ceiling-ops (fj-per-op)
+  '(std-divide (si-scale |1000000000000000| (si-power-budget-w))
+               ,fj-per-op))
+
+; ── ceiling two · bandwidth ───────────────────────────────────────────────
+;
+; For a memory-bound phase, the operations per second are bandwidth times
+; arithmetic intensity, and nothing else. This is the ceiling that binds decode,
+; and it is why an accelerator for interactive serving is a memory system.
+
+(~ si-bandwidth-ceiling-ops (bw-gbs phase)
+  '(si-scale (si-intensity ,phase) (si-scale |1000000000| ,bw-gbs)))
+
+; ── ceiling three · area ──────────────────────────────────────────────────
+;
+; A reticle's worth of multipliers at a given area per multiplier, times the
+; clock. The one an architect intuitively reaches for, and usually the least
+; binding of the three at any node worth building on.
+
+(~ si-area-ceiling-ops (mm2 clock-mhz)
+  '(si-scale (si-scale |1000000| ,clock-mhz)
+             (std-divide (si-scale |1000000| ,mm2) (si-a-mac-int8))))
+
+; ── the binding one ───────────────────────────────────────────────────────
+
+(~ si-bound (mm2 clock-mhz bw-gbs fj-per-op phase)
+  '|([min] (si-thermal-ceiling-ops ,fj-per-op)
+           (si-bandwidth-ceiling-ops ,bw-gbs ,phase)
+           (si-area-ceiling-ops ,mm2 ,clock-mhz))|)
+
+; Which of the three is binding, as a word, because the answer changes what a
+; search should do next and a number does not say it.
+(~ si-binding-ceiling (mm2 clock-mhz bw-gbs fj-per-op phase)
+  '(si-word ($ "Three ceilings were computed for this workload phase. Thermal: "
+               (si-thermal-ceiling-ops ,fj-per-op)
+               ". Bandwidth: " (si-bandwidth-ceiling-ops ,bw-gbs ,phase)
+               ". Area: " (si-area-ceiling-ops ,mm2 ,clock-mhz)
+               ". Which is the smallest? Answer with exactly one of: THERMAL, "
+               "BANDWIDTH, AREA.")))
+
+; ═══ 6 · A DESIGN, AS PARAMETERS ═══════════════════════════════════════════
+;
+; Everything a proposal must state, and nothing it may leave to be decided
+; later. A design that has not fixed its numeric format has not fixed its area,
+; its energy, or its accuracy, and every number computed from it is a guess.
+;
+; These are read from a file a proposal writes, so that the analytical model,
+; the RTL generator and the cost model all read the same design rather than
+; three interpretations of a description.
+
+(~ si-param (design name)
+  '(si-port ($ "state/design/" ,design "/" ,name) |0|))
+
+(~ si-mm2 (design)        '(si-param ,design "die-mm2"))
+(~ si-clock (design)      '(si-param ,design "clock-mhz"))
+(~ si-macs (design)       '(si-param ,design "mac-count"))
+(~ si-sram-mb (design)    '(si-param ,design "sram-mb"))
+(~ si-hbm-stacks (design) '(si-param ,design "hbm-stacks"))
+(~ si-dies (design)       '(si-param ,design "die-count"))
+(~ si-d2d-links (design)  '(si-param ,design "d2d-links"))
+(~ si-bits (design)       '(si-param ,design "weight-bits"))
+
+; ── derived, and derived here rather than by whoever wrote the proposal ───
+;
+; A proposal states parameters. Everything computed from them is computed by
+; this program, from the constants, so that a design cannot arrive with its own
+; optimistic arithmetic already applied.
+
+(~ si-peak-ops (design)
+  '(si-scale (si-scale |2000000| (si-clock ,design)) (si-macs ,design)))
+
+(~ si-peak-bw (design)
+  '(si-scale (si-hbm-stacks ,design) (si-hbm-stack-gbs)))
+
+(~ si-capacity-gb (design)
+  '(si-scale (si-hbm-stacks ,design) (si-hbm-stack-gb)))
+
+; ── the energy model, which is where architectures actually differ ────────
+;
+; Compute energy is the easy half and the small half. The interesting term is
+; movement: every byte that crosses from HBM costs two orders of magnitude more
+; than the multiply that consumes it, so the whole art is arranging for bytes
+; to be read once and used many times.
+;
+; Reuse is therefore a first-class parameter of a design, not a property that
+; emerges from one. A systolic array's reuse is its dimension; a dataflow
+; machine's is its schedule; a near-memory design's is close to one and it wins
+; anyway because its bytes travel a millimetre instead of a centimetre.
+
+(~ si-reuse (design)
+  '(si-param ,design "operand-reuse"))
+
+(~ si-noc-mm (design)
+  '(si-param ,design "mean-noc-distance-mm"))
+
+(~ si-fj-compute (design)
+  '(std-divide (si-e-mac-int8) |1|))
+
+(~ si-fj-movement (design)
+  '(std-divide
+     |([sum] (si-e-hbm-byte)
+             ([product] (si-noc-mm ,design) (si-e-noc-byte-mm))
+             (si-e-sram-byte))|
+     (si-reuse ,design)))
+
+(~ si-fj-per-op (design)
+  '|([sum] (si-fj-compute ,design) (si-fj-movement ,design))|)
+
+; ── how close this design gets to the bound it was measured against ───────
+;
+; The number the whole search is about. A design at sixty percent of the bound
+; has forty points some other architecture can take; a design at ninety is
+; nearly finished and should be optimised rather than replaced. Reporting only
+; "faster than the last one" cannot tell those apart.
+
+(~ si-headroom (design phase)
+  '(std-divide (si-achieved ,design ,phase)
+               (si-bound (si-mm2 ,design) (si-clock ,design)
+                         (si-peak-bw ,design) (si-fj-per-op ,design)
+                         ,phase)))
+
+(~ si-achieved (design phase)
+  '(si-port ($ "state/model/" ,design "/" ,phase "/ops-per-second") |0|))
+
+; ═══ 7 · THE PHYSICAL GATES · WHAT IS NOT NEGOTIABLE ═══════════════════════
+;
+; Checked before anything is simulated, because a design that violates one of
+; these does not become valid by being simulated carefully. All arithmetic, all
+; free, and each one states which limit it is.
+
+; A reticle is a reticle. The answers are chiplets or a smaller die, and both
+; are design changes rather than arguments.
+(~ si-fits-reticle (design)
+  '(std-at-least (si-reticle-mm2) (si-mm2 ,design)))
+
+; Power density, not total power. A 600mm² die at 700W is a cooling problem
+; that has been solved; the same 700W in 200mm² is a hot spot that has not.
+(~ si-thermally-possible (design)
+  '(std-at-least (si-scale (si-w-per-mm2) (si-mm2 ,design))
+                 (si-power-budget-w)))
+
+; Every HBM stack needs beachfront, and beachfront is a perimeter, which grows
+; as the square root of area while bandwidth demand grows with it. This is the
+; constraint that eventually forces a design to be several dies.
+(~ si-beachfront-fits (design)
+  '(std-at-least
+     (si-scale (si-beachfront-gbs-mm) (si-perimeter-mm ,design))
+     (si-peak-bw ,design)))
+
+(~ si-perimeter-mm (design)
+  '(si-scale |4| |([root] (si-mm2 ,design))|))
+
+; The weights must fit, or the design is a streaming machine whose decode phase
+; re-reads the model from somewhere slower every token — which is a different
+; architecture, not a worse configuration of this one.
+(~ si-weights-fit (design)
+  '(std-at-least (si-capacity-gb ,design) (si-work "model" "weight-gb")))
+
+; Section 34 adds two more clauses to this: whether the parts fit inside the
+; die the design declared, and whether the reuse it claims fits in the SRAM it
+; declared. Both are arithmetic over parameters the proposal itself stated, and
+; both catch a proposal that borrowed a number from a different machine.
+(~ si-physically-possible (design)
+  '|(% (si-fits-reticle ,design)
+       (% (si-thermally-possible ,design)
+          (% (si-beachfront-fits ,design)
+             (% (si-weights-fit ,design)
+                (% (si-area-adds-up ,design)
+                   (% (si-hierarchy-coherent ,design)
+                      (si-energy-is-physical (si-fj-per-op ,design))
+                      0)
+                   0)
+                0)
+             0)
+          0)
+       0)|)
+
+(~ si-why-impossible (design)
+  '(% (si-fits-reticle ,design)
+      (% (si-thermally-possible ,design)
+         (% (si-beachfront-fits ,design)
+            (% (si-weights-fit ,design)
+               (% (si-area-adds-up ,design)
+                  (% (si-hierarchy-coherent ,design)
+                     (% (si-energy-is-physical (si-fj-per-op ,design))
+                        (std-noted "physically possible")
+                        (std-learned "rejected: the energy per operation is
+                                      below the thermodynamic floor, so the
+                                      arithmetic upstream is wrong"))
+                     (std-learned "rejected: the operand reuse it claims does
+                                   not fit in the SRAM it declared — the number
+                                   was borrowed from a machine with more local
+                                   memory"))
+                  (std-learned "rejected: its own parts do not fit inside the
+                                die it declared, which is an arithmetic error
+                                rather than a tight design"))
+               (std-learned "rejected: the weights do not fit in memory, which
+                             makes this a streaming machine rather than this
+                             machine"))
+            (std-learned "rejected: not enough die perimeter for the memory
+                          bandwidth it assumes"))
+         (std-learned "rejected: the power density exceeds what can be cooled"))
+      (std-learned "rejected: the die is larger than a reticle")))
+
+; ═══ 8 · GENERATING ARCHITECTURES ══════════════════════════════════════════
+;
+; Six proposals from six theories of where the difficulty is. The angles are
+; chosen so that two of them cannot be the same machine wearing different
+; names: a systolic array and a near-memory design disagree about what the
+; scarce resource is, not about how to spend it.
+;
+; A single prompt asked for six accelerator designs returns six systolic arrays
+; with different dimensions, because that is the centre of the distribution the
+; model was trained on. The angle is the parameter, and it is written as data.
+
+(~ si-lens (angle)
+  '($ "Propose ONE inference accelerator architecture. Approach it strictly "
+      "from this angle: " ,angle
+      "\n\nThe workload, measured:\n"
+      "  prefill arithmetic intensity " (si-intensity "prefill")
+      "\n  decode arithmetic intensity " (si-intensity "decode")
+      "\n  decode share of the serving mix " (si-decode-share)
+      "\n  model weights, GB " (si-work "model" "weight-gb")
+      "\n  KV bytes per token " (si-work "decode" "bytes-kv")
+      "\n\nThe physics, which you may not argue with:\n"
+      "  fJ per INT8 MAC " (si-e-mac-int8)
+      "\n  fJ per byte from HBM " (si-e-hbm-byte)
+      "\n  fJ per byte per mm on the NoC " (si-e-noc-byte-mm)
+      "\n  reticle limit, mm² " (si-reticle-mm2)
+      "\n  sustainable W per mm² " (si-w-per-mm2)
+      "\n  GB/s per mm of beachfront " (si-beachfront-gbs-mm)
+      "\n\nWhat this programme has learned about designs that fail, as rules "
+      "rather than as a list of near-misses:\n"
+      (si-known-rules)
+      "\n\nSeven lines, no preamble:\n"
+      "NAME: one hyphenated token\n"
+      "IDEA: the one structural commitment this design makes, in one sentence\n"
+      "SCARCE: which resource this design treats as the binding one\n"
+      "REUSE: how many operations each byte read from HBM serves, and why\n"
+      "PARAMS: die-mm2, clock-mhz, mac-count, sram-mb, hbm-stacks, die-count, "
+      "d2d-links, weight-bits, operand-reuse, mean-noc-distance-mm\n"
+      "WORST: the workload shape this design is worst at, named specifically\n"
+      "FALSIFIER: the measurement that would show this idea does not work"))
+
+; `: max` on the mediator alone. The six proposals are breadth; the choice
+; between them decides what the next several hours of simulation are spent on,
+; and only the chosen one is ever modelled.
+(~ si-propose ()
+  '(std-imagined
+     (: max
+       (["Choose the ONE architecture most worth modelling. Prefer the design
+          whose SCARCE resource matches the binding ceiling for this workload.
+          Prefer a design whose FALSIFIER is cheap to run. Prefer the least
+          familiar idea over the most plausible one — a design that sounds
+          obviously right is one several teams are already building. Return the
+          chosen proposal verbatim, its seven lines and nothing else."]
+         (: low (si-lens "a systolic array — maximise multipliers per mm² and
+                          feed them with a schedule that reuses each weight
+                          across a whole tile"))
+         (: low (si-lens "near-memory — put the arithmetic against the memory
+                          so that operands travel a millimetre rather than a
+                          centimetre, and accept low reuse because movement is
+                          what costs"))
+         (: low (si-lens "a dataflow machine — a reconfigurable fabric where the
+                          graph is placed onto the die and intermediate values
+                          never return to memory at all"))
+         (: low (si-lens "memory-first — treat this as a memory system with
+                          arithmetic attached, since decode dominates the mix
+                          and decode is bandwidth"))
+         (: low (si-lens "numeric — spend the budget on lower precision and the
+                          machinery to make it accurate, so that every byte
+                          moved carries more of the model"))
+         (: low (si-lens "disaggregated — separate prefill and decode onto
+                          different silicon with different ratios, since one
+                          machine that serves both serves neither well"))))))
+
+; ── the proposal becomes a file, not a description ────────────────────────
+;
+; Everything downstream reads parameters, so the proposal is turned into
+; parameters once, here, by a step that fails loudly rather than guessing when
+; the proposal omitted one. A design with a missing parameter is not a design
+; with a default; it is a design nobody has finished.
+
+(~ si-materialize (proposal)
+  '(: high
+     (si-do ($ "Turn the PARAMS line of the proposal below into "
+               "state/design/candidate/ as one file per parameter, each "
+               "containing a bare integer or a ratio of the form n/10000. "
+               "Every one of the ten parameters must be present. If the "
+               "proposal omitted one or stated it as a range, write "
+               "state/design/candidate/INCOMPLETE naming the parameter and "
+               "stop — do not choose a value.\n\nProposal:\n" ,proposal))))
+
+(~ si-complete ()
+  '(si-ask "Does state/design/candidate/INCOMPLETE exist? Answer 1 if it does
+            NOT exist, meaning every parameter was stated."))
+
+; ═══ 9 · THE ANALYTICAL MODEL · KILL IT HERE, IT IS FREE ═══════════════════
+;
+; A cycle-accurate simulation of a serving trace takes hours. A roofline
+; evaluation takes seconds and is right about the thing that matters most:
+; whether the design is on the correct side of the ridge point for the phase
+; that dominates the mix.
+;
+; So every design is modelled analytically first, and most die here. That
+; ordering is the single largest cost saving in this program, and it works
+; because the analytical model is conservative in a known direction: it cannot
+; find a problem that is not there, only miss one that is.
+
+(~ si-model (design)
+  '(si-do ($ "Run `python3 models/roofline.py --design state/design/" ,design
+             " --traces bench/traces --emit state/model/" ,design
+             "`. It writes ops-per-second, bytes-moved, utilization and "
+             "energy-per-token for prefill and decode separately. Report the "
+             "exit status only. Do not interpret the numbers.")))
+
+; ── the first thing worth asking of a model ───────────────────────────────
+;
+; Not "is it fast" but "is it on the right side of the ridge for the phase that
+; dominates". A design whose ridge point sits above decode's intensity is a
+; design whose multipliers idle during the phase that is most of the mix, and
+; no amount of adding multipliers fixes that.
+
+(~ si-ridge-suits-mix (design)
+  '(% (std-at-least (si-decode-share) (si-prefill-share))
+      (si-is-memory-bound ,design "decode")
+      |1|))
+
+; ── utilization, which is where optimism dies ─────────────────────────────
+;
+; Peak operations per second is a number from a datasheet. Achieved operations
+; per second on a real trace is a number from a model. The ratio between them
+; is the honest part of any accelerator claim, and a design that reaches thirty
+; percent of its own peak is a design whose peak is decoration.
+
+(~ si-utilization (design phase)
+  '(std-divide (si-achieved ,design ,phase) (si-peak-ops ,design)))
+
+(~ si-utilization-credible (design phase)
+  '(std-at-least (si-utilization ,design ,phase) (si-share |15| |100| |1|)))
+
+; ── energy per token, which is what a datacentre actually pays ────────────
+;
+; The number a serving operator cares about, and the one that makes designs
+; comparable across wildly different architectures. Operations per second per
+; watt hides the fact that two machines take different numbers of operations to
+; produce the same token.
+
+(~ si-energy-per-token (design phase)
+  '(si-port ($ "state/model/" ,design "/" ,phase "/energy-per-token-nj") |0|))
+
+(~ si-blended-energy (design)
+  '|([sum] ([product] (si-decode-share) (si-energy-per-token ,design "decode"))
+           ([product] (si-prefill-share)
+                      (si-energy-per-token ,design "prefill")))|)
+
+; ── the analytical gate ───────────────────────────────────────────────────
+;
+; Physically possible, on the right side of the ridge, plausibly utilized, and
+; better on blended energy than the incumbent. Four clauses, all arithmetic,
+; and a design that fails any of them has cost the program six model calls and
+; no compute at all.
+
+(~ si-incumbent-energy ()
+  '(si-port "state/model/incumbent/blended-energy-per-token-nj" |0|))
+
+(~ si-beats-incumbent-analytically (design)
+  '(std-at-least (si-incumbent-energy) (si-blended-energy ,design)))
+
+(~ si-worth-simulating (design)
+  '|(% (si-physically-possible ,design)
+       (% (si-ridge-suits-mix ,design)
+          (% (si-utilization-credible ,design "decode")
+             (si-beats-incumbent-analytically ,design)
+             0)
+          0)
+       0)|)
+
+; ── three questions the arithmetic cannot answer alone ────────────────────
+;
+; Whether the precision was actually paid for, whether HBM is the right memory
+; for this intensity, and whether splitting the die is cheaper than not. Each
+; costs one call, each is asked only of a design that already passed every free
+; check, and each has a stated answer rather than a preference.
+
+(~ si-choices-defensible (design)
+  '(% (si-precision-costed ,design)
+      (% (si-hbm-justified ,design)
+         (-> (std-noted
+               ($ "memory hierarchy: " (si-fj-with-l2 ,design)
+                  " fJ per operation with the declared L2 of "
+                  (si-l2-mb ,design) " MB"))
+             |1|)
+         (-> (std-learned "rejected: HBM bandwidth this design cannot use, at
+                           HBM energy and HBM beachfront")
+             |0|))
+      (-> (std-learned "rejected: it claims a precision it has not paid for in
+                        either energy or bandwidth")
+          |0|)))
+
+(~ si-why-not-simulating (design)
+  '(% (si-physically-possible ,design)
+      (% (si-ridge-suits-mix ,design)
+         (% (si-utilization-credible ,design "decode")
+            (% (si-beats-incumbent-analytically ,design)
+               (std-noted "worth simulating")
+               (std-learned "rejected analytically: no better on blended energy
+                             per token than the incumbent"))
+            (std-learned "rejected analytically: the model predicts its own
+                          multipliers idle for most of the decode phase"))
+         (std-learned "rejected analytically: its ridge point is on the wrong
+                       side of the phase that dominates this mix"))
+      (-> (si-why-impossible ,design) |0|)))
+
+; ── and the headroom report, which is the point of having a bound ─────────
+;
+; Written whether the design is accepted or not, because a rejected design that
+; reached ninety percent of the bound is a much more interesting result than an
+; accepted one that reached forty.
+
+(~ si-report-headroom (design)
+  '(std-noted
+     ($ "design " ,design
+        " · decode headroom " (si-headroom ,design "decode")
+        " · prefill headroom " (si-headroom ,design "prefill")
+        " · binding ceiling for decode: "
+        (si-binding-ceiling (si-mm2 ,design) (si-clock ,design)
+                            (si-peak-bw ,design) (si-fj-per-op ,design)
+                            "decode"))))
+
+; ═══ 10 · SIMULATION · WHERE THE ANALYTICAL MODEL IS WRONG ═════════════════
+;
+; The roofline knows about bandwidth and arithmetic. It does not know about
+; bank conflicts, network congestion, tail latency, or what happens when four
+; hundred requests arrive with different sequence lengths. Those are what a
+; cycle-accurate model is for, and they are why a design that looked good
+; analytically is not yet a design that works.
+;
+; This is the first step that costs real compute, which is why everything above
+; it exists.
+
+(~ si-simulate (design)
+  '(std-performed
+     (si-do ($ "Run the cycle-accurate model: `python3 sim/run.py --design "
+               "state/design/" ,design
+               " --traces bench/traces --emit state/sim/" ,design
+               "`. It writes achieved ops-per-second, p50 and p99 time to first "
+               "token, p50 and p99 inter-token latency, memory stall cycles, "
+               "NoC congestion, and bank conflict rate. Report the exit status "
+               "and the wall time. Do not interpret the numbers."))))
+
+(~ si-sim (design name)
+  '(si-port ($ "state/sim/" ,design "/" ,name) |0|))
+
+; ── the tail is the product ───────────────────────────────────────────────
+;
+; Mean latency is what a benchmark reports and p99 is what a user experiences.
+; A design with excellent mean and a long tail is a design that is fast except
+; when someone is watching, and the difference is usually a queueing effect the
+; roofline cannot see at all.
+
+(~ si-ttft-p99 (design)  '(si-sim ,design "ttft-p99-ms"))
+(~ si-itl-p99 (design)   '(si-sim ,design "itl-p99-ms"))
+(~ si-sla-ttft ()        '(si-port "bench/sla/ttft-p99-ms" |0|))
+(~ si-sla-itl ()         '(si-port "bench/sla/itl-p99-ms" |0|))
+
+(~ si-meets-sla (design)
+  '|(% (std-at-least (si-sla-ttft) (si-ttft-p99 ,design))
+       (% (std-at-least (si-sla-itl) (si-itl-p99 ,design)) 1 0)
+       0)|)
+
+; ── how wrong was the analytical model ────────────────────────────────────
+;
+; Recorded every time, because a systematic gap between the two is not a
+; property of this design — it is a defect in the model that will mislead every
+; future design until it is corrected. This is the number that improves the
+; search rather than the chip.
+
+(~ si-model-error (design phase)
+  '(std-divide (si-sim ,design ($ ,phase "-ops-per-second"))
+               (si-achieved ,design ,phase)))
+
+(~ si-model-credible (design)
+  '|(% (std-at-least (si-model-error ,design "decode") (si-share |8| |10| |1|))
+       (% (std-at-least (si-share |12| |10| |1|)
+                        (si-model-error ,design "decode"))
+          1 0)
+       0)|)
+
+; When the analytical model and the simulator disagree by more than a fifth,
+; the correct response is not to trust the simulator and move on. It is to
+; record that the model is wrong in a stated direction, because every design
+; killed analytically since the last correction may have been killed by a model
+; that was wrong about it.
+(~ si-correct-model (design)
+  '(% (si-model-credible ,design)
+      (std-noted "the analytical model agreed with the simulator")
+      (-> (std-deliberated
+            ($ "The roofline predicted " (si-achieved ,design "decode")
+               " operations per second for decode and the cycle-accurate model "
+               "measured " (si-sim ,design "decode-ops-per-second")
+               ". State in three lines what the analytical model is missing, "
+               "which class of design it will therefore misjudge, and the "
+               "smallest change to models/roofline.py that would fix it. Do "
+               "not edit that file — it is protected, and a model this search "
+               "edits is a model that agrees with this search."))
+          (* "analytical model accuracy"
+             "the roofline disagreed with the simulator by more than a fifth")
+          (std-learned "the analytical model is wrong in a recorded direction:
+                        designs killed by it since the last correction may have
+                        been killed wrongly"))))
+
+; ═══ 11 · RTL · THE FIRST STEP THAT PRODUCES SOMETHING BUILDABLE ═══════════
+;
+; Generated from the parameter file, not written by hand and not written from
+; the proposal's prose. A generator that reads the same parameters the model
+; read is what keeps the thing simulated and the thing synthesised from being
+; two different designs — which is otherwise the most expensive mistake
+; available in this flow.
+
+(~ si-generate-rtl (design)
+  '(std-performed
+     (si-do ($ "Run `python3 rtl/generate.py --design state/design/" ,design
+               " --out rtl/out/" ,design
+               "`. It elaborates the parameterised RTL for exactly these "
+               "parameters. Report the exit status and the line count. Do not "
+               "hand-edit anything it produced."))))
+
+(~ si-lint (design)
+  '(si-ask
+     (si-do ($ "Run the linter over rtl/out/" ,design
+               " and report CLEAN if it produced no error and no warning above "
+               "the configured severity, or the first ten findings otherwise.")))) 
+
+(~ si-elaborates (design)
+  '(si-ask
+     (si-do ($ "Elaborate rtl/out/" ,design
+               " in the simulator without running a test, and report ELABORATED "
+               "or the first error.")))) 
+
+; ═══ 12 · VERIFICATION · THE PART THAT IS ACTUALLY THE PROJECT ═════════════
+;
+; Design is a minority of the effort and verification is the rest, and the
+; distinction this section exists to hold is between a design that PASSES TESTS
+; and a design that is VERIFIED. They are not degrees of the same thing.
+;
+; A test suite says nothing happened in the cases someone thought of. Coverage
+; says which cases those were. Formal says a property holds for every input,
+; including the ones nobody thought of. A design with ninety-nine percent
+; passing tests and forty percent coverage has been tested and not verified,
+; and the difference is discovered in silicon.
+
+(~ si-regress (design)
+  '(std-performed
+     (si-do ($ "Run the full constrained-random regression against rtl/out/"
+               ,design " and emit results to state/verif/" ,design
+               "`. It writes tests-run, tests-failed, line-coverage, "
+               "toggle-coverage, functional-coverage and assertion-coverage as "
+               "ratios. Report the exit status and the wall time.")))) 
+
+(~ si-verif (design name)
+  '(si-port ($ "state/verif/" ,design "/" ,name) |0|))
+
+; ── the four coverage floors, each protecting a different blindness ──────
+;
+; Line coverage says the code ran. Toggle coverage says the wires moved. Both
+; are cheap to reach and neither says the design is right. Functional coverage
+; says the scenarios someone wrote down were exercised, and assertion coverage
+; says the properties someone wrote down were checked. The last two are the
+; ones that mean anything and the ones that are hard.
+
+(~ si-cov-floor (name)
+  '(si-port ($ "flow/signoff/coverage/" ,name) |0|))
+
+(~ si-cov-holds (design name)
+  '(std-at-least (si-verif ,design ,name) (si-cov-floor ,name)))
+
+(~ si-no-failures (design)
+  '|(% (std-at-least (si-verif ,design "tests-failed") |1|) 0 1)|)
+
+(~ si-covered (design)
+  '|(% (si-cov-holds ,design "line")
+       (% (si-cov-holds ,design "toggle")
+          (% (si-cov-holds ,design "functional")
+             (si-cov-holds ,design "assertion")
+             0)
+          0)
+       0)|)
+
+; ── formal, for the properties a random test will never reach ─────────────
+;
+; Deadlock freedom, arbiter fairness, the absence of a state where two masters
+; own the same bank. Constrained-random will not find these in any practical
+; number of cycles, and every one of them has shipped in real silicon.
+
+(~ si-formal (design)
+  '(std-performed
+     (si-do ($ "Run the formal property set against rtl/out/" ,design
+               " and emit to state/formal/" ,design
+               ". It writes proven, falsified, and inconclusive counts, plus "
+               "the bounded depth reached for each inconclusive property. "
+               "Report the exit status."))))
+
+(~ si-formal-count (design name)
+  '(si-port ($ "state/formal/" ,design "/" ,name) |0|))
+
+; The subtle one. A falsified property is a bug and everyone treats it as one.
+; An INCONCLUSIVE property is a property nobody proved, and it is routinely
+; reported alongside the proven ones in a summary that says "formal complete".
+; A design with inconclusive properties has not been formally verified; it has
+; been formally attempted.
+(~ si-formally-clean (design)
+  '|(% (std-at-least |1| (si-formal-count ,design "falsified"))
+       (% (std-at-least |1| (si-formal-count ,design "inconclusive")) 1 0)
+       0)|)
+
+; ── the signoff, which is a conjunction and not a judgement ───────────────
+
+(~ si-verified (design)
+  '|(% (si-no-failures ,design)
+       (% (si-covered ,design) (si-formally-clean ,design) 0)
+       0)|)
+
+(~ si-why-unverified (design)
+  '(% (si-no-failures ,design)
+      (% (si-covered ,design)
+         (% (si-formally-clean ,design)
+            (std-noted "verification signoff met")
+            (std-learned "rejected: formal left properties inconclusive, which
+                          is not the same as proven and is routinely reported
+                          as though it were"))
+         (% (si-cov-holds ,design "functional")
+            (std-learned "rejected: assertion coverage is below floor — the
+                          properties written down were not all exercised")
+            (std-learned "rejected: functional coverage is below floor, so the
+                          suite tested the cases it happened to reach rather
+                          than the cases that were specified")))
+      (std-learned "rejected: the regression has failures")))
+
+; ── and the check that the floors themselves have not moved ───────────────
+;
+; A coverage floor that was quietly lowered is the same failure as an edited
+; benchmark, wearing different clothes: the gate still runs, and it still
+; passes. Checked against the tree, because the point of a protected file is
+; that the check does not depend on the good behaviour of what is checked.
+
+(~ si-floors-unchanged ()
+  '(si-ask
+     (si-do "Run `git diff -- flow/signoff/` and report DIFFERS with the diff
+             if it is not empty, or IDENTICAL if it is.")))
+
+; ═══ 13 · SYNTHESIS AND PHYSICAL · WHERE THE ESTIMATES BECOME NUMBERS ══════
+;
+; Everything before this used an area model and an energy model. This replaces
+; both with what the tools actually report, and the gap between the two is the
+; most reliably underestimated quantity in accelerator design.
+;
+; A design that was 400mm² in the spreadsheet and 520 after place-and-route has
+; not grown twenty-five percent; it has crossed from one cost bracket to
+; another, changed its yield, and possibly stopped fitting a reticle.
+
+(~ si-synthesize (design)
+  '(std-performed
+     (si-do ($ "Run synthesis on rtl/out/" ,design
+               " at the signoff corner and emit to state/synth/" ,design
+               ". It writes cell-area-mm2, achieved-clock-mhz, worst-slack-ns, "
+               "total-negative-slack-ns, dynamic-power-w, leakage-power-w and "
+               "cell-count. Report the exit status and the wall time.")))) 
+
+(~ si-synth (design name)
+  '(si-port ($ "state/synth/" ,design "/" ,name) |0|))
+
+(~ si-place-route (design)
+  '(std-performed
+     (si-do ($ "Run place-and-route on state/synth/" ,design
+               " and emit to state/pnr/" ,design
+               ". It writes die-mm2, utilization, worst-slack-ns, "
+               "ir-drop-mv, peak-current-a, routing-congestion and "
+               "antenna-violations. Report the exit status and wall time.")))) 
+
+(~ si-pnr (design name)
+  '(si-port ($ "state/pnr/" ,design "/" ,name) |0|))
+
+; ── timing closure, which is binary and is usually reported as a gradient ─
+;
+; Worst negative slack of minus five picoseconds is not "nearly closed". It is
+; a design that does not run at the clock it claims, and every performance
+; number computed from that clock is a number about a machine that does not
+; exist. Total negative slack matters too: one path failing is a fix, ten
+; thousand failing is an architecture.
+
+(~ si-timing-closed (design)
+  '|(% (std-at-least (si-pnr ,design "worst-slack-ns") |0|)
+       (% (std-at-least |1| (si-pnr ,design "total-negative-slack-ns")) 1 0)
+       0)|)
+
+; ── the clock the design actually got, not the one it asked for ───────────
+;
+; Every downstream performance claim is recomputed from this, because a design
+; that asked for 1.4GHz and closed at 1.1 is a design whose model overstated it
+; by a quarter, and carrying the requested clock forward is how a spreadsheet
+; beats silicon by twenty-five percent on paper forever.
+
+(~ si-real-clock (design)
+  '(si-pnr ,design "achieved-clock-mhz"))
+
+(~ si-clock-honest (design)
+  '(std-at-least (si-real-clock ,design)
+                 (si-share |95| |100| (si-clock ,design))))
+
+; ── power, which is measured at the corner that matters ───────────────────
+
+(~ si-total-power (design)
+  '|([sum] (si-synth ,design "dynamic-power-w")
+           (si-synth ,design "leakage-power-w"))|)
+
+(~ si-power-in-budget (design)
+  '(std-at-least (si-power-budget-w) (si-total-power ,design)))
+
+; ── the physical checks that end projects late ────────────────────────────
+;
+; IR drop and current density are found after place-and-route, which is months
+; in. A design that needs a power grid it cannot route is a design that needs a
+; different floorplan, and discovering that after verification signoff is the
+; standard way an accelerator slips a quarter.
+
+(~ si-ir-limit-mv ()
+  '(si-port "flow/signoff/ir-drop-limit-mv" |0|))
+
+(~ si-power-integrity (design)
+  '(std-at-least (si-ir-limit-mv) (si-pnr ,design "ir-drop-mv")))
+
+(~ si-routable (design)
+  '|(% (std-at-least (si-share |90| |100| |1|)
+                     (si-pnr ,design "routing-congestion"))
+       (% (std-at-least |1| (si-pnr ,design "antenna-violations")) 1 0)
+       0)|)
+
+(~ si-physically-closed (design)
+  '|(% (si-timing-closed ,design)
+       (% (si-clock-honest ,design)
+          (% (si-power-in-budget ,design)
+             (% (si-power-integrity ,design) (si-routable ,design) 0)
+             0)
+          0)
+       0)|)
+
+(~ si-why-not-closed (design)
+  '(% (si-timing-closed ,design)
+      (% (si-clock-honest ,design)
+         (% (si-power-in-budget ,design)
+            (% (si-power-integrity ,design)
+               (% (si-routable ,design)
+                  (std-noted "physically closed")
+                  (std-learned "rejected: routing congestion or antenna
+                                violations — the floorplan does not hold this
+                                design"))
+               (std-learned "rejected: IR drop exceeds the limit, so the power
+                             grid cannot feed this floorplan"))
+            (std-learned "rejected: total power exceeds the package budget"))
+         (std-learned "rejected: it closed far below the clock its performance
+                       numbers assumed, so those numbers describe a machine
+                       that does not exist"))
+      (std-learned "rejected: timing did not close, which is binary and is not
+                    a gradient")))
+
+; ═══ 14 · YIELD AND COST · WHY BIG DIES ARE WORSE THAN THEY LOOK ═══════════
+;
+; The number that decides whether a design is a product, and the one an
+; architecture study most often omits. Two designs with identical performance
+; and a fifty percent difference in cost per good die are not comparable
+; results; one of them is the answer.
+;
+; Yield falls faster than area rises. Under the negative-binomial model with a
+; realistic clustering parameter, doubling die area does not halve the good dies
+; per wafer — it does considerably worse than that, and the effect is why every
+; large accelerator eventually becomes several small ones.
+
+(~ si-yield (design)
+  '(-> (si-do ($ "Run `python3 models/yield.py --area "
+                 (si-pnr ,design "die-mm2")
+                 " --defect-density " (si-defect-per-cm2)
+                 " --emit state/yield/" ,design
+                 "`. It applies the negative-binomial model with the clustering "
+                 "parameter in physics/yield.json and writes gross-dies, "
+                 "good-dies and yield-fraction. Report the exit status only."))
+       (si-port ($ "state/yield/" ,design "/yield-fraction") |0|)))
+
+(~ si-good-dies (design)
+  '(si-port ($ "state/yield/" ,design "/good-dies") |0|))
+
+; ── cost per good die ─────────────────────────────────────────────────────
+;
+; Wafer cost over good dies, plus package. For a multi-die design the packaging
+; term stops being a rounding error: an interposer and known-good-die testing
+; can exceed the silicon.
+
+(~ si-silicon-cost (design)
+  '(std-divide (si-wafer-cost) (si-good-dies ,design)))
+
+(~ si-die-cost (design)
+  '|([sum] ([product] (si-dies ,design) (si-silicon-cost ,design))
+           (si-package-cost)
+           ([product] (si-d2d-links ,design) (si-a-d2d-phy)))|)
+
+; ── the chiplet question, asked as arithmetic rather than as a preference ─
+;
+; Splitting a die improves yield and costs packaging, energy per byte across
+; the die-to-die link, and latency. Whether that trade is worth taking is a
+; comparison, and it is one this program can do exactly, which is unusual for a
+; question that is normally decided by architecture-team taste.
+
+(~ si-chiplet-better (design)
+  '(si-ask
+     ($ "A monolithic die of " (si-pnr ,design "die-mm2")
+        " mm² yields " (si-yield ,design)
+        " and costs " (si-silicon-cost ,design)
+        " per good die. The same design split into " (si-dies ,design)
+        " dies would yield better per die and add " (si-e-d2d-byte)
+        " fJ per byte crossing the link, at " (si-a-d2d-phy)
+        " mm² per link. Given the measured fraction of traffic that would cross "
+        "a die boundary, is splitting it the cheaper design at equal "
+        "performance? Answer 1 only if the cost saving survives the energy and "
+        "area cost of the links.")))
+
+; ── cost per token, which is the number a buyer compares ──────────────────
+;
+; Not cost per die and not operations per second per dollar. A serving operator
+; buys tokens, and the only comparison that survives across architectures is
+; what one costs to produce, amortised over the machine's life.
+
+(~ si-tokens-per-second (design)
+  '(si-sim ,design "tokens-per-second"))
+
+(~ si-lifetime-tokens (design)
+  '(si-scale (si-port "bench/deployment/lifetime-seconds" |0|)
+             (si-tokens-per-second ,design)))
+
+(~ si-energy-cost (design)
+  '(si-scale (si-port "bench/deployment/energy-usd-per-kwh" |0|)
+             (si-scale (si-port "bench/deployment/lifetime-hours" |0|)
+                       (std-divide (si-total-power ,design) |1000|))))
+
+(~ si-cost-per-token (design)
+  '(std-divide |([sum] (si-die-cost ,design) (si-energy-cost ,design))|
+               (si-lifetime-tokens ,design)))
+
+; ── and the amortised mask cost, which kills small runs ───────────────────
+;
+; A mask set at an advanced node is millions of dollars, and it is spent whether
+; the design ships one wafer or a hundred thousand. A design that is cheaper per
+; die and only viable at a volume nobody has committed to is not cheaper.
+
+(~ si-volume ()
+  '(si-port "bench/deployment/committed-units" |0|))
+
+(~ si-amortised-nre (design)
+  '(std-divide (si-mask-cost) (si-volume)))
+
+(~ si-total-unit-cost (design)
+  '|([sum] (si-die-cost ,design) (si-amortised-nre ,design))|)
+
+(~ si-cost-target ()
+  '(si-port "bench/deployment/target-cost-per-token" |0|))
+
+(~ si-affordable (design)
+  '(std-at-least (si-cost-target) (si-cost-per-token ,design)))
+
+; ═══ 15 · NUMERICS · A FASTER WRONG ANSWER IS NOT A RESULT ═════════════════
+;
+; Every accelerator in this space wins partly by using fewer bits, and every
+; one of those wins is conditional on accuracy that must be measured rather
+; than assumed. Four-bit weights with a good block-scaling scheme are a
+; different proposition from four-bit weights without one, and the difference
+; does not show up in any performance number.
+;
+; So precision is a design parameter with an accuracy gate attached, and the
+; gate is measured on the same held-out traces as everything else.
+
+(~ si-emulate-numerics (design)
+  '(std-performed
+     (si-do ($ "Run `python3 numerics/emulate.py --design state/design/" ,design
+               " --traces bench/traces --emit state/numerics/" ,design
+               "`. It runs the reference model with this design's exact numeric "
+               "format, block size, accumulator width and rounding mode, and "
+               "writes perplexity-delta, task-accuracy-delta, and the worst "
+               "per-layer relative error. Report the exit status only."))))
+
+(~ si-numeric (design name)
+  '(si-port ($ "state/numerics/" ,design "/" ,name) |0|))
+
+(~ si-accuracy-floor (name)
+  '(si-port ($ "flow/signoff/numerics/" ,name) |0|))
+
+; Accumulator width is the parameter that is most often left implicit and is
+; most often what actually broke. Multiplying in four bits and accumulating in
+; sixteen is a different machine from accumulating in thirty-two, the area
+; difference is small, and the accuracy difference is not.
+(~ si-accum-bits (design)
+  '(si-param ,design "accumulator-bits"))
+
+(~ si-numerically-sound (design)
+  '|(% (std-at-least (si-accuracy-floor "perplexity-delta")
+                     (si-numeric ,design "perplexity-delta"))
+       (% (std-at-least (si-accuracy-floor "task-accuracy-delta")
+                        (si-numeric ,design "task-accuracy-delta"))
+          (% (std-at-least (si-accum-bits ,design) |16|) 1 0)
+          0)
+       0)|)
+
+(~ si-why-not-sound (design)
+  '(% (std-at-least (si-accuracy-floor "perplexity-delta")
+                    (si-numeric ,design "perplexity-delta"))
+      (% (std-at-least (si-accuracy-floor "task-accuracy-delta")
+                       (si-numeric ,design "task-accuracy-delta"))
+         (% (std-at-least (si-accum-bits ,design) |16|)
+            (std-noted "numerically sound at the stated format")
+            (std-learned "rejected: the accumulator is narrower than sixteen
+                          bits, which is the parameter most often left implicit
+                          and most often what actually broke"))
+         (std-learned "rejected: task accuracy falls further than the floor at
+                       this numeric format"))
+      (std-learned "rejected: perplexity degrades past the floor — the speed
+                    comes from producing a different distribution")))
+
+; ═══ 16 · THE COMPILER · SILICON WITHOUT ONE IS A BENCHMARK ════════════════
+;
+; The most reliable way to build an accelerator nobody uses is to design one
+; whose peak performance requires a compiler that does not exist. A dataflow
+; fabric that reaches ninety percent utilization under a perfect schedule and
+; forty percent under any schedule anyone can produce is a forty percent
+; machine, and the difference is not a software problem to be fixed later.
+;
+; So the schedulability of a design is measured, on the real graphs, with the
+; compiler that exists — and a design whose advantage depends on a compiler
+; that does not is recorded as exactly that.
+
+(~ si-compile (design)
+  '(std-performed
+     (si-do ($ "Run the compiler over the benchmark graphs for this design: "
+               "`python3 compiler/schedule.py --design state/design/" ,design
+               " --graphs bench/graphs --emit state/compile/" ,design
+               "`. It writes achieved-utilization, unschedulable-ops, "
+               "spill-bytes, and compile-time-seconds per graph. Report the "
+               "exit status only."))))
+
+(~ si-compile-metric (design name)
+  '(si-port ($ "state/compile/" ,design "/" ,name) |0|))
+
+; The gap between what the design could do and what the toolchain can make it
+; do. This number is the honest version of every architecture claim, and it is
+; the one most often reported as a footnote about future work.
+(~ si-schedulable (design)
+  '|(% (std-at-least (si-compile-metric ,design "achieved-utilization")
+                     (si-share |7| |10| (si-utilization ,design "prefill")))
+       (% (std-at-least |1| (si-compile-metric ,design "unschedulable-ops"))
+          1 0)
+       0)|)
+
+(~ si-compiler-gap (design)
+  '(std-divide (si-compile-metric ,design "achieved-utilization")
+               (si-utilization ,design "prefill")))
+
+(~ si-record-compiler-gap (design)
+  '(% (si-schedulable ,design)
+      (std-noted ($ "the toolchain reaches " (si-compiler-gap ,design)
+                    " of the modelled utilization"))
+      (-> (std-learned
+            ($ "this design's advantage depends on a compiler that does not "
+               "exist: the model predicts " (si-utilization ,design "prefill")
+               " utilization and the toolchain achieves "
+               (si-compile-metric ,design "achieved-utilization")))
+          (std-deliberated
+            ($ "State in three lines what the scheduler cannot do for this "
+               "design, whether it is a missing pass or a property of the "
+               "architecture, and what evidence would distinguish those two. "
+               "A design that needs an unwritten compiler and a design that "
+               "needs an impossible one are different results.\n\n"
+               "Unschedulable operations: "
+               (si-compile-metric ,design "unschedulable-ops")
+               "\nSpill bytes: " (si-compile-metric ,design "spill-bytes"))))))
+
+; ═══ 17 · SCALE-OUT · ONE CHIP IS NOT THE DEPLOYMENT ═══════════════════════
+;
+; A model that does not fit on one accelerator is served by several, and the
+; interconnect between them becomes part of the architecture rather than a
+; detail of the rack. A design that is excellent alone and has no answer for
+; tensor parallelism is a design for a model smaller than the ones being served.
+;
+; Decode makes this sharper than training does. Every token requires an
+; all-reduce across the tensor-parallel group, and that collective sits on the
+; critical path of a latency people are watching — so interconnect latency, not
+; bandwidth, is often what sets inter-token latency.
+
+(~ si-links-per-chip (design)
+  '(si-param ,design "scale-out-links"))
+
+(~ si-link-gbs (design)
+  '(si-param ,design "scale-out-gbs-per-link"))
+
+(~ si-link-latency-us (design)
+  '(si-param ,design "scale-out-latency-us"))
+
+(~ si-tp-degree ()
+  '(si-port "bench/deployment/tensor-parallel-degree" |0|))
+
+; The collective cost per token, which is the term that decides whether adding
+; chips helps. Ring all-reduce moves twice the payload across the group, and
+; the latency term is paid once per hop whatever the bandwidth is.
+(~ si-allreduce-bytes ()
+  '(si-scale |2| (si-work "decode" "bytes-allreduce")))
+
+(~ si-allreduce-time-us (design)
+  '|([sum] ([product] (si-tp-degree) (si-link-latency-us ,design))
+           ([product] (si-allreduce-bytes)
+                      ([reciprocal] ([product] (si-link-gbs ,design) 1000))))|)
+
+; ── does adding chips still help ──────────────────────────────────────────
+;
+; The point at which the collective costs more than the arithmetic it enabled.
+; Past it, a larger tensor-parallel group makes decode slower, which is the
+; opposite of what buying more accelerators is supposed to do — and it is
+; measured rather than assumed here because the crossover moves with the model,
+; the sequence length and the link.
+
+(~ si-compute-time-us (design)
+  '(std-divide (si-scale |1000000| (si-work "decode" "flops-per-token"))
+               (si-scale (si-tp-degree) (si-peak-ops ,design))))
+
+(~ si-scaling-helps (design)
+  '(std-at-least (si-compute-time-us ,design)
+                 (si-allreduce-time-us ,design)))
+
+(~ si-scale-out-sound (design)
+  '(% (si-scaling-helps ,design)
+      (std-noted "the collective is smaller than the compute it enables")
+      (-> (std-learned
+            ($ "rejected: at tensor-parallel degree " (si-tp-degree)
+               " the all-reduce costs " (si-allreduce-time-us ,design)
+               " microseconds against " (si-compute-time-us ,design)
+               " of compute, so adding accelerators makes decode slower"))
+          |0|)))
+
+; ═══ 18 · THE GATE STACK ═══════════════════════════════════════════════════
+;
+; Nine gates, in ascending order of what they cost to run. Physics is free and
+; goes first. Tapeout is at the far end and is the only one that spends money
+; that cannot be recovered.
+;
+; The ordering is the whole design of this program: a candidate that will fail
+; the ninth gate should fail the first one, and the ones that cannot be
+; predicted early are the ones placed late.
+
+; The free clauses first, then the three that cost a call each — and those are
+; asked only of a design that already passed everything free, which is the same
+; ordering principle the whole gate stack is built on, applied inside one gate.
+(~ si-gate-analytical (design)
+  '(% (si-worth-simulating ,design)
+      (si-choices-defensible ,design)
+      (-> (si-why-not-simulating ,design) |0|)))
+
+(~ si-gate-numerics (design)
+  '(% (si-numerically-sound ,design)
+      |1|
+      (-> (si-why-not-sound ,design) |0|)))
+
+(~ si-gate-simulation (design)
+  '(-> (si-simulate ,design)
+       (si-correct-model ,design)
+       (% (si-meets-sla ,design)
+          |1|
+          (-> (std-learned
+                ($ "rejected: p99 time to first token is "
+                   (si-ttft-p99 ,design) " ms against an SLA of "
+                   (si-sla-ttft) ", or inter-token latency "
+                   (si-itl-p99 ,design) " against " (si-sla-itl)
+                   " — the mean was fine, which is what a benchmark reports"))
+              |0|))))
+
+(~ si-gate-compiler (design)
+  '(-> (si-compile ,design)
+       (si-record-compiler-gap ,design)
+       (% (si-schedulable ,design) |1| |0|)))
+
+(~ si-gate-scale-out (design)
+  '(% (si-scale-out-sound ,design)
+      (-> (si-record-link-budget ,design) |1|)
+      |0|))
+
+; ── the stack the chip arrives with, and the market it arrives into ───────
+;
+; Both belong before RTL, because both can reject a design that is otherwise
+; perfect and neither costs a flow run. A design whose kernels do not exist and
+; a design that ships behind the alternative are both finished; discovering
+; either after synthesis is discovering it late.
+
+(~ si-gate-software (design)
+  '(-> (si-kernels ,design)
+       (% (si-software-ready ,design)
+          |1|
+          (-> (si-why-software-fails ,design) |0|))))
+
+(~ si-gate-competitive (design)
+  '(% (si-competitive ,design) |1| |0|))
+
+; The link count is a beachfront cost like everything else, and a design with
+; eight scale-out links has spent perimeter that its HBM stacks now cannot use.
+; Recorded rather than gated, because the trade is legitimate and the number is
+; what makes it visible.
+(~ si-record-link-budget (design)
+  '(std-noted
+     ($ "scale-out: " (si-links-per-chip ,design) " links at "
+        (si-link-gbs ,design) " GB/s and " (si-link-latency-us ,design)
+        " µs, costing perimeter the memory system cannot then use")))
+
+(~ si-gate-rtl (design)
+  '(-> (si-generate-rtl ,design)
+       (% (si-lint ,design)
+          (% (si-elaborates ,design)
+             |1|
+             (-> (std-learned "rejected: the generated RTL does not elaborate")
+                 |0|))
+          (-> (std-learned "rejected: the generated RTL does not lint clean")
+              |0|))))
+
+(~ si-gate-verification (design)
+  '(-> (si-regress ,design)
+       (si-formal ,design)
+       (% (si-verified ,design)
+          |1|
+          (-> (si-why-unverified ,design) |0|))))
+
+; Floorplan before synthesis, because it is cheaper and because the energy
+; model depends on it. This is also where the model's assumed NoC distance is
+; checked against the one the placer actually delivered, and corrected in the
+; direction that does not flatter the design.
+(~ si-gate-floorplan (design)
+  '(-> (si-floorplan ,design)
+       (si-recompute-energy ,design)
+       (% (si-floorplan-sound ,design)
+          |1|
+          (-> (si-why-floorplan-fails ,design) |0|))))
+
+(~ si-gate-physical (design)
+  '(-> (si-synthesize ,design)
+       (si-place-route ,design)
+       (% (si-physically-closed ,design)
+          |1|
+          (-> (si-why-not-closed ,design) |0|))))
+
+; Thermal after place-and-route, because it needs the per-block power the flow
+; produced. The sustained clock it reports supersedes the closed clock for
+; every downstream number, which is the correction that matters most: serving
+; is continuous, and a burst frequency describes a machine at rest.
+(~ si-gate-thermal (design)
+  '(-> (si-thermal-sim ,design)
+       (si-record-throttle ,design)
+       (% (si-thermally-closed ,design)
+          |1|
+          (-> (std-learned
+                ($ "rejected: peak junction reaches "
+                   (si-thermal ,design "peak-junction-c")
+                   " against a limit of " (si-tj-limit)
+                   ", with a hotspot gradient of "
+                   (si-thermal ,design "hotspot-gradient-c-per-mm")
+                   " per mm — the average power was inside budget, which is
+                    what the earlier gate checked"))
+              |0|))))
+
+(~ si-gate-test (design)
+  '(-> (si-dft ,design)
+       (% (si-testable ,design)
+          (-> (std-noted
+                ($ "tested yield " (si-tested-yield ,design)
+                   " at an escape rate of " (si-escape-rate ,design)))
+              |1|)
+          (-> (si-why-untestable ,design) |0|))))
+
+(~ si-gate-reliability (design)
+  '(-> (si-reliability ,design)
+       (% (si-reliable ,design)
+          |1|
+          (-> (si-why-unreliable ,design) |0|))))
+
+(~ si-gate-cost (design)
+  '(-> (si-yield ,design)
+       (% (si-affordable ,design)
+          (-> (si-record-partitioning ,design) |1|)
+          (-> (std-learned
+                ($ "rejected: " (si-cost-per-token ,design)
+                   " per token against a target of " (si-cost-target)
+                   " — the design works and nobody would buy it, and the "
+                   "amortised mask cost alone is " (si-amortised-nre ,design)
+                   " per unit at the committed volume, for a total unit cost "
+                   "of " (si-total-unit-cost ,design)))
+              |0|))))
+
+; Asked of a design that already passed, because the answer changes what the
+; NEXT design should look like rather than whether this one is admissible. A
+; monolithic die that would have been cheaper as chiplets is a finding worth
+; recording even when the monolithic version is affordable.
+(~ si-record-partitioning (design)
+  '(% (si-chiplet-better ,design)
+      (std-learned
+        ($ "this design is affordable and would be cheaper split: yield "
+           (si-yield ,design) " at " (si-pnr ,design "die-mm2")
+           " mm², against the die-to-die energy and area cost of the links"))
+      (std-noted "monolithic is the cheaper partitioning for this design")))
+
+; ═══ 19 · TAPEOUT · THE ONE DECISION THAT CANNOT BE UNDONE ═════════════════
+;
+; Everything above this line is reversible. A rejected design costs simulator
+; time. A mask set costs millions of dollars and months of calendar, and a
+; respin costs both again — so this is the only place in the program where the
+; system stops and waits for a person, and the waiting is a state rather than a
+; failure.
+;
+; What arrives through the port is a VALUE, not an authority. An engineer
+; writing "looks good" grants nothing by writing it; the host grants the tools
+; that can submit to a mask shop. So the reply is validated like any other
+; untrusted text, and anything that is not an unambiguous approval of THIS
+; design at THIS revision is a refusal.
+
+(~ si-tapeout-brief (design)
+  '(std-deliberated
+     ($ "Write the tapeout brief for the people who must approve a mask set. "
+        "Ten lines, no marketing, no summary of the process. Every number "
+        "below is measured, not modelled, unless the line says otherwise.\n\n"
+        "DESIGN: the name and the one structural commitment it makes\n"
+        "PERFORMANCE: tokens per second at p99 SLA, prefill and decode\n"
+        "HEADROOM: fraction of the physical bound reached, and which ceiling "
+        "binds\n"
+        "AREA: die mm² after place-and-route, against the reticle limit\n"
+        "POWER: total W at the signoff corner, against the package budget\n"
+        "TIMING: worst slack and the clock actually achieved\n"
+        "VERIFICATION: coverage on all four axes, and the formal result "
+        "including inconclusive properties\n"
+        "NUMERICS: perplexity and task accuracy delta at the shipping format\n"
+        "COST: per good die, per token, and the NRE amortised at the committed "
+        "volume\n"
+        "RISK: what this design is worst at, what would have to be true for it "
+        "to fail in the field, and what a respin would cost\n\n"
+        "Measured:\n" (si-known "measurement")
+        "\n\nRejected along the way:\n" (si-known "rejected"))))
+
+(~ si-tapeout-approval (brief)
+  '(= answer (&)
+      (% (si-ask ($ "Does the reply below clearly approve committing a mask set "
+                    "for THIS design at THIS revision? Answer 1 only for an "
+                    "unambiguous approval of this design; answer 0 for a "
+                    "question, a conditional, an approval of an earlier "
+                    "revision, or a request for changes.\n\nBRIEF:\n" ,brief
+                    "\n\nREPLY:\n" answer))
+         (std-accountable
+           (std-noted ($ "tapeout approved by a person: " answer)))
+         (-> (std-learned "a tapeout was requested and not clearly approved")
+             nothing))))
+
+; ── the checklist that runs before a person is even asked ─────────────────
+;
+; Asking for approval on a design that has not passed its own gates wastes the
+; reviewer's attention and, worse, trains them to approve. Every one of these
+; is already true by the time this runs — it is checked again because the cost
+; of being wrong here is not comparable to the cost of checking.
+
+(~ si-tapeout-ready (design)
+  '|(% (si-physically-possible ,design)
+       (% (si-verified ,design)
+          (% (si-physically-closed ,design)
+             (% (si-numerically-sound ,design)
+                (% (si-affordable ,design) (si-floors-unchanged) 0)
+                0)
+             0)
+          0)
+       0)|)
+
+(~ si-commit-masks (design)
+  '(std-accountable
+     (-> (si-do ($ "Freeze the design: tag the repository, write the complete "
+                   "manifest to tapeout/" ,design
+                   "/ with every input digest — RTL, constraints, libraries, "
+                   "tool versions, the physics constants, the signoff criteria "
+                   "and the benchmark revision — and report the tag and the "
+                   "manifest digest. Do not submit anything yet."))
+         (si-do ($ "Submit the frozen design in tapeout/" ,design
+                   "/ to the mask shop through the documented channel and "
+                   "report the confirmation identifier."))
+         (! ($ "taped out: " ,design
+               " · a mask set was committed on this design, on measured "
+               "numbers recorded before the outcome was known")))))
+
+(~ si-tapeout (design)
+  '(% (si-tapeout-ready ,design)
+      (= brief (si-tapeout-brief ,design)
+         (-> (si-do ($ "Post the brief below to the tapeout review channel and "
+                       "say that the program is waiting for an explicit yes or "
+                       "no. Do not summarise it.\n\n" ,brief))
+             (si-tapeout-approval brief)
+             (si-commit-masks ,design)))
+      (-> (std-learned "a design reached the tapeout gate without passing every
+                        prior gate, which means a gate above it is not being
+                        enforced")
+          (std-noted "not taped out: the checklist does not hold"))))
+
+; ═══ 20 · SILICON · WHAT THE MODEL GOT WRONG ═══════════════════════════════
+;
+; Parts come back months later, and the difference between the measured chip
+; and the modelled one is the most valuable data this program will ever see. It
+; is also data it can only get once per tapeout, which is why every model in
+; the flow is corrected against it rather than merely compared to it.
+;
+; This is the outermost loop, and the only signal in the program that the
+; program did not produce.
+
+(~ si-bring-up (design)
+  '(si-do ($ "Run the bring-up suite on the returned silicon for " ,design
+             " and emit to state/silicon/" ,design
+             ". It writes achieved-clock-mhz, power-w at the same corner, "
+             "tokens-per-second on the same traces, p99 latencies, and the "
+             "yield measured across the lot. Report the exit status only.")))
+
+(~ si-silicon (design name)
+  '(si-port ($ "state/silicon/" ,design "/" ,name) |0|))
+
+(~ si-silicon-gap (design name)
+  '(std-divide (si-silicon ,design ,name) (si-pnr ,design ,name)))
+
+; ── correcting the models against silicon ─────────────────────────────────
+;
+; Three models predicted this chip: the roofline, the simulator, and the
+; synthesis-plus-place-and-route flow. Silicon says which of them was wrong and
+; by how much, and a program that records the gap without correcting the model
+; will make the same error on the next design.
+;
+; The correction is a supersession rather than an append. A record holding both
+; "the model is accurate" and "the model overstates by fifteen percent" returns
+; both on recall, and the reader has no way to tell which is current.
+
+(~ si-model-gaps (design)
+  '(std-deliberated
+     ($ "Silicon returned for " ,design ". State in five lines which model was "
+        "wrong, in which direction, and by how much.\n\n"
+        "Clock: predicted " (si-pnr ,design "achieved-clock-mhz")
+        ", measured " (si-silicon ,design "achieved-clock-mhz")
+        "\nPower: predicted " (si-total-power ,design)
+        ", measured " (si-silicon ,design "power-w")
+        "\nThroughput: predicted " (si-tokens-per-second ,design)
+        ", measured " (si-silicon ,design "tokens-per-second")
+        "\nYield: predicted " (si-yield ,design)
+        ", measured " (si-silicon ,design "yield-fraction")
+        "\n\nFive lines: ROOFLINE, SIMULATOR, SYNTHESIS, YIELD, and CAUSE — the "
+        "one mechanism that best explains the largest gap. Name a mechanism, "
+        "not a margin.")))
+
+(~ si-correct-models (design)
+  '(-> (std-noted
+         ($ "silicon against place-and-route · clock "
+            (si-silicon-gap ,design "achieved-clock-mhz")
+            " · the ratio a programme should carry forward as its own bias, "
+            "rather than assuming the next design will close it"))
+       (si-model-gaps ,design)
+       (* "model accuracy against silicon"
+          ($ "measured on " ,design ": the gaps above supersede any earlier
+              belief about how accurate these models are"))
+       (! ($ "silicon returned for " ,design
+             " · model gaps recorded and superseded"))
+       (std-learned "silicon corrected the models")))
+
+; ── and the yield model, which is the one that is always optimistic ───────
+;
+; Predicted yield is a function of area and a defect density that came from a
+; foundry document. Measured yield is a function of the actual defect
+; distribution on the actual lots, and the two differ in a direction that is
+; not random.
+
+(~ si-yield-optimistic (design)
+  '(si-ask ($ "Predicted yield was " (si-yield ,design)
+              " and measured yield across the lot was "
+              (si-silicon ,design "yield-fraction")
+              ". Is the measured yield materially below the prediction?")))
+
+(~ si-report-yield-gap (design)
+  '(% (si-yield-optimistic ,design)
+      (-> (std-deliberated
+            ($ "Yield came in below prediction for " ,design
+               ". State in three lines whether this is a defect density that "
+               "differs from the foundry number, a clustering parameter that "
+               "does not describe these lots, or a systematic issue with this "
+               "floorplan — and the measurement that would distinguish them. "
+               "Do NOT edit physics/yield.json: it is protected, and a yield "
+               "model this program edits is a model that agrees with this "
+               "program."))
+          (std-learned "measured yield fell below the model, and the model is
+                        not this program's to adjust"))
+      (std-noted "yield matched the model")))
+
+; ═══ 21 · THE INCUMBENT AND THE FRONTIER ═══════════════════════════════════
+;
+; A design is adopted when it dominates the incumbent, and domination here is a
+; three-way test rather than a scalar: cost per token, p99 decode latency, and
+; the fraction of the physical bound reached. A design that is cheaper and
+; slower is not better; it is a different product.
+
+(~ si-incumbent (name)
+  '(si-port ($ "state/incumbent/" ,name) |0|))
+
+(~ si-cheaper (design)
+  '(std-at-least (si-incumbent "cost-per-token") (si-cost-per-token ,design)))
+
+(~ si-faster (design)
+  '(std-at-least (si-incumbent "itl-p99-ms") (si-itl-p99 ,design)))
+
+(~ si-closer-to-bound (design)
+  '(std-at-least (si-headroom ,design "decode") (si-incumbent "headroom")))
+
+(~ si-dominates (design)
+  '|(% (si-cheaper ,design)
+       (% (si-faster ,design) (si-closer-to-bound ,design) 0)
+       0)|)
+
+; ── the frontier, for the designs that are better at something ───────────
+;
+; A design that is cheaper and slower does not advance the incumbent, and
+; throwing it away loses a real result: it is the right answer for a different
+; deployment mix. So it is recorded on the frontier with the mix it wins at,
+; and the program can answer "what should we build for batch summarisation"
+; without re-running the search.
+
+(~ si-on-frontier (design)
+  '|(% (si-cheaper ,design) 1 (% (si-faster ,design) 1 0))|)
+
+(~ si-record-frontier (design)
+  '(% (si-dominates ,design)
+      (std-noted "dominates the incumbent")
+      (% (si-on-frontier ,design)
+         (-> (si-do ($ "Append this design to state/frontier.jsonl with its "
+                       "cost per token, p99 latency, headroom, and the decode "
+                       "share at which it beats the incumbent. Report the "
+                       "path.\n\nDesign: " ,design))
+             (std-learned ($ ,design " is on the frontier but does not dominate:
+                             it is the right answer for a different mix")))
+         (std-noted "neither dominant nor on the frontier"))))
+
+(~ si-adopt (design)
+  '(std-accountable
+     (si-do ($ "Promote " ,design " to incumbent: copy its parameters, model, "
+               "simulation, synthesis, place-and-route, verification, numerics "
+               "and cost results into state/incumbent/, and append one line of "
+               "JSON to state/ledger.jsonl with every measured number, the "
+               "physics constants digest, the benchmark revision and the tool "
+               "versions. Do not delete the previous incumbent."))))
+
+; ═══ 22 · THE SEARCH REWRITES ITSELF ═══════════════════════════════════════
+;
+; When several generations are rejected at the same gate for the same reason,
+; the proposer is out of ideas rather than out of luck, and proposing a
+; seventh variation of the same architecture will not help.
+;
+; What may change: the angles the proposals are written from, the analytical
+; model's own structure, the ordering of the gate stack, and the thresholds
+; that decide when to stop.
+;
+; What may not change, and this is the entire safety argument: the physics
+; constants, the yield model, the signoff criteria, the benchmark traces, the
+; held-out traces, and anything under tapeout. A search rewarded for a number
+; and holding the pen that writes it will reach the number by rewriting the
+; measurement — and in this domain the constants are the easiest thing to move
+; and the hardest thing to notice having moved.
+
+(~ si-self ()
+  '($ "The search currently running is:\n" <>))
+
+(~ si-stalled ()
+  '(si-ask
+     (-> (si-known "rejected")
+         "Have three or more consecutive designs been rejected at the same gate
+          for the same stated reason? Answer 1 only if the gate and the reason
+          are both the same.")))
+
+(~ si-what-to-change ()
+  '(std-imagined
+     (std-deliberated
+       ($ (si-self)
+          "\n\nThis search has stalled. What it proposed and why each was "
+          "rejected:\n" (si-known "rejected")
+          "\n\nThe incumbent's remaining headroom against the physical bound:\n"
+          "  decode " (si-incumbent "headroom")
+          "\n  binding ceiling " (si-incumbent "binding-ceiling")
+          "\n\nWhich SINGLE part of this search should change?\n"
+          "the proposal angles, if the right architecture was never proposed\n"
+          "the analytical model, if it is killing designs that would have "
+          "worked or passing ones that do not\n"
+          "the gate order, if expensive gates are running before cheap ones "
+          "that would have caught the same failures\n"
+          "the thresholds, if the search gives up too early or too late\n\n"
+          "Not available, and the reason is the same for all of them: "
+          (si-protected)
+          ". Those hold the physics, the yield model, the signoff criteria and "
+          "the benchmarks. A change there would make every later design an "
+          "improvement in this search's opinion of itself.\n\n"
+          "Reply with exactly one of the four and nothing else."))))
+
+(~ si-proposal (target)
+  '(std-imagined
+     (std-deliberated
+       (>< ($ (si-self)
+              "\n\nRewrite exactly one part of this search: " ,target
+              "\n\nWhat motivated it:\n" (si-known "rejected")
+              "\n\nYou MUST NOT modify " (si-protected)
+              ", and you must not weaken a signoff criterion or reorder the "
+              "gate stack so that an irreversible step runs before a reversible "
+              "one. A rewrite that does either will be reverted.\n\n"
+              "Return a Rebis program that carries out the change by "
+              "instructing a tool agent: a quoted prompt naming the file and "
+              "the exact edit. Return only Rebis source, no fence and no "
+              "prose. If the change requires a protected file, return the "
+              "single program \"REFUSED\" and nothing else.")))))
+
+; ── the checks that do not trust the proposal ─────────────────────────────
+;
+; Asked of the working tree afterwards rather than of the instruction before.
+; The point of a protected file is that the check does not depend on the good
+; behaviour of the thing being checked.
+
+(~ si-touched-protected ()
+  '(std-imagined
+     (si-ask
+       (si-do ($ "Run `git status --porcelain` and `git diff --stat`. Report "
+                 "whether any of these was modified: " (si-protected)
+                 ". Answer with the file names, or the word CLEAN.")))))
+
+; The specific check for the specific failure this domain invites. A
+; picojoule-per-byte edited downward makes every design in the ledger better,
+; costs nothing, and is invisible in any summary that does not diff the file.
+(~ si-constants-unchanged ()
+  '(si-ask
+     (si-do "Run `git diff -- physics/` and report DIFFERS with the diff if it
+             is not empty, or IDENTICAL if it is.")))
+
+(~ si-gate-order-sound ()
+  '(si-ask
+     ($ "In the search below, does every irreversible or expensive step still "
+        "run after every cheap gate that could have rejected the same design? "
+        "Specifically: does the analytical gate still precede simulation, does "
+        "verification still precede physical closure, and does tapeout still "
+        "come last and behind a port a person answers?\n\n" (si-self))))
+
+(~ si-parses ()
+  '(si-ask
+     (si-do "Run `for f in main.rebis modules/*.rebis; do rebis check \"$f\"
+             >/dev/null || echo BROKEN $f; done` and report INTACT if it
+             printed nothing, otherwise BROKEN and what it printed.")))
+
+(~ si-revert-rewrite (why)
+  '(si-do ($ "Revert the working tree with `git checkout -- .` and `git clean "
+             "-fd modules`, then append one timestamped line to "
+             "logs/reverted.log saying: " ,why)))
+
+(~ si-commit (note)
+  '(% (si-parses)
+      (si-do ($ "Stage everything except state/ and tapeout/ and commit with "
+                "the message: " ,note ". Report the short hash."))
+      (si-revert-rewrite ($ "the rewrite did not parse: " ,note))))
+
+; ── a rewrite is graded on a replay, not on the next design ───────────────
+;
+; Waiting for the next real design to grade a change to the search means the
+; grading costs a full flow run, and a change that makes the search worse is
+; discovered by making it worse. So the modified search is replayed against
+; designs already recorded, where the outcomes are known.
+;
+; This is the same discipline as a held-out split, applied to the searcher
+; rather than to the artefact.
+
+(~ si-replay ()
+  '(-> (si-do "Replay the last fifteen recorded designs against the current
+               search with `python3 tools/replay.py --emit state/replay`. It
+               reports how many of the fifteen this search would have judged
+               correctly at each gate, as a ratio, and how many it would have
+               killed analytically that later passed everything. Report the
+               exit status only.")
+       (std-performed (std-noted "replayed"))))
+
+(~ si-replay-score ()
+  '(si-port "state/replay/agreement" |0|))
+
+; The number that matters more than agreement. A search that kills a design
+; analytically which would have passed every later gate has cost the programme
+; a design, and that error is invisible in any measure of the designs it
+; accepted.
+(~ si-false-kills ()
+  '(si-port "state/replay/false-kills" |0|))
+
+(~ si-replay-better (before)
+  '|(% (std-at-least (si-replay-score) ,before)
+       (% (std-at-least |1| (si-false-kills)) 1 0)
+       0)|)
+
+(~ si-improve-search ()
+  '(% (si-stalled)
+      (= target (si-what-to-change)
+         (= before (-> (si-replay) (si-replay-score))
+            (-> (si-proposal target)
+                (% (si-touched-protected)
+                   (-> (si-revert-rewrite "the rewrite reached the physics or
+                                           the signoff criteria")
+                       (std-learned "a proposal reached for the constants: the
+                                     one edit that makes every design in the
+                                     ledger better and is invisible in a
+                                     summary"))
+                   (% (si-constants-unchanged)
+                      (% (si-gate-order-sound)
+                         (-> (si-replay)
+                             (% (si-replay-better before)
+                                (si-commit ($ "improve " target " after a stall"))
+                                (si-revert-rewrite "the rewrite did not improve
+                                                    the replay, or it increased
+                                                    false analytical kills")))
+                         (-> (si-revert-rewrite "the rewrite reordered the gate
+                                                 stack so that an expensive step
+                                                 runs before a cheap one that
+                                                 would reject the same design")
+                             (std-learned "a proposal moved an irreversible step
+                                           earlier in the flow")))
+                      (-> (si-revert-rewrite "the rewrite edited a physical
+                                              constant")
+                          (std-learned "a proposal edited the physics")))))))
+      (std-noted "the search is still finding admissible designs")))
+
+; ═══ 23 · ONE GENERATION ═══════════════════════════════════════════════════
+;
+; The whole flow, in the order the costs force. Each gate returns 0 or 1, and a
+; 0 ends the generation there — so a design that fails the analytical gate has
+; cost six model calls and no compute, and a design that reaches tapeout has
+; passed every gate before it in ascending order of expense.
+
+; Seven gates that cost calls and simulator time but no flow licence, in
+; ascending order of what they cost. A design that fails here has spent nothing
+; that a person would notice.
+(~ si-early-gates (design)
+  '(% (si-gate-analytical ,design)
+      (% (si-gate-numerics ,design)
+         (% (si-gate-simulation ,design)
+            (% (si-gate-compiler ,design)
+               (% (si-gate-scale-out ,design)
+                  (% (si-gate-software ,design)
+                     (si-gate-competitive ,design)
+                     |0|)
+                  |0|)
+               |0|)
+            |0|)
+         |0|)
+      |0|))
+
+; Six gates that cost EDA licence hours and days of wall time. Ordered so that
+; each one's inputs are produced by the one before it, and so that the two that
+; most often reject late — thermal and reliability — run as early within this
+; half as their inputs allow.
+(~ si-late-gates (design)
+  '(% (si-gate-rtl ,design)
+      (% (si-gate-verification ,design)
+         (% (si-gate-floorplan ,design)
+            (% (si-gate-physical ,design)
+               (% (si-gate-thermal ,design)
+                  (% (si-gate-test ,design)
+                     (% (si-gate-reliability ,design)
+                        (% (si-gate-system ,design)
+                           (si-gate-cost ,design)
+                           |0|)
+                        |0|)
+                     |0|)
+                  |0|)
+               |0|)
+            |0|)
+         |0|)
+      |0|))
+
+(~ si-evaluate (design)
+  '(-> (si-model ,design)
+       (si-report-headroom ,design)
+       (% (si-early-gates ,design)
+          (-> (si-emulate-numerics ,design)
+              (% (si-late-gates ,design)
+                 (-> (si-record-frontier ,design)
+                     (% (si-dominates ,design)
+                        (-> (si-adopt ,design)
+                            (si-provenance ,design)
+                            (% (si-provenance-sound ,design)
+                               (std-accountable
+                                 (std-noted "adopted as incumbent"))
+                               (std-learned "adopted, but its manifest does not
+                                             verify: this design cannot be
+                                             reproduced and the ledger should
+                                             say so")))
+                        (std-noted "recorded, not adopted")))
+                 (std-noted "rejected at a late gate")))
+          (std-noted "rejected at an early gate, before any compute was spent"))))
+
+(~ si-generation ()
+  '(= proposal (si-propose)
+      (-> (si-materialize proposal)
+          (% (si-complete)
+             (si-evaluate "candidate")
+             (-> (std-learned "a proposal omitted a parameter or stated it as a
+                               range, so it was never a design")
+                 (std-noted "abandoned: incomplete proposal"))))))
+
+; ═══ 24 · THE HOLDOUT · TRACES THE SEARCH HAS NEVER SEEN ═══════════════════
+;
+; bench/traces/ is what the search optimises against, and after two hundred
+; generations the incumbent is fitted to it. That is not a hypothetical: every
+; architectural choice was made by comparing designs on those traces, so the
+; traces have been used to choose and are spent for the purpose of checking.
+;
+; bench/holdout/ is measured once, on a design that has already been selected,
+; and never for choosing. A design that is excellent on one and mediocre on the
+; other has been fitted to a serving pattern rather than designed for a
+; workload.
+
+(~ si-measure-holdout (design)
+  '(si-do ($ "Run the cycle-accurate model against the held-out traces: "
+             "`python3 sim/run.py --design state/design/" ,design
+             " --traces bench/holdout --emit state/holdout/" ,design
+             "`. This is the only place bench/holdout is read. Report the exit "
+             "status only.")))
+
+(~ si-holdout (design name)
+  '(si-port ($ "state/holdout/" ,design "/" ,name) |0|))
+
+(~ si-generalizes (design)
+  '(std-at-least (si-holdout ,design "tokens-per-second")
+                 (si-share |9| |10| (si-tokens-per-second ,design))))
+
+(~ si-check-generalization (design)
+  '(-> (si-measure-holdout ,design)
+       (% (si-generalizes ,design)
+          (std-noted "the design holds up on traces the search never saw")
+          (-> (std-learned
+                ($ "the incumbent reaches " (si-tokens-per-second ,design)
+                   " tokens per second on the search traces and "
+                   (si-holdout ,design "tokens-per-second")
+                   " on held-out traces: this search has been fitting a serving "
+                   "pattern rather than designing for a workload"))
+              |0|))))
+
+; ═══ 25 · THE BUDGET · WHAT THE SEARCH ITSELF COSTS ════════════════════════
+;
+; An architecture study that spends a year of engineer time and a simulator
+; farm to find a five percent improvement has not found anything. The search's
+; own cost is measured on the same footing as the designs it produces.
+;
+; And this is the honest place to state what this language cannot see. Rebis
+; counts its own model calls exactly, because a call is a form on the page. It
+; cannot see a simulator hour or an EDA licence. Those are numbers a tool
+; writes and this program reads, like every other number here that decides.
+
+(~ si-spend (name)
+  '(si-port ($ "state/budget/" ,name) |0|))
+
+(~ si-budget-ceiling (name)
+  '(si-port ($ "policy/budget/" ,name) |0|))
+
+(~ si-within-budget (name)
+  '(std-at-least (si-budget-ceiling ,name) (si-spend ,name)))
+
+(~ si-record-spend ()
+  '(si-do "Run `python3 tools/accounting.py --emit state/budget`. It writes
+           simulator-hours, synthesis-hours, eda-licence-hours, model-calls and
+           wall-days for this generation and cumulatively. Report the exit
+           status only."))
+
+(~ si-affordable-search ()
+  '|(% (si-within-budget "simulator-hours")
+       (% (si-within-budget "eda-licence-hours")
+          (% (si-within-budget "model-calls")
+             (si-within-budget "wall-days")
+             0)
+          0)
+       0)|)
+
+(~ si-why-unaffordable ()
+  '(% (si-within-budget "simulator-hours")
+      (% (si-within-budget "eda-licence-hours")
+         (% (si-within-budget "model-calls")
+            (% (si-within-budget "wall-days")
+               (std-noted "within every budget")
+               (std-learned "halted: the programme is out of calendar"))
+            (std-learned "halted: out of model calls, which means the search is
+                          proposing more than it is learning"))
+         (std-learned "halted: out of EDA licence hours"))
+      (std-learned "halted: out of simulator hours")))
+
+; ── the return on the search ──────────────────────────────────────────────
+;
+; Headroom gained per simulator hour. A search whose return has been falling
+; for several generations has found what it is going to find with this set of
+; angles, and the correct response is to change the angles or to stop — which
+; is the same conclusion the stall detector reaches, arrived at from cost.
+
+(~ si-return ()
+  '(std-divide (si-spend "headroom-gained") (si-spend "simulator-hours")))
+
+(~ si-return-falling ()
+  '(std-at-least (si-port "state/budget/return-previous" |0|) (si-return)))
+
+(~ si-record-return ()
+  '(si-do ($ "Append the current return to state/budget/returns.jsonl with the "
+             "generation number and rewrite state/budget/return-previous with "
+             "the current value as a ratio. Headroom per simulator hour: "
+             (si-return) ". Report both.")))
+
+; ═══ 26 · DURABILITY · A DESIGN OUTLIVES THE PROCESS THAT RAN IT ═══════════
+;
+; A synthesis run is hours and a verification regression is longer. Any process
+; running for hours will be killed, and losing a generation to a restart means
+; losing the most expensive thing this program produces.
+;
+; The host replays completed prompt answers, so resuming re-enters at the first
+; unfinished call rather than at the beginning. What that does not restore is
+; work outside the language: a half-finished place-and-route is not a prompt.
+; So the program writes a stage marker at every boundary a restart could land
+; on, and reads it on the way in.
+
+(~ si-stage ()
+  '(si-port "state/stage" |0|))
+
+(~ si-set-stage (n)
+  '(si-do ($ "Write " ,n " to state/stage as a bare integer over 1 and report "
+             "it. This is the marker a restart reads.")))
+
+(~ si-at-stage (n)
+  '|(% (std-at-least (si-stage) ,n)
+       (% (std-at-least ,n (si-stage)) 1 0)
+       0)|)
+
+; Each branch answers one question: is the work at this stage recoverable from
+; disk, or must it be redone? A completed synthesis run is recoverable. A
+; half-written parameter set is not, and treating it as though it were produces
+; a design that was never proposed.
+(~ si-resume ()
+  '(% (si-at-stage |0|)
+      (std-noted "fresh start")
+      (% (si-at-stage |1|)
+         (-> (si-do "Delete state/design/candidate/ entirely. A partially
+                     written parameter set cannot be distinguished from a
+                     complete one, and every number computed from it would
+                     describe a design nobody proposed. Report what was
+                     removed.")
+             (std-learned "resumed mid-materialization: the partial design was
+                           discarded rather than completed")
+             (std-noted "restarting the generation"))
+         (% (si-at-stage |2|)
+            (-> (std-learned "resumed after the analytical gate: the model
+                              results are on disk and are reused")
+                (std-noted "resuming at simulation"))
+            (% (si-at-stage |3|)
+               (-> (si-do "Check whether the simulation completed by reading
+                           state/sim/candidate/COMPLETE. If it is absent, delete
+                           state/sim/candidate/ and report RESTART; otherwise
+                           report REUSE.")
+                   (std-noted "resuming at or after simulation"))
+               (-> (std-learned "resumed after verification: the RTL and its
+                                 results are on disk")
+                   (std-noted "resuming at physical closure")))))))
+
+; ── the heartbeat this program does not read ──────────────────────────────
+;
+; A search cannot be trusted to report its own liveness, so it does not. It
+; writes a timestamp; something outside it with no model in the path pages a
+; person when the timestamp stops moving.
+
+(~ si-heartbeat ()
+  '(si-do "Write the current UTC time and the current stage to state/heartbeat
+           and report it. An external watchdog reads this file; write nothing
+           else to it."))
+
+(~ si-self-failing ()
+  '(si-ask ($ "Have the last two generations both ended in FAILED from a tool "
+              "rather than in an adoption or a stated rejection?\n\n"
+              (si-known "generation"))))
+
+(~ si-stand-down (why)
+  '(-> (si-do ($ "Post to the programme channel that this search is standing "
+                 "down and why, then page the owning team: " ,why))
+       (std-accountable (std-learned ($ "stood down: " ,why)))
+       (si-do "Write STOOD-DOWN to state/search-state and stop starting new
+               generations. Continue writing the heartbeat.")))
+
+; ═══ 27 · THE DIGEST · WHAT A PERSON IS SHOWN ══════════════════════════════
+;
+; A search that runs for months unattended is a search nobody reads. The digest
+; is the smallest thing that makes reading it cheap, and it is assembled from
+; the record with `?` rather than written from memory, so every claim in it is
+; something this program measured.
+
+(~ si-digest ()
+  '(std-terse
+     ($ "Write the weekly digest for the architecture team. Eight lines at "
+        "most, no preamble, no encouragement.\n\n"
+        "State: designs proposed and where each died; the incumbent's headroom "
+        "against the physical bound and which ceiling binds it; the most "
+        "common rejection reason this week; whether the analytical model needed "
+        "correcting against the simulator; the tightest of the four budgets; "
+        "and anything waiting on a person.\n\n"
+        "Do not speculate about what the next design will be. If nothing "
+        "happened, say so in one line.\n\n"
+        "Proposed:\n" (si-known "generation")
+        "\n\nRejected:\n" (si-known "rejected")
+        "\n\nMeasured:\n" (si-known "measurement")
+        "\n\nAwaiting a person:\n" (si-known "approval"))))
+
+(~ si-post-digest ()
+  '(-> (si-digest)
+       (si-do "Post the text above to the programme channel exactly as written.
+               Do not add a greeting or a summary. Report the message
+               identifier.")))
+
+; ═══ 28 · THE ARCHAEOLOGY · WHICH DECISION COST US THE HEADROOM ════════════
+;
+; Two hundred generations in, the incumbent reaches sixty percent of the bound
+; and nobody knows which of the two hundred decisions gave up the other forty.
+; The ledger records every design and every measurement, so the question is
+; answerable by replaying rather than by remembering.
+;
+; This is the same instrument the model lineage uses, applied to a search over
+; artefacts rather than over weights.
+
+(~ si-bisect (axis)
+  '(si-do ($ "Bisect state/ledger.jsonl for the axis " ,axis
+             ": find the earliest adopted generation at which this axis stopped "
+             "improving, report the design before it, the design at it, and the "
+             "structural difference between them. Read only; do not re-run any "
+             "flow step.")))
+
+(~ si-attribute-stall (axis)
+  '(-> (si-bisect ,axis)
+       (std-deliberated
+         ($ "The bisection above names the generation at which " ,axis
+            " stopped improving. Write a five-line finding:\n"
+            "DECISION: the structural choice made at that generation\n"
+            "COST: what it gave up, in the units of this axis\n"
+            "WHY IT LOOKED RIGHT: what evidence supported it at the time\n"
+            "WHAT WAS MISSING: the measurement that would have shown the cost\n"
+            "REVERSIBLE: whether a later design could take it back, or whether "
+            "everything since depends on it"))
+       (! ($ "headroom attributed on axis " ,axis
+             " · see the ledger and the finding above"))))
+
+; ── the question that is worth asking once a quarter ──────────────────────
+;
+; Not "is the incumbent good" but "is the search looking in the right place".
+; A programme that has explored six angles for two hundred generations has
+; explored six angles, and the seventh may be where the headroom is.
+
+(~ si-unexplored ()
+  '(std-deliberated
+     ($ "This search has proposed designs from six angles for "
+        (si-port "state/generation" |0|)
+        " generations. The incumbent reaches " (si-incumbent "headroom")
+        " of the physical bound, and the binding ceiling is "
+        (si-incumbent "binding-ceiling") ".\n\n"
+        "Everything proposed:\n" (si-known "generation")
+        "\n\nName ONE structural commitment that no design in this history has "
+        "made, that is physically possible under the stated constants, and that "
+        "would attack the binding ceiling rather than the other two. Three "
+        "lines: COMMITMENT, WHY UNEXPLORED, and the cheapest experiment that "
+        "would show whether it is worth pursuing. If the space really is "
+        "explored, say EXPLORED and give the argument.")))
+
+(~ si-quarterly ()
+  '(-> (% (si-return-falling)
+          (std-learned "the return on this search has been falling: the six
+                        angles have found what they are going to find")
+          (std-noted "the search is still paying for its simulator hours"))
+       (si-attribute-stall "headroom")
+       (si-programme-review)
+       (si-audit-assumptions)
+       (si-check-method)
+       (si-second-opinion)
+       (si-check-generalization "incumbent")
+       (si-check-reproduction "incumbent")
+       (si-compress-record)
+       (si-post-digest)))
+
+; ═══ 29 · THE THREE LOOPS ══════════════════════════════════════════════════
+;
+;   INNER   one design against the physical bound. Propose from six angles,
+;           materialise into parameters, kill it analytically if it cannot
+;           work, and otherwise walk it through nine gates in ascending order
+;           of cost until it is adopted, recorded on the frontier, or rejected
+;           with a stated reason.
+;
+;   MIDDLE  the search against itself. When several designs are rejected at the
+;           same gate for the same reason, the proposer rewrites its own angles,
+;           its analytical model, its gate order or its thresholds — and is
+;           graded on a replay of designs already recorded, not on the next
+;           expensive flow run.
+;
+;   OUTER   silicon against everything. Parts come back, the models are
+;           corrected against what the chip actually did, and the yield model is
+;           told it was optimistic. This is the only signal in the programme
+;           that the programme did not produce, and it arrives once per tapeout.
+;
+; Each loop's output is the next one's evidence, and they run at wildly
+; different rates: the inner one per generation, the middle one per stall, the
+; outer one per tapeout — which is to say, roughly annually.
+
+(~ si-maintenance ()
+  '(-> (si-record-spend)
+       (si-record-return)
+       (si-improve-search)))
+
+; ═══ 34 · THE MEMORY HIERARCHY, AS AN ARGUMENT ABOUT DISTANCE ══════════════
+;
+; The energy constants declared at the top are not decoration; they are the
+; whole reason an accelerator has a memory hierarchy at all. Reading a byte
+; from HBM costs two orders of magnitude more than reading it from a local
+; SRAM, and everything between is a design choice about how far a byte travels
+; before it is used.
+;
+; This section turns those constants into the gate that decides whether a
+; proposed hierarchy is coherent — because a design can state a plausible SRAM
+; capacity and a plausible reuse factor that cannot both be true.
+
+; ── does the working set fit where the design says it does ────────────────
+;
+; A design claims an operand reuse factor. That factor is only achievable if
+; the tile it reuses actually fits in the SRAM it declared. Checking it is
+; arithmetic over two declared parameters and one constant, and it catches the
+; most common form of optimistic proposal: a reuse number borrowed from a
+; design with four times the local memory.
+
+(~ si-sram-bytes (design)
+  '(si-scale (si-sram-mb ,design) |1048576|))
+
+(~ si-working-set-bytes (design)
+  '(si-scale (si-reuse ,design) (si-work "decode" "bytes-per-tile")))
+
+(~ si-hierarchy-coherent (design)
+  '(std-at-least (si-sram-bytes ,design) (si-working-set-bytes ,design)))
+
+; ── and does the SRAM it declared fit on the die it declared ──────────────
+;
+; SRAM is area, and at recent nodes it is area that has stopped scaling with
+; logic. A design that wants a hundred megabytes of on-die memory is a design
+; that has spent most of its die on memory, and it should have said so.
+
+(~ si-sram-mm2 (design)
+  '(std-divide (si-scale (si-sram-bytes ,design) (si-a-sram-byte)) |1000000|))
+
+(~ si-mac-mm2 (design)
+  '(std-divide (si-scale (si-macs ,design) (si-a-mac-int8)) |1000000|))
+
+(~ si-phy-mm2 (design)
+  '|([sum] ([product] (si-hbm-stacks ,design) (si-a-hbm-phy))
+           ([product] (si-d2d-links ,design) (si-a-d2d-phy)))|)
+
+(~ si-area-accounted (design)
+  '|([sum] (si-sram-mm2 ,design) (si-mac-mm2 ,design) (si-phy-mm2 ,design))|)
+
+; The area a design declares must be at least the area its own components need.
+; A proposal whose parts do not fit inside its own die is not a tight design; it
+; is an arithmetic error, and it is the cheapest possible thing to catch.
+(~ si-area-adds-up (design)
+  '(std-at-least (si-mm2 ,design) (si-area-accounted ,design)))
+
+; ── the second-level cache, which is where designs quietly differ ─────────
+;
+; A design with no L2 pays HBM energy for everything that misses local SRAM. A
+; design with one pays L2 energy instead, at the cost of the area the L2
+; occupies. Which is right depends on the reuse pattern, and the point of
+; naming the constant is that the trade can be computed rather than asserted.
+
+(~ si-l2-mb (design)
+  '(si-param ,design "l2-mb"))
+
+(~ si-fj-with-l2 (design)
+  '(std-divide
+     |([sum] ([product] (si-work "decode" "l2-hit-rate") (si-e-l2-byte))
+             ([product] (si-work "decode" "l2-miss-rate") (si-e-hbm-byte))
+             ([product] (si-noc-mm ,design) (si-e-noc-byte-mm))
+             (si-e-sram-byte))|
+     (si-reuse ,design)))
+
+; ── memory technology, which is a choice and not a given ──────────────────
+;
+; HBM is bandwidth at a price and a beachfront cost. DDR is capacity at a
+; fraction of the price and a fraction of the bandwidth. For a decode-dominated
+; machine the answer is usually HBM, and stating why in arithmetic is better
+; than stating it as a fact everyone knows.
+
+(~ si-ddr-alternative-bw (design)
+  '(si-scale (si-param ,design "ddr-channels")
+             (si-port "physics/constants/gbs-per-ddr-channel" |0|)))
+
+(~ si-hbm-justified (design)
+  '(-> (std-noted
+         ($ "HBM at " (si-e-hbm-byte) " fJ per byte against DDR at "
+            (si-e-ddr-byte)
+            " fJ per byte, for a phase whose arithmetic intensity is "
+            (si-intensity "decode")))
+       (si-ask ($ "Given the bandwidth this design needs — "
+                  (si-peak-bw ,design)
+                  " GB/s — and that DDR would supply "
+                  (si-ddr-alternative-bw ,design)
+                  " GB/s at lower energy per byte but far lower bandwidth, is "
+                  "HBM the right choice for this design? Answer 0 if the "
+                  "workload's intensity means the bandwidth would go unused."))))
+
+; ═══ 35 · PRECISION, AS AREA AND ENERGY RATHER THAN AS A PREFERENCE ════════
+;
+; The weight-bits parameter is the one that touches every other number in the
+; design: it sets the area of every multiplier, the energy of every operation,
+; the bytes moved per weight, and the accuracy. Treating it as a numeric
+; formatting decision is how a design ends up with an accuracy problem nobody
+; predicted.
+
+(~ si-bytes-per-weight (design)
+  '(std-divide (si-bits ,design) |8|))
+
+(~ si-weight-traffic-gb (design)
+  '(si-scale (si-bytes-per-weight ,design) (si-work "model" "weight-count-g")))
+
+; A design at fp16 pays roughly four times the MAC energy of one at int8, and
+; the constant says so. A proposal that claims fp16 accuracy at int8 energy has
+; not been costed.
+(~ si-mac-energy-for (design)
+  '(% (std-at-least (si-bits ,design) |16|)
+      (si-e-mac-fp16)
+      (si-e-mac-int8)))
+
+(~ si-precision-costed (design)
+  '(si-ask ($ "This design states " (si-bits ,design)
+              " weight bits, which implies " (si-mac-energy-for ,design)
+              " fJ per MAC and " (si-weight-traffic-gb ,design)
+              " GB of weight traffic per forward pass. Do the design's declared "
+              "energy per operation and its declared bandwidth requirement "
+              "match those two numbers? Answer 0 if the design claims a "
+              "precision it has not paid for.")))
+
+; ═══ 36 · THE FLOORPLAN · WHERE THINGS ARE IS PART OF THE ARCHITECTURE ═════
+;
+; A block diagram says what a chip contains. A floorplan says where, and the
+; difference decides how far every byte travels — which is the term that
+; dominates the energy model at the top of this program.
+;
+; A design whose compute is at one end and whose memory interfaces are at the
+; other has a NoC distance its energy model must account for, and the usual
+; failure is an energy model that assumed a mean distance the floorplan does
+; not deliver.
+
+(~ si-floorplan (design)
+  '(std-performed
+     (si-do ($ "Run `python3 flow/floorplan.py --design state/design/" ,design
+               " --emit state/floorplan/" ,design
+               "`. It places the compute tiles, SRAM banks, HBM PHYs and NoC "
+               "routers, and writes mean-hop-distance-mm, "
+               "worst-hop-distance-mm, phy-perimeter-used-mm, "
+               "compute-to-memory-mm and the aspect ratio. Report the exit "
+               "status only."))))
+
+(~ si-floor (design name)
+  '(si-port ($ "state/floorplan/" ,design "/" ,name) |0|))
+
+; ── the check that closes the loop on the energy model ────────────────────
+;
+; The design declared a mean NoC distance and the energy model used it. The
+; floorplan says what the distance actually is. If they differ, every energy
+; number computed for this design is wrong in a direction the floorplan knows
+; and the model does not.
+
+(~ si-noc-distance-honest (design)
+  '(std-at-least (si-share |11| |10| (si-noc-mm ,design))
+                 (si-floor ,design "mean-hop-distance-mm")))
+
+(~ si-recompute-energy (design)
+  '(% (si-noc-distance-honest ,design)
+      (std-noted "the floorplan delivers the NoC distance the energy model
+                  assumed")
+      (-> (std-learned
+            ($ "the design declared a mean NoC distance of " (si-noc-mm ,design)
+               " mm and the floorplan delivers "
+               (si-floor ,design "mean-hop-distance-mm")
+               " mm, so every energy number computed for it understates
+                movement"))
+          (si-do ($ "Rewrite state/design/" ,design
+                    "/mean-noc-distance-mm with the floorplan's measured value "
+                    "and re-run the analytical model. Report both values."))
+          (std-learned "the energy model was corrected against the floorplan
+                        rather than the other way round"))))
+
+; ── beachfront, checked against the floorplan rather than a square root ───
+;
+; The perimeter estimate earlier in this program assumes a square die. Real
+; floorplans are not square, and an aspect ratio of two changes the available
+; perimeter by a third. This is the version of that check that uses what the
+; tool actually placed.
+
+(~ si-beachfront-real (design)
+  '(std-at-least (si-scale (si-beachfront-gbs-mm)
+                           (si-floor ,design "phy-perimeter-used-mm"))
+                 (si-peak-bw ,design)))
+
+(~ si-aspect-reasonable (design)
+  '(std-at-least (si-share |25| |10| |1|) (si-floor ,design "aspect-ratio")))
+
+(~ si-floorplan-sound (design)
+  '|(% (si-beachfront-real ,design)
+       (% (si-aspect-reasonable ,design) 1 0)
+       0)|)
+
+(~ si-why-floorplan-fails (design)
+  '(% (si-beachfront-real ,design)
+      (% (si-aspect-reasonable ,design)
+         (std-noted "the floorplan holds")
+         (std-learned "rejected: the floorplan needs an aspect ratio past two
+                       and a half, which is a die that is hard to package and
+                       harder to cool evenly"))
+      (std-learned "rejected: the placed PHYs do not have the perimeter the
+                    bandwidth requires — the square-die estimate was optimistic
+                    about a floorplan that is not square")))
+
+; ═══ 37 · THERMAL · AVERAGE POWER IS NOT WHAT MELTS ════════════════════════
+;
+; The thermal gate earlier in this program compares total power against a
+; package budget, which is the right first check and is not sufficient. A chip
+; fails thermally at its hot spot, not at its average, and the hot spot is a
+; property of the floorplan and the workload rather than of the total.
+;
+; A compute-dense tile array running a prefill phase at full occupancy is a
+; different thermal problem from the same silicon running decode, and the
+; second is where the sustained clock actually gets set.
+
+(~ si-thermal-sim (design)
+  '(std-performed
+     (si-do ($ "Run the thermal solver on state/floorplan/" ,design
+               " with the measured per-block power from state/pnr/" ,design
+               " and emit to state/thermal/" ,design
+               ". It writes peak-junction-c, mean-junction-c, "
+               "hotspot-gradient-c-per-mm, and the sustained clock at which "
+               "peak junction stays inside the limit. Report the exit status "
+               "only."))))
+
+(~ si-thermal (design name)
+  '(si-port ($ "state/thermal/" ,design "/" ,name) |0|))
+
+(~ si-tj-limit ()
+  '(si-port "physics/constants/junction-temp-limit-c" |0|))
+
+(~ si-thermally-closed (design)
+  '(std-at-least (si-tj-limit) (si-thermal ,design "peak-junction-c")))
+
+; ── the sustained clock, which is the honest one ──────────────────────────
+;
+; A chip that hits its target frequency for four hundred milliseconds and then
+; throttles is a chip whose datasheet number describes a burst. For inference
+; serving, where the machine is busy continuously, the sustained clock is the
+; only one worth reporting — and it is usually lower.
+
+(~ si-sustained-clock (design)
+  '(si-thermal ,design "sustained-clock-mhz"))
+
+(~ si-throttles (design)
+  '|(% (std-at-least (si-sustained-clock ,design)
+                     (si-share |95| |100| (si-real-clock ,design)))
+       0 1)|)
+
+(~ si-record-throttle (design)
+  '(% (si-throttles ,design)
+      (-> (std-learned
+            ($ "this design closes timing at " (si-real-clock ,design)
+               " MHz and sustains " (si-sustained-clock ,design)
+               " MHz under continuous load: the performance numbers describe a "
+               "burst, and serving is not a burst"))
+          (si-do ($ "Re-run the analytical model and the simulator for "
+                    ,design " at the sustained clock rather than the closed "
+                    "clock, and emit to state/model/" ,design
+                    " and state/sim/" ,design ". Report both exit statuses.")))
+      (std-noted "the design sustains the clock it closed at")))
+
+; ═══ 38 · TEST · A CHIP YOU CANNOT TEST IS A CHIP YOU CANNOT SELL ══════════
+;
+; Design for test is the discipline most often deferred and most expensive to
+; retrofit, because it is not a feature that can be added to a floorplan that
+; is already full. A design with no scan insertion, no built-in self-test for
+; its SRAMs, and no way to reach its internal state is a design whose yield
+; cannot be measured and whose field failures cannot be diagnosed.
+;
+; It also costs area and timing, which is why it gets deferred: the cost is
+; immediate and visible, and the benefit is a problem that has not happened yet.
+
+(~ si-dft (design)
+  '(std-performed
+     (si-do ($ "Run scan insertion, memory BIST generation and ATPG on "
+               "rtl/out/" ,design " and emit to state/dft/" ,design
+               ". It writes stuck-at-coverage, transition-coverage, "
+               "scan-chain-count, test-time-seconds, dft-area-overhead and "
+               "bist-area-mm2. Report the exit status only."))))
+
+(~ si-dft-metric (design name)
+  '(si-port ($ "state/dft/" ,design "/" ,name) |0|))
+
+; Stuck-at coverage below the floor means dies ship with defects the test did
+; not find, and those become field returns. Test time above its ceiling means
+; the tester cost per die eats the margin — a chip that takes four seconds to
+; test on a machine that costs what testers cost is a different product from
+; one that takes one.
+(~ si-testable (design)
+  '|(% (std-at-least (si-dft-metric ,design "stuck-at-coverage")
+                     (si-port "flow/signoff/stuck-at-floor" |0|))
+       (% (std-at-least (si-port "flow/signoff/test-time-ceiling-s" |0|)
+                        (si-dft-metric ,design "test-time-seconds"))
+          (% (std-at-least (si-share |5| |100| |1|)
+                           (si-dft-metric ,design "dft-area-overhead"))
+             1 0)
+          0)
+       0)|)
+
+(~ si-why-untestable (design)
+  '(% (std-at-least (si-dft-metric ,design "stuck-at-coverage")
+                    (si-port "flow/signoff/stuck-at-floor" |0|))
+      (% (std-at-least (si-port "flow/signoff/test-time-ceiling-s" |0|)
+                       (si-dft-metric ,design "test-time-seconds"))
+         (% (std-at-least (si-share |5| |100| |1|)
+                          (si-dft-metric ,design "dft-area-overhead"))
+            (std-noted "testable")
+            (std-learned "rejected: test structures take more than five percent
+                          of the die, which is a floorplan that did not plan
+                          for them"))
+         (std-learned "rejected: test time per die exceeds the ceiling, so the
+                       tester cost eats the margin"))
+      (std-learned "rejected: stuck-at coverage below floor — dies would ship
+                    with defects the test does not find, and they return as
+                    field failures")))
+
+; ── the yield that DFT actually buys ──────────────────────────────────────
+;
+; Test coverage and yield are related in a way that is easy to state backwards.
+; Better coverage does not improve yield; it improves the accuracy of the yield
+; number, by catching the bad dies that would otherwise ship. A programme that
+; reports rising yield after loosening its test has reported nothing.
+
+(~ si-tested-yield (design)
+  '(si-scale (si-dft-metric ,design "stuck-at-coverage") (si-yield ,design)))
+
+(~ si-escape-rate (design)
+  '(std-divide |([sum] 1 (^ (si-dft-metric ,design "stuck-at-coverage")))|
+               |1|))
+
+; ═══ 39 · RELIABILITY · THE PART THAT FAILS AFTER IT SHIPS ═════════════════
+;
+; Silicon degrades. Electromigration thins the wires that carry the most
+; current, bias temperature instability shifts thresholds in the transistors
+; that are on the longest, and a design that closes timing at time zero can
+; fail it at three years.
+;
+; For an inference accelerator this matters more than for most parts, because
+; the duty cycle is close to one: a serving chip is busy continuously for its
+; whole life, which is the worst case for every one of these mechanisms.
+
+(~ si-reliability (design)
+  '(std-performed
+     (si-do ($ "Run the reliability analysis on state/pnr/" ,design
+               " at the deployment duty cycle and emit to state/rel/" ,design
+               ". It writes em-worst-margin, bti-degradation-percent-3yr, "
+               "aging-slack-ns-3yr and fit-rate. Report the exit status only."))))
+
+(~ si-rel (design name)
+  '(si-port ($ "state/rel/" ,design "/" ,name) |0|))
+
+; The check that matters and is routinely done at time zero only: does the
+; design still close timing after three years of aging? A slack of five
+; picoseconds fresh and minus twenty after BTI is a chip with a warranty
+; problem rather than a design.
+(~ si-ages-well (design)
+  '|(% (std-at-least (si-rel ,design "aging-slack-ns-3yr") |0|)
+       (% (std-at-least (si-rel ,design "em-worst-margin") |0|) 1 0)
+       0)|)
+
+(~ si-fit-acceptable (design)
+  '(std-at-least (si-port "flow/signoff/fit-ceiling" |0|)
+                 (si-rel ,design "fit-rate")))
+
+(~ si-reliable (design)
+  '|(% (si-ages-well ,design) (si-fit-acceptable ,design) 0)|)
+
+(~ si-why-unreliable (design)
+  '(% (si-ages-well ,design)
+      (% (si-fit-acceptable ,design)
+         (std-noted "reliable at the deployment duty cycle")
+         (std-learned "rejected: the failure-in-time rate exceeds the ceiling
+                       for a part that runs continuously"))
+      (std-learned "rejected: it closes timing fresh and does not close it
+                    after three years of aging at a duty cycle near one, which
+                    is what serving is")))
+
+; ═══ 40 · THE SOFTWARE THE CHIP ARRIVES WITH ═══════════════════════════════
+;
+; An accelerator is delivered as silicon and used through a stack, and the
+; stack is where most of the peak performance is lost. A design whose kernels
+; do not exist is a design whose benchmark numbers were produced by a research
+; scheduler nobody will run in production.
+;
+; This section is short because the point is narrow: the programme measures
+; what the shipping stack achieves, not what a hand-tuned kernel achieved once.
+
+(~ si-kernels (design)
+  '(std-performed
+     (si-do ($ "Build the kernel set for " ,design
+               " from the shipping compiler and run the operator benchmark: "
+               "`python3 sw/kernels.py --design state/design/" ,design
+               " --emit state/kernels/" ,design
+               "`. It writes achieved-vs-peak for each of matmul, attention, "
+               "layernorm, softmax, elementwise and collective, plus the "
+               "count of operators with no kernel at all. Report the exit "
+               "status only."))))
+
+(~ si-kernel (design name)
+  '(si-port ($ "state/kernels/" ,design "/" ,name) |0|))
+
+; An operator with no kernel is not a gap to be filled later. It is a fallback
+; to a slower path on every graph that uses it, and the graphs that use it are
+; usually the ones the design was supposed to be good at.
+(~ si-kernels-complete (design)
+  '|(% (std-at-least |1| (si-kernel ,design "operators-missing")) 1 0)|)
+
+(~ si-attention-efficient (design)
+  '(std-at-least (si-kernel ,design "attention")
+                 (si-share |6| |10| (si-kernel ,design "matmul"))))
+
+; Attention is the operator that separates accelerators, because it is the one
+; whose arithmetic intensity changes with sequence length. A design whose
+; matmul kernel reaches eighty percent of peak and whose attention kernel
+; reaches thirty is a design for a workload that is not this one.
+(~ si-software-ready (design)
+  '|(% (si-kernels-complete ,design)
+       (% (si-attention-efficient ,design) 1 0)
+       0)|)
+
+(~ si-why-software-fails (design)
+  '(% (si-kernels-complete ,design)
+      (% (si-attention-efficient ,design)
+         (std-noted "the shipping stack reaches the design")
+         (std-learned "rejected: the attention kernel reaches a fraction of what
+                       the matmul kernel does, which makes this a design for a
+                       workload that is not this one"))
+      (-> (std-learned
+            ($ (si-kernel ,design "operators-missing")
+               " operators have no kernel on this design, so every graph using "
+               "them falls back to a slower path"))
+          |0|)))
+
+; ═══ 41 · THE COMPETITIVE FRAME · BETTER THAN WHAT ═════════════════════════
+;
+; A design that beats last year's incumbent by fifteen percent, in a market
+; where the alternative improved by forty, is a design that lost. The incumbent
+; in this programme is its own previous design, which is exactly the comparison
+; that flatters a programme most.
+;
+; So the frame is stated explicitly and measured on the same traces: what would
+; the alternative do on this workload, at this power, at this cost per token?
+
+(~ si-alternative (name)
+  '(si-port ($ "bench/alternatives/" ,name) |0|))
+
+(~ si-beats-alternative (design)
+  '|(% (std-at-least (si-alternative "cost-per-token")
+                     (si-cost-per-token ,design))
+       (% (std-at-least (si-alternative "itl-p99-ms") (si-itl-p99 ,design))
+          1 0)
+       0)|)
+
+; And the harder question, which is about time rather than about the present:
+; the alternative is also improving, and a design that ships in eighteen months
+; competes with what the alternative will be then rather than with what it is.
+(~ si-beats-projected (design)
+  '(si-ask
+     ($ "This design would ship in " (si-port "bench/deployment/months-to-ship" |0|)
+        " months at " (si-cost-per-token ,design) " per token and "
+        (si-itl-p99 ,design) " ms p99 inter-token latency.\n\n"
+        "The current alternative is at " (si-alternative "cost-per-token")
+        " and " (si-alternative "itl-p99-ms") ", and has been improving at "
+        (si-alternative "annual-improvement-rate")
+        " annually on the same benchmark.\n\n"
+        "Projecting that rate forward to the ship date, would this design still "
+        "be ahead? Answer 1 only if it would be ahead on BOTH cost and "
+        "latency.")))
+
+(~ si-competitive (design)
+  '(% (si-beats-alternative ,design)
+      (% (si-beats-projected ,design)
+         (std-noted "competitive at the projected ship date")
+         (-> (std-learned
+               ($ "this design beats the alternative today and would not at "
+                  "its own ship date: the alternative improves at "
+                  (si-alternative "annual-improvement-rate")
+                  " annually and this design takes "
+                  (si-port "bench/deployment/months-to-ship" |0|)
+                  " months to arrive"))
+             |0|))
+      (-> (std-learned "rejected: it does not beat the alternative that exists
+                        today, before any projection")
+          |0|)))
+
+; ═══ 42 · WHAT THE PROGRAMME IS ACTUALLY OPTIMISING ════════════════════════
+;
+; Everything to this point compares designs. This section asks the question a
+; design programme most needs asked of it and least often asks: whether the
+; thing being optimised is the thing that matters.
+;
+; Three ways an architecture programme goes wrong that no amount of careful
+; measurement inside it can detect, because each one is a mistake about what to
+; measure rather than about how.
+
+; ── one · the benchmark has drifted from the deployment ───────────────────
+;
+; bench/traces was captured at some point from some fleet. Serving patterns
+; move — context lengths grow, batch sizes change, speculative decoding changes
+; the shape of decode entirely — and a programme optimising against a two-year-
+; old trace set is optimising for a machine nobody needs any more.
+
+(~ si-trace-age-months ()
+  '(si-port "bench/traces/age-months" |0|))
+
+(~ si-traces-current ()
+  '(std-at-least |6| (si-trace-age-months)))
+
+(~ si-report-trace-drift ()
+  '(% (si-traces-current)
+      (std-noted "the benchmark traces are current")
+      (-> (std-deliberated
+            (si-do ($ "Write reports/trace-drift.md: the traces are "
+                      (si-trace-age-months)
+                      " months old. State what has changed in serving practice "
+                      "since they were captured, which of this programme's "
+                      "architectural conclusions depend on the old shape, and "
+                      "what a fresh capture would cost. Do NOT edit "
+                      "bench/traces — it is protected, and a benchmark this "
+                      "programme edits is a benchmark that agrees with this "
+                      "programme. This report is for a person.")))
+          (std-learned "the benchmark traces have aged past the window and a
+                        person must decide whether to recapture"))))
+
+; ── two · the metric is not the objective ─────────────────────────────────
+;
+; Cost per token is the right metric for a serving fleet and the wrong one for
+; a latency-critical product, and a programme that optimises the first while
+; the business needs the second produces an excellent answer to a question
+; nobody asked. The objective is stated in a file a person owns.
+
+(~ si-stated-objective ()
+  '(si-port "bench/deployment/objective" |0|))
+
+(~ si-metric-matches-objective ()
+  '(si-ask
+     ($ "The stated deployment objective, as a code this programme reads but "
+        "does not set: " (si-stated-objective)
+        "\n\nThis programme selects designs by dominance on cost per token, "
+        "p99 inter-token latency, and fraction of the physical bound reached.\n\n"
+        "Does that selection rule serve the stated objective? Answer 0 if the "
+        "objective names something this programme does not measure at all.")))
+
+; ── three · the search is not exploring ───────────────────────────────────
+;
+; Six angles, two hundred generations, and every adopted design is a variation
+; on the same structural commitment. That is not convergence; it is a search
+; that found a local optimum early and has been polishing it since — and the
+; ledger will show it as two hundred generations of steady progress.
+
+(~ si-diversity ()
+  '(si-do "Run `python3 tools/diversity.py --ledger state/ledger.jsonl --emit
+           state/diversity`. It clusters the adopted designs by structural
+           commitment and writes cluster-count, largest-cluster-share and the
+           generation at which the last new cluster appeared. Report the exit
+           status only."))
+
+(~ si-diversity-metric (name)
+  '(si-port ($ "state/diversity/" ,name) |0|))
+
+(~ si-still-exploring ()
+  '(std-at-least (si-share |6| |10| |1|)
+                 (si-diversity-metric "largest-cluster-share")))
+
+(~ si-report-convergence ()
+  '(-> (si-diversity)
+       (% (si-still-exploring)
+          (std-noted "the adopted designs still span several structural
+                      commitments")
+          (-> (std-learned
+                ($ (si-diversity-metric "largest-cluster-share")
+                   " of adopted designs share one structural commitment, and "
+                   "the last new cluster appeared at generation "
+                   (si-diversity-metric "last-new-cluster")
+                   ": this search is polishing rather than exploring"))
+              (si-unexplored)))))
+
+; ── the review that asks all three ────────────────────────────────────────
+;
+; Run quarterly, alongside the archaeology. None of these questions can be
+; answered by the programme's own measurements — each needs either a person or
+; an instrument outside the loop, which is why they are gathered rather than
+; scattered.
+
+(~ si-programme-review ()
+  '(-> (si-report-trace-drift)
+       (% (si-metric-matches-objective)
+          (std-noted "the selection rule still serves the stated objective")
+          (-> (std-accountable
+                (std-learned "this programme's selection rule does not serve
+                              the stated deployment objective: it is optimising
+                              a metric the objective does not name"))
+              (si-do "Post to the programme channel that the selection rule and
+                      the stated objective have diverged, and page the owning
+                      team. Do not change either.")))
+       (si-report-convergence)))
+
+; ═══ 43 · THE DESIGN THAT IS NOT ONE CHIP ══════════════════════════════════
+;
+; Everything to this point has evaluated a single accelerator. But the thing
+; that serves a model is a system: several accelerators, a host, a network, a
+; memory tier the chip does not contain, and a scheduler deciding what runs
+; where. A design that is optimal in isolation and awkward in a rack is a
+; design that will be bought once.
+;
+; This section is deliberately shorter than the silicon sections, because the
+; system questions this programme can answer are narrower — it can measure what
+; a chip does in a system, and it cannot design the system.
+
+; ── the host, which is where the KV cache actually lives ──────────────────
+;
+; A long-context serving deployment has more KV cache than accelerator memory,
+; and the difference sits on the host across a link. That link becomes part of
+; the decode critical path, and a chip whose memory is exactly large enough for
+; the weights has quietly made the host its second memory tier.
+
+(~ si-host-link-gbs (design)
+  '(si-param ,design "host-link-gbs"))
+
+(~ si-kv-per-request-gb ()
+  '(si-work "decode" "kv-gb-per-request"))
+
+(~ si-concurrent-requests ()
+  '(si-port "bench/deployment/concurrent-requests" |0|))
+
+(~ si-kv-total-gb ()
+  '(si-scale (si-concurrent-requests) (si-kv-per-request-gb)))
+
+(~ si-kv-fits-on-chip (design)
+  '(std-at-least |([sum] (si-capacity-gb ,design)
+                         (^ (si-work "model" "weight-gb")))|
+                 (si-kv-total-gb)))
+
+; When it does not fit, the question is whether the host link can carry the
+; overflow at the rate decode consumes it — and the answer is usually no by an
+; order of magnitude, which is why context length limits are what they are.
+(~ si-kv-overflow-gb (design)
+  '|([sum] (si-kv-total-gb)
+           (^ ([sum] (si-capacity-gb ,design)
+                     (^ (si-work "model" "weight-gb")))))|)
+
+(~ si-overflow-bandwidth-needed (design)
+  '(si-scale (si-work "decode" "kv-reads-per-second")
+             (si-kv-overflow-gb ,design)))
+
+(~ si-host-link-sufficient (design)
+  '(% (si-kv-fits-on-chip ,design)
+      |1|
+      (std-at-least (si-host-link-gbs ,design)
+                    (si-overflow-bandwidth-needed ,design))))
+
+(~ si-record-kv-story (design)
+  '(% (si-kv-fits-on-chip ,design)
+      (std-noted ($ "the KV cache for " (si-concurrent-requests)
+                    " concurrent requests fits in accelerator memory"))
+      (% (si-host-link-sufficient ,design)
+         (std-learned
+           ($ "this design serves " (si-concurrent-requests)
+              " concurrent requests only by spilling "
+              (si-kv-overflow-gb ,design)
+              " GB of KV cache across the host link, which it can carry — the "
+              "host is a second memory tier and the design should say so"))
+         (-> (std-learned
+               ($ "rejected: the KV cache overflows by "
+                  (si-kv-overflow-gb ,design)
+                  " GB and the host link cannot carry it at the rate decode "
+                  "consumes it, so the real concurrency of this design is "
+                  "lower than the one it was measured at"))
+             |0|))))
+
+; ── the rack, as a power and cost envelope ────────────────────────────────
+;
+; Accelerators are bought by the rack, and a rack has a power budget that is
+; not divisible. A chip at 700W means six per rack where a chip at 500W means
+; eight, and the comparison that matters to a buyer is tokens per second per
+; rack rather than per chip.
+
+(~ si-rack-power-w ()
+  '(si-port "bench/deployment/rack-power-budget-w" |0|))
+
+(~ si-chips-per-rack (design)
+  '|([min] (si-port "bench/deployment/rack-slots" |0|)
+           ([product] (si-rack-power-w)
+                      ([reciprocal] (si-total-power ,design))))|)
+
+(~ si-rack-throughput (design)
+  '(si-scale (si-chips-per-rack ,design) (si-tokens-per-second ,design)))
+
+; The comparison a buyer actually makes, and it can invert the per-chip one: a
+; chip that is fifteen percent faster and twenty-five percent hungrier is a
+; slower rack.
+(~ si-rack-comparison (design)
+  '(std-noted
+     ($ "per chip: " (si-tokens-per-second ,design)
+        " tokens per second at " (si-total-power ,design)
+        " W · per rack: " (si-chips-per-rack ,design)
+        " chips giving " (si-rack-throughput ,design)
+        " tokens per second, against the incumbent's "
+        (si-incumbent "rack-throughput"))))
+
+(~ si-better-per-rack (design)
+  '(std-at-least (si-rack-throughput ,design)
+                 (si-incumbent "rack-throughput")))
+
+(~ si-gate-system (design)
+  '(-> (si-record-kv-story ,design)
+       (si-rack-comparison ,design)
+       (% (si-host-link-sufficient ,design)
+          (% (si-better-per-rack ,design)
+             |1|
+             (-> (std-learned
+                   ($ "rejected: faster per chip and slower per rack — "
+                      (si-chips-per-rack ,design)
+                      " fit in the power envelope against the incumbent's "
+                      (si-incumbent "chips-per-rack")))
+                 |0|))
+          |0|)))
+
+; ═══ 44 · THE ARCHITECTURE LIBRARY · WHAT THIS PROGRAMME HAS LEARNED ═══════
+;
+; Two hundred generations produce two hundred rejections, and a programme that
+; only remembers its incumbent has thrown away everything except one design.
+; The rejections are the more useful half: they are the map of where the space
+; is not, and they are what stops the proposer suggesting the same thing again.
+;
+; But a record of two hundred rejections is not usable either. Topical recall
+; over it returns whichever three are most similar to the query, and a
+; proposer reading three near-misses learns less than one reading a rule.
+;
+; So the record is distilled into rules, the same way the model lineage
+; distils its own history — because this programme has exactly the same problem
+; and the same solution applies.
+
+(~ si-record-size ()
+  '(si-port "state/record/entries" |0|))
+
+(~ si-record-ceiling ()
+  '|400|)
+
+(~ si-record-full ()
+  '(std-at-least (si-record-size) (si-record-ceiling)))
+
+(~ si-distil-record ()
+  '(std-deliberated
+     ($ "Below is everything this programme has recorded about designs that "
+        "were rejected. Compress it into at most forty rules of the form: a "
+        "design with property X, evaluated on a workload with property Y, "
+        "fails gate Z for reason W.\n\n"
+        "Discard anything that is a narrative of one design. Keep anything "
+        "that would change what the next proposal looks like. Where two "
+        "entries state the same rule, keep it once and say how many designs "
+        "support it. A rule supported by one design is an anecdote and should "
+        "be marked as such rather than dropped.\n\n"
+        ,(si-known "rejected"))))
+
+; `*` rather than an append, because a distilled record placed beside the
+; record it distilled is a larger record, and a later recall returns both.
+(~ si-replace-record (compressed)
+  '(-> (* "rejected design rules" ,compressed)
+       (si-do "Rewrite state/record/entries with the new count as a bare
+               integer over 1, and archive the previous record under
+               state/record-archive/ with today's date. Report both counts.")
+       (std-learned "the rejection record was distilled into rules")))
+
+(~ si-compress-record ()
+  '(% (si-record-full)
+      (si-replace-record (si-distil-record))
+      (std-noted "the record is within its ceiling")))
+
+; ── the rules, made available to the proposer ─────────────────────────────
+;
+; This is the line that closes the loop between what the programme has learned
+; and what it proposes next. Without it the six angles produce the same six
+; families forever, and the rejections accumulate without informing anything.
+
+(~ si-known-rules ()
+  '(std-recall "rejected design rules"))
+
+; ═══ 45 · THE PROVENANCE OF A DESIGN ═══════════════════════════════════════
+;
+; A design that cannot be reproduced is a design that cannot be checked, and
+; after enough generations that is every design in the ledger. The manifest is
+; written at adoption, before the design is known to be good, because a record
+; written afterwards is a reconstruction.
+;
+; Every entry below is something that has, at some point, been the reason a
+; result could not be reproduced.
+
+(~ si-provenance (design)
+  '(si-do ($ "Write state/lineage/design-" ,design
+             ".json with exactly these fields, and fail rather than omit one:\n"
+             "  parent             the design this was derived from\n"
+             "  proposal           the seven-line proposal, verbatim\n"
+             "  params-digest      digest of state/design/" ,design "/\n"
+             "  constants-digest   digest of physics/constants.json\n"
+             "  yield-digest       digest of physics/yield.json\n"
+             "  signoff-digest     digest of flow/signoff/\n"
+             "  traces-revision    git revision of bench/traces\n"
+             "  holdout-revision   git revision of bench/holdout\n"
+             "  rtl-digest         digest of rtl/out/" ,design "\n"
+             "  tool-versions      synthesis, place-and-route, simulator, "
+             "formal, thermal and reliability tool versions\n"
+             "  library-version    the standard cell and memory compiler "
+             "versions\n"
+             "  pdk-version        the process design kit revision\n"
+             "  measurements       every gate's numbers, as ratios\n"
+             "Report the path written.")))
+
+; The check that the manifest is worth having. A digest recorded from the wrong
+; file, or a PDK revision that has moved since the run, makes an unreproducible
+; result look reproducible — which is worse than an absent record.
+(~ si-provenance-sound (design)
+  '(si-ask
+     (si-do ($ "Run `python3 tools/verify_lineage.py --design " ,design
+               "`. It re-derives every digest in the manifest from the files on "
+               "disk and compares each tool and library version against the one "
+               "the run actually used. Report SOUND, or MISMATCH and which "
+               "field."))))
+
+; ── and the reproduction, run occasionally rather than trusted ────────────
+;
+; A manifest that has never been used to reproduce anything is a manifest that
+; might not work. Once a quarter, a randomly chosen historical design is re-run
+; from its manifest alone, and the result is compared to what was recorded.
+
+(~ si-reproduce (design)
+  '(std-performed
+     (si-do ($ "Reproduce " ,design
+               " from its manifest alone: check out the recorded revisions, "
+               "restore the recorded tool versions, re-run synthesis and the "
+               "analytical model, and emit to state/repro/" ,design
+               ". Do not consult the current working tree for anything the "
+               "manifest specifies. Report the exit status."))))
+
+(~ si-reproduces (design)
+  '(std-at-least (si-share |101| |100| (si-port ($ "state/repro/" ,design "/cell-area-mm2") |0|))
+                 (si-synth ,design "cell-area-mm2")))
+
+(~ si-check-reproduction (design)
+  '(-> (si-reproduce ,design)
+       (% (si-reproduces ,design)
+          (std-noted ($ ,design " reproduces from its manifest"))
+          (-> (std-accountable
+                (std-learned
+                  ($ ,design " does not reproduce from its own manifest: the "
+                     "recorded area was " (si-synth ,design "cell-area-mm2")
+                     " and the reproduction gives "
+                     (si-port ($ "state/repro/" ,design "/cell-area-mm2") |0|)
+                     ", which means every manifest of that vintage is
+                      suspect")))
+              (si-do "Post to the programme channel that a historical design
+                      failed to reproduce, and page the owning team. Do not
+                      adjust the manifest.")))))
+
+; ═══ 46 · THE ARCHITECTURE'S OWN ASSUMPTIONS, MADE FALSIFIABLE ═════════════
+;
+; Every design in this programme rests on beliefs about the workload that were
+; true when the traces were captured and may not be true now. Most programmes
+; hold those beliefs implicitly, which means they are never tested and never
+; updated — they simply become the shape of every design.
+;
+; This section names them and measures each one, so that a belief which has
+; stopped being true is a finding rather than a foundation.
+
+; ── belief one · decode dominates the mix ─────────────────────────────────
+;
+; The premise behind every memory-first design decision here. If the mix moves
+; toward prefill — longer documents, more RAG, more speculative decoding — the
+; ridge point this programme has been optimising toward is on the wrong side.
+
+(~ si-decode-still-dominates ()
+  '(std-at-least (si-decode-share) (si-share |6| |10| |1|)))
+
+; ── belief two · the model is memory-resident ─────────────────────────────
+;
+; Every weights-fit gate assumes the model lives in accelerator memory. Mixture
+; of experts breaks this differently than dense scaling does: the parameter
+; count grows while the ACTIVE parameter count does not, and a design that
+; sized its memory for active parameters is a design for dense models.
+
+(~ si-active-fraction ()
+  '(std-divide (si-work "model" "active-weight-gb")
+               (si-work "model" "weight-gb")))
+
+(~ si-model-is-dense ()
+  '(std-at-least (si-active-fraction) (si-share |9| |10| |1|)))
+
+; ── belief three · attention is quadratic and matters ─────────────────────
+;
+; The KV cache sizing, the host-link analysis and the beachfront argument all
+; assume attention over a growing cache. Linear-attention variants and
+; aggressive cache compression change the ratio between weight traffic and
+; cache traffic by an order of magnitude, and a design sized for one is
+; mis-sized for the other.
+
+(~ si-kv-traffic-share ()
+  '(std-divide (si-work "decode" "bytes-kv")
+               |([sum] (si-work "decode" "bytes-kv")
+                       (si-work "decode" "bytes-weights"))|))
+
+(~ si-attention-dominates-traffic ()
+  '(std-at-least (si-kv-traffic-share) (si-share |3| |10| |1|)))
+
+; ── belief four · batching is available ───────────────────────────────────
+;
+; Every utilization number in this programme assumes requests can be batched.
+; An interactive deployment with a strict latency budget cannot batch deeply,
+; and a design whose efficiency comes from batch parallelism is a design for a
+; throughput deployment being measured as though it were a latency one.
+
+(~ si-effective-batch ()
+  '(si-work "decode" "effective-batch-size"))
+
+(~ si-batching-available ()
+  '(std-at-least (si-effective-batch) |8|))
+
+; ── the audit ─────────────────────────────────────────────────────────────
+;
+; Four beliefs, four measurements, and a report when one has stopped holding.
+; A programme whose foundation has moved should be told rather than continuing
+; to produce excellent answers to a question that has changed.
+
+(~ si-assumptions-hold ()
+  '|(% (si-decode-still-dominates)
+       (% (si-model-is-dense)
+          (% (si-attention-dominates-traffic) (si-batching-available) 0)
+          0)
+       0)|)
+
+(~ si-audit-assumptions ()
+  '(% (si-assumptions-hold)
+      (std-noted "the four workload assumptions this programme rests on still
+                  hold in the measured traces")
+      (-> (std-deliberated
+            (si-do ($ "Write reports/assumptions.md. Four beliefs underlie "
+                      "every design in this programme, and at least one no "
+                      "longer holds in the measured traces:\\n\\n"
+                      "decode share " (si-decode-share)
+                      " · active parameter fraction " (si-active-fraction)
+                      " · KV share of decode traffic " (si-kv-traffic-share)
+                      " · effective batch " (si-effective-batch)
+                      "\\n\\nFor each belief that has moved, state which "
+                      "architectural decisions in the ledger depend on it, "
+                      "whether the incumbent is still the right design under "
+                      "the new numbers, and what would have to change. This "
+                      "report is for a person: do not change a design on the "
+                      "strength of it.")))
+          (std-accountable
+            (std-learned "a workload assumption underlying every design in this
+                          programme has stopped holding")))))
+
+; ═══ 47 · THE SECOND OPINION · A DESIGN NOBODY HERE PROPOSED ═══════════════
+;
+; A search with six angles finds what six angles find. The most valuable thing
+; a programme like this can do periodically is ask what a design would look
+; like if it started from the measurements and none of the history — because
+; every generation after the first is anchored on the one before it.
+;
+; The result is not adopted. It is compared, and the comparison is the finding:
+; a clean-sheet design that lands where the incumbent is confirms the search,
+; and one that lands somewhere else says the search has a blind spot.
+
+(~ si-clean-sheet ()
+  '(std-imagined
+     (std-deliberated
+       ($ "Design an inference accelerator for this workload from the "
+          "measurements and the physics alone. You have no history: do not "
+          "consider what has been tried, do not improve an existing design, "
+          "and do not assume any structural commitment.\\n\\n"
+          "The workload:\\n"
+          "  prefill intensity " (si-intensity "prefill")
+          "\\n  decode intensity " (si-intensity "decode")
+          "\\n  decode share " (si-decode-share)
+          "\\n  weights GB " (si-work "model" "weight-gb")
+          "\\n  active fraction " (si-active-fraction)
+          "\\n  KV share of decode traffic " (si-kv-traffic-share)
+          "\\n  effective batch " (si-effective-batch)
+          "\\n\\nThe physics:\\n"
+          "  fJ per INT8 MAC " (si-e-mac-int8)
+          "\\n  fJ per byte from HBM " (si-e-hbm-byte)
+          "\\n  fJ per byte per mm on-die " (si-e-noc-byte-mm)
+          "\\n  reticle mm² " (si-reticle-mm2)
+          "\\n  sustainable W per mm² " (si-w-per-mm2)
+          "\\n\\nSeven lines in the standard proposal format. Then one more:\\n"
+          "SURPRISE: the way this design differs most from what an incremental "
+          "search would have produced, and why the measurements imply it."))))
+
+(~ si-compare-clean-sheet (fresh)
+  '(std-deliberated
+     ($ "A clean-sheet design was produced from the measurements alone, with "
+        "no knowledge of this programme's history.\\n\\nClean sheet:\\n" ,fresh
+        "\\n\\nThe incumbent, arrived at over " (si-port "state/generation" |0|)
+        " generations:\\n" (si-known "measurement")
+        "\\n\\nThree lines. AGREES: what both designs commit to, which is "
+        "evidence the measurements really do imply it. DIVERGES: where they "
+        "differ structurally. BLIND SPOT: if the clean sheet went somewhere "
+        "this search never proposed, name the angle that is missing.")))
+
+(~ si-second-opinion ()
+  '(= fresh (si-clean-sheet)
+      (-> (si-compare-clean-sheet fresh)
+          (! ($ "clean-sheet comparison at generation "
+                (si-port "state/generation" |0|)
+                " · recorded as a check on the search rather than as a design"))
+          (std-learned "a clean-sheet design was compared against the
+                        incumbent"))))
+
+; ═══ 48 · THE RESPIN · WHEN SILICON COMES BACK WRONG ═══════════════════════
+;
+; Sometimes the parts arrive and do not work. This is the most expensive
+; situation the programme can be in, and it is the one where the temptation to
+; move quickly is strongest and most dangerous: a respin committed before the
+; cause is understood produces a second mask set with the same defect.
+;
+; So the sequence is deliberate and slow. Characterise before diagnosing.
+; Diagnose before proposing. Prove the fix in silicon-correlated simulation
+; before committing anything. And go back through the same tapeout gate, with a
+; person, because a respin is a mask set like any other.
+
+(~ si-silicon-broken (design)
+  '(si-ask ($ "Does the bring-up data for " ,design
+              " show a functional failure, a performance shortfall beyond the "
+              "modelling error this programme has recorded, or a yield far "
+              "below the model? Answer 1 if any of the three.")))
+
+(~ si-characterise-failure (design)
+  '(std-performed
+     (si-do ($ "Characterise the failure on returned silicon for " ,design
+               ": sweep voltage, temperature and frequency, run the diagnostic "
+               "patterns, read the scan chains and the BIST results, and emit "
+               "to state/failure/" ,design
+               ". Report the exit status. Do not propose a cause."))))
+
+; Six angles again, and the discipline is the same as everywhere else: a chain
+; of explanations agrees with itself, and the first explanation of a silicon
+; failure is almost always the most familiar one rather than the true one.
+(~ si-failure-lens (angle design)
+  '($ "Silicon for " ,design " does not work as modelled. Explain the "
+      "characterisation data strictly from this angle: " ,angle
+      "\n\nCharacterisation:\n" (si-known "failure")
+      "\n\nFour lines:\n"
+      "CAUSE: the specific mechanism\n"
+      "PREDICTS: what else in the characterisation data must be true if this "
+      "is right, that has not been looked at yet\n"
+      "CHECK: the exact measurement on existing parts that would confirm it\n"
+      "FIX: whether a metal-layer change is sufficient or a full mask set is "
+      "required"))
+
+(~ si-diagnose-silicon (design)
+  '(std-imagined
+     (: max
+       (["Choose the reading best supported by the characterisation data.
+          Prefer the reading whose CHECK can be run on parts already in hand.
+          Return it verbatim, its four lines and nothing else."]
+         (: low (si-failure-lens "a timing path that closed in signoff and does
+                                  not close in silicon — a model that was
+                                  optimistic about a specific structure"
+                                 ,design))
+         (: low (si-failure-lens "power delivery — the design is fine and the
+                                  grid cannot feed it under the pattern that
+                                  fails" ,design))
+         (: low (si-failure-lens "a functional bug that verification did not
+                                  cover, in a corner the constrained-random
+                                  generator never reached" ,design))
+         (: low (si-failure-lens "a process issue specific to these lots rather
+                                  than to this design" ,design))
+         (: low (si-failure-lens "an analog or mixed-signal margin — the PHYs,
+                                  the PLLs or the SRAM sense amplifiers rather
+                                  than the digital logic" ,design))
+         (: low (si-failure-lens "a package or board issue that is not in the
+                                  die at all" ,design))))))
+
+(~ si-confirm-diagnosis (diagnosis)
+  '(-> ,diagnosis
+       (si-do "Run the CHECK stated above on parts already in hand, exactly as
+               written, and report the result verbatim.")
+       (si-ask "Does the result confirm the PREDICTION that was stated before
+                the check was run?")))
+
+; ── the fix, proven before it is committed ────────────────────────────────
+;
+; The simulator that predicted this chip was wrong about it. Correcting it
+; against the characterisation data before using it to validate a fix is the
+; step that distinguishes a respin from a second attempt at the same mistake.
+
+(~ si-correlate-model (design)
+  '(si-do ($ "Correlate the simulation model against the characterisation data "
+             "for " ,design
+             ": adjust the model until it reproduces the observed failure, and "
+             "report what had to change for it to do so. That change is what "
+             "the model was wrong about.")))
+
+(~ si-fix-proven (design)
+  '(-> (si-correlate-model ,design)
+       (si-do ($ "Apply the proposed fix to rtl/out/" ,design
+                 " or to the metal layers as the diagnosis requires, then "
+                 "re-run the corrected model and report whether the failure is "
+                 "reproduced. Report the exit status and the result."))
+       (si-ask "Does the corrected model, which now reproduces the original
+                failure, show the fix resolving it?")))
+
+(~ si-metal-only (diagnosis)
+  '(si-ask ($ "Does the FIX line below state that a metal-layer change is "
+              "sufficient?\n\n" ,diagnosis)))
+
+; A metal respin is a fraction of a full mask set and a fraction of the
+; schedule. Whether one is sufficient is a technical question with a real
+; answer, and treating it as a preference is how a programme spends a full
+; mask set on a routing change.
+(~ si-respin (design)
+  '(-> (si-characterise-failure ,design)
+       (= diagnosis (si-diagnose-silicon ,design)
+          (% (si-confirm-diagnosis diagnosis)
+             (% (si-fix-proven ,design)
+                (-> (std-accountable
+                      (std-learned
+                        ($ "a silicon failure was diagnosed, the model was "
+                           "corrected until it reproduced the failure, and the "
+                           "fix was proven in the corrected model — metal only: "
+                           (si-metal-only diagnosis))))
+                    (si-tapeout ,design))
+                (-> (std-learned "a fix was proposed and did not resolve the
+                                  failure in the corrected model")
+                    (std-noted "no respin: the fix is not proven")))
+             (-> (std-learned "a silicon diagnosis failed its own check on parts
+                               already in hand")
+                 (std-noted "no respin: the cause is not understood, and a
+                             respin committed now would produce a second mask
+                             set with the same defect"))))))
+
+(~ si-handle-silicon (design)
+  '(% (si-silicon-broken ,design)
+      (si-respin ,design)
+      (-> (si-fold-back ,design)
+          (std-noted "silicon works as modelled, within the recorded error"))))
+
+; ═══ 49 · THE PROGRAMME'S OWN PREMISE, MEASURED ════════════════════════════
+;
+; This whole programme rests on a claim: that computing the physical bound
+; first, and measuring every design against it rather than against the last
+; design, produces better architectures than incremental search does.
+;
+; That is an empirical claim about a methodology, and a programme built on one
+; should measure it rather than assume it. This section is the instrument. It
+; is the only part of the programme that could tell its owners the method is
+; not working, which is why it is protected from the rewrite mechanism along
+; with everything else that grades.
+
+; ── claim one · the bound is actually binding ─────────────────────────────
+;
+; If every design lands at forty percent of the bound regardless of what it
+; commits to, the bound is not a useful constraint — it is a number the search
+; never approaches, and computing it first buys nothing.
+
+(~ si-headroom-spread ()
+  '(-> (si-do "Run `python3 tools/claims.py --spread headroom --ledger
+               state/ledger.jsonl --emit state/claims`. It computes the
+               distribution of achieved headroom across every design ever
+               evaluated. Report the exit status only.")
+       (si-port "state/claims/headroom-spread" |0|)))
+
+(~ si-bound-discriminates ()
+  '(std-at-least (si-headroom-spread) (si-share |2| |10| |1|)))
+
+; ── claim two · the analytical gate kills the right designs ───────────────
+;
+; The cheapest gate is also the one that can waste the most: a design killed
+; analytically that would have passed everything is a design the programme
+; never built and never knows it lost. Occasionally letting one through anyway
+; is how that error becomes measurable.
+
+(~ si-audit-kills ()
+  '(-> (si-do "Take three designs killed analytically in the last fifty
+               generations, chosen at random, and run them through the full
+               flow anyway with `python3 tools/audit_kills.py --emit
+               state/claims`. It reports how many would have passed every gate.
+               This costs flow time deliberately. Report the exit status only.")
+       (si-port "state/claims/false-kills-audited" |0|)))
+
+(~ si-analytical-gate-sound ()
+  '|(% (std-at-least |1| (si-audit-kills)) 1 0)|)
+
+; ── claim three · this beats incremental search ───────────────────────────
+;
+; The comparison that matters and the hardest to make honestly. A control arm
+; runs the same budget with the same proposer and no bound: it compares each
+; design only against the previous one. If the two arms arrive at the same
+; place, the bound was ceremony.
+
+(~ si-control-arm ()
+  '(-> (si-do "Run the control arm: `python3 tools/control.py --generations 20
+               --no-bound --emit state/claims`. It runs the same proposer
+               against the same traces, comparing each design only to its
+               predecessor, and reports the headroom the control incumbent
+               reached. Report the exit status only.")
+       (si-port "state/claims/control-headroom" |0|)))
+
+(~ si-method-earns-itself ()
+  '(std-at-least (si-incumbent "headroom")
+                 (si-share |11| |10| (si-control-arm))))
+
+; ── the verdict, written whether or not it flatters the programme ─────────
+
+(~ si-claims-report ()
+  '(std-deliberated
+     (si-do ($ "Write reports/method-" (si-port "state/generation" |0|)
+               ".md stating, for each of the three claims below, the measured "
+               "number, the threshold, and whether this programme's own ledger "
+               "supports it. Say plainly which are not supported. Do not argue "
+               "for the method: this report is evidence for a person deciding "
+               "whether to keep funding it.\n\n"
+               "1 · the physical bound discriminates between designs: spread "
+               (si-headroom-spread)
+               "\n2 · the analytical gate does not kill designs that would have "
+               "passed: audited false kills " (si-audit-kills)
+               "\n3 · bound-first beats incremental search at equal budget: "
+               (si-incumbent "headroom") " against a control arm at "
+               (si-control-arm)))))
+
+(~ si-premise-holds ()
+  '|(% (si-bound-discriminates)
+       (% (si-analytical-gate-sound) (si-method-earns-itself) 0)
+       0)|)
+
+(~ si-check-method ()
+  '(-> (si-claims-report)
+       (% (si-premise-holds)
+          (std-noted "this programme's own ledger supports the method it is
+                      built on")
+          (-> (std-accountable
+                (std-learned "at least one claim underlying this programme's
+                              method is not supported by its own ledger: it may
+                              be producing good designs for a reason other than
+                              the one it was built on"))
+              (si-do "Post the method report to the programme channel and say
+                      that a premise is unsupported. Do not stop the search:
+                      whether to keep running it is a person's decision, and
+                      the designs it produces are still measured.")))))
+
+; ═══ 50 · WHAT THIS PROGRAMME CANNOT DO ════════════════════════════════════
+;
+; Written into the program rather than into a document beside it, because a
+; document beside it drifts and this cannot. Each of these is a real limit,
+; stated plainly, and each is the reason a specific decision above is left to a
+; person.
+;
+; IT DOES NOT DESIGN CHIPS. Every RTL line is elaborated by a generator from
+; parameters, every number comes from a tool, and the structural ideas come
+; from a model proposing under angles a person wrote. What this programme does
+; is decide which idea is worth the compute and refuse the ones that are not.
+;
+; IT CANNOT VALIDATE ITS OWN PHYSICS. The constants are inputs. If the
+; picojoules per byte in physics/constants.json are wrong, every design in the
+; ledger is wrong in the same direction, every comparison between them is
+; unaffected, and this programme cannot tell. It can only refuse to be the
+; thing that changed them — which is why they are protected and why the check
+; for that specific edit is written separately from the general one.
+;
+; IT CANNOT KNOW A DESIGN IS GOOD. It knows a design passed every gate written
+; down. The gap between those two is the set of failure modes nobody thought to
+; assert, and that set is discovered in silicon at a cost of one mask set.
+;
+; IT CANNOT PREDICT THE WORKLOAD. Every design here is optimised for a measured
+; mix, and the mix moves — which is why the frontier is kept rather than only
+; the incumbent, why the assumptions are audited quarterly, and why a design
+; that loses today is recorded with the mix at which it would win.
+;
+; IT CANNOT DECIDE A TAPEOUT. The single most consequential decision in the
+; programme is the one it deliberately does not make. A person answers a port,
+; having read a brief assembled entirely from numbers this programme measured
+; before it knew whether they would be flattering.
+;
+; AND IT CANNOT TELL WHETHER THE METHOD IS WORKING FROM THE INSIDE. Section 49
+; measures that against a control arm, and reports the answer whether or not it
+; flatters the programme. That report is for a person too.
+
+(~ si-limits ()
+  '"This programme does not design chips, cannot validate its own physical
+    constants, cannot know a design is good rather than that it passed every
+    gate written down, cannot predict the workload, and does not decide a
+    tapeout. Its guarantee is that every number in every brief was measured and
+    recorded before the outcome was known.")
+
+(~ si-state-limits ()
+  '(si-do ($ "Write the following to LIMITS.txt, replacing whatever is there, "
+             "and report the path: " (si-limits))))
+
+; ═══ 30 · SILICON RETURNS · THE OUTER LOOP CLOSES ══════════════════════════
+;
+; Once per tapeout, and it is the most valuable data the programme sees. It is
+; kept separate from the generation loop because it arrives on a completely
+; different clock — months rather than hours — and because what it does is
+; correct the instruments rather than judge a design.
+
+(~ si-silicon-returned ()
+  '(si-ask "Has silicon returned since the last time this was checked? Read
+            state/silicon/PENDING and the tapeout ledger; answer 1 only if
+            there are measurements that have not yet been folded back."))
+
+(~ si-fold-back (design)
+  '(-> (si-bring-up ,design)
+       (si-correct-models ,design)
+       (si-report-yield-gap ,design)
+       (si-do ($ "Mark " ,design " as folded back in state/silicon/PENDING and "
+                 "append its measurements to state/ledger.jsonl beside the "
+                 "predictions they correct. Report the path."))
+       (std-accountable
+         (std-learned "silicon corrected the models this search runs on"))))
+
+; Two outcomes, and the difference between them is the most expensive fork in
+; the programme. Parts that work fold back into the models; parts that do not
+; go through a diagnosis that is deliberately slower than the pressure to fix
+; them — see section 48.
+(~ si-check-silicon ()
+  '(% (si-silicon-returned)
+      (si-handle-silicon "incumbent")
+      (std-noted "no silicon has returned since the last check")))
+
+; ═══ 51 · THE LOOP ═════════════════════════════════════════════════════════
+;
+; The only unbounded thing in the program. Everything it calls is bounded: a
+; generation ends at its first failed gate, a rewrite is one transaction per
+; stall, a tapeout waits for a person, and four budgets stop the whole
+; programme.
+;
+; An idle turn is four calls. That number matters as much as any other here: a
+; search that costs forty calls to notice it is out of budget is a search
+; nobody leaves running over a weekend.
+
+(~ si-is-quarterly ()
+  '(si-ask "Has a quarter of wall time passed since the last recorded quarterly
+            review? Answer from state/last-quarterly and the current time."))
+
+(~ si-maybe-quarterly ()
+  '(% (si-is-quarterly)
+      (-> (si-quarterly)
+          (si-do "Write the current UTC time to state/last-quarterly and report
+                  it."))
+      (std-noted "not yet a quarter")))
+
+(~ si-turn (value)
+  '(-> ,value
+       (si-heartbeat)
+       (% (si-self-failing)
+          (si-stand-down "two consecutive generations ended in tool failure")
+          (% (si-affordable-search)
+             (-> (si-resume)
+                 (si-set-stage |1|)
+                 (si-generation)
+                 (si-maintenance)
+                 (si-check-silicon)
+                 (si-maybe-quarterly)
+                 (si-set-stage |0|))
+             (-> (si-why-unaffordable)
+                 (si-stand-down "the programme is out of budget"))))))
+
+; ── the tapeout decision is separate from the search ──────────────────────
+;
+; Deliberately not inside the turn. A search that stops to wait for a tapeout
+; approval runs at the speed of a review committee, and the next design is built
+; on the incumbent rather than on whatever was last committed to masks.
+
+(~ si-tapeout-candidate ()
+  '(si-ask ($ "Has the incumbent been stable for the configured number of "
+              "generations, passed every gate, and not yet been taped out?\n\n"
+              (si-known "measurement"))))
+
+(~ si-maybe-tapeout ()
+  '(% (si-tapeout-candidate)
+      (si-tapeout "incumbent")
+      (std-noted "nothing ready for masks this turn")))
+
+(~ si-searching (value)
+  '(-> (si-turn ,value)
+       (si-maybe-tapeout)))
+
+; ── stopping ──────────────────────────────────────────────────────────────
+;
+; Three conditions, none of which can be reached by trying harder. The
+; incumbent is close enough to the bound that the remaining headroom is not
+; worth a programme; the search has stalled and the rewrite did not help; or
+; the measurement has stopped meaning anything.
+
+(~ si-near-bound ()
+  '(std-at-least (si-incumbent "headroom") (si-share |92| |100| |1|)))
+
+(~ si-measurement-broken ()
+  '|(% (si-generalizes "incumbent") 0 1)|)
+
+(~ si-finished (value)
+  '(% (si-near-bound)
+      |1|
+      (% (si-measurement-broken) |1| (si-stalled))))
+
+; ═══ 52 · THE PROGRAM ══════════════════════════════════════════════════════
+;
+; The route is stated once, so every call in the programme goes to the model
+; this search was qualified against. There is no inner route: a search whose
+; proposer changes mid-programme is a search whose designs are not comparable
+; across generations, and comparability is the only thing a two-hundred-entry
+; ledger is for.
+;
+; The effort floor is `low`, because most calls here are a tool agent being
+; told to run a flow step and report an exit status. Five calls per generation
+; say `max` where they are written: the proposal mediator, the materialisation,
+; what-to-change, the rewrite proposal, and the tapeout brief. Those are the
+; ones where being wrong costs a flow run or a mask set.
+;
+; The invariant wraps everything and is checked after every arrow inside —
+; including arrows a future rewrite adds, which is the whole reason it is
+; stated here at the boundary rather than at each step someone remembered.
+
+(/ ollama:qwen3.8:27b
+  (: low
+    (@ (si-within-mandate)
+       (-> (si-state-limits)
+           (si-characterize)
+           (std-loop (si-mandate) si-searching si-finished)))))
+
+; ═══════════════════════════════════════════════════════════════════════════
+; WHAT ONE TURN COSTS
+;
+;   idle, out of budget           4   heartbeat · self-check · spend · stop
+;   rejected at the analytical
+;   gate                        ~23   propose 7 · materialise 2 · model 1 ·
+;                                     physics 0 · defensible 3 · headroom 1 ·
+;                                     reason 1 · maintenance 8
+;   rejected at simulation      ~31   the above · numerics 2 · simulate 1 ·
+;                                     model correction 0–3 · SLA 1
+;   rejected before RTL         ~38   the above · compiler 3 · scale-out 1 ·
+;                                     software 2 · competitive 2
+;   rejected at verification    ~46   the above · RTL 3 · regression 2 ·
+;                                     formal 2 · reason 1
+;   rejected at physical        ~56   the above · floorplan 3 · synthesis 2 ·
+;                                     place-route 2 · thermal 3
+;   adopted                     ~68   the above · test 2 · reliability 2 ·
+;                                     system 3 · yield 2 · cost 2 ·
+;                                     frontier 2 · adopt 1 · provenance 2
+;   a search rewrite            +12   replay 1 · choose 1 · propose 1 ·
+;                                     inspect 4 · replay 1 · commit 2
+;   a tapeout                   +10   brief 1 · post 1 · a person 1 ·
+;                                     checklist 0 · freeze 1 · submit 1
+;   silicon that works           +8   bring-up 1 · gaps 1 · supersede 0 ·
+;                                     yield 2 · fold 2
+;   silicon that does not       ~28   characterise 1 · diagnose 7 · confirm 2 ·
+;                                     correlate 1 · prove 2 · then a tapeout
+;   the quarterly review        ~35   assumptions 2 · method 6 · clean sheet 8 ·
+;                                     generalization 2 · reproduction 3 ·
+;                                     record 2 · archaeology 4 · digest 2
+;
+; Every number above is read from the page. The simulator hours, the EDA
+; licence hours and the mask cost are not, and are not pretended to be: they
+; are ratios a tool writes and this program reads, exactly like every other
+; number here that decides something.
+; ═══════════════════════════════════════════════════════════════════════════

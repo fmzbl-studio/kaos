@@ -1,0 +1,138 @@
+; std/amend — changing your mind, and holding a line while you do.
+;
+; Two operators, one subject. `*` corrects what the record believes; `@` holds
+; a rule across every arrow in a scope. Both are about a run being WRONG at some
+; point and that mattering later.
+;
+; The record is append-only otherwise. Every accepted answer stays evidence at
+; full strength, and recall breaks only TIES toward the newer line — so a
+; finding overturned at stage seven keeps beating its own correction at stage
+; nine, because it scores higher on overlap. A long run that learns is a long
+; run that accumulates contradictions and cannot say which side it is on.
+;
+; The discipline these macros encode: correct on the same topic you were wrong
+; about, and prefer a mechanical rule to a judged one. A supersession aimed at
+; the wrong topic buries the wrong evidence, and unlike everything else in the
+; language that failure is not recoverable within the run.
+;
+; Nothing here phrases anything; every topic, rule and judge is the caller's.
+;
+; (The pairing of the two is `std-amended` rather than `std-settled`, which
+; std/correspondence already uses for reading a topic until it stops moving.
+; Two std modules defining one name would shadow silently, and the loader
+; reports a count that quietly disagrees with the source.)
+; Context integration: std-corrected-from-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  (# std/seam)
+
+  ; (std-corrected topic work) — replace what is believed about a subject.
+  ;
+  ;   topic   what the correction is ABOUT. Interpolated, never fired, and the
+  ;           same topic a later `?` will use — if the two disagree, the burial
+  ;           misses and the old belief survives.
+  ;   work    produces the new belief. Fires once; its answer is the value.
+  ;
+  ; The bare operator under a name, for handing correct-this to a higher-order
+  ; macro. Write `*` directly when that reads better.
+  ;
+  ; Example:
+  ;   (std-corrected the-retry-queue (look-again-at the-retry-queue))
+  ;
+  ; Cost: exactly what work costs. The burial is a scan, not a call.
+  (_ std-corrected ([Correction] Topic (? A)) (? A))
+  (~ std-corrected (topic work) '(* ,topic ,work))
+
+  ; (std-corrected-if judge topic work) — correct only when something says the
+  ; old belief was wrong.
+  ;
+  ;   judge   a one-argument 0/1 judge over the work's answer, asking whether it
+  ;           actually supersedes rather than merely restates. Prefer a host
+  ;           port: a model asked whether its latest answer is better than its
+  ;           earlier one says yes.
+  ;   topic   as above.
+  ;   work    the candidate correction. Bound before the judge, so the answer
+  ;           judged is the answer kept.
+  ;
+  ; The guard worth having. `*` is the one operation whose mistake cannot be
+  ; undone inside a run, so spending a gate before it is cheap by comparison —
+  ; and a correction that merely rephrases the old belief buries evidence to
+  ; replace it with the same thing.
+  ;
+  ; Cost: the work once, the judge once, and the burial only on acceptance.
+  (_ std-corrected-if ([Guarded-Correction] (-> (? A) Verdict) Topic (? A)) (? A))
+  (~ std-corrected-if (judge topic work)
+    '(= candidate ,work
+        (% (,judge candidate) (* ,topic candidate) candidate)))
+
+  ; (std-holding rule work) — a rule across every arrow in the work.
+  ;
+  ;   rule   receives BEFORE: and AFTER: at each arrow and answers 0 or 1.
+  ;   work   the scope. Every arrow inside it is checked, at any depth.
+  ;
+  ; The bare operator named, so a caller can pass hold-this-rule around.
+  ;
+  ; Cost: one check per arrow in the scope, and nothing if it has none.
+  (_ std-holding ([Holding] (? R) (? A)) (? A))
+  (~ std-holding (rule work) '(@ ,rule ,work))
+
+  ; (std-holding-mechanically work) — the same, judged by the host.
+  ;
+  ;   work   the scope.
+  ;
+  ; The version to reach for. An invariant checked by a model costs a call per
+  ; arrow AND asks the thing that produced the answer whether the answer is
+  ; sound; the port costs nothing and cannot be argued with by the step it is
+  ; judging. This is std/seam's rule applied edge by edge instead of once.
+  ;
+  ; The host sees BEFORE: and AFTER: for each arrow and answers 0 or 1.
+  ;
+  ; Example:
+  ;   (std-holding-mechanically (-> subject (transform) (transform-again)))
+  ;
+  ; Cost: nothing beyond the work. Every check is a port read.
+  (_ std-holding-mechanically (? A) (? A))
+  (~ std-holding-mechanically (work) '(@ (&) ,work))
+
+  ; (std-amended topic rule work) — hold a rule through the work, and record
+  ; the result as the belief on the subject.
+  ;
+  ;   topic   the subject the result supersedes.
+  ;   rule    the invariant, held across the work's arrows.
+  ;   work    the scope.
+  ;
+  ; The two together, which is where they belong: a result worth REPLACING an
+  ; earlier belief with is a result whose derivation was checked. Superseding on
+  ; the strength of an unchecked chain is how a run replaces something true with
+  ; something worse and then cannot recall the difference.
+  ;
+  ; A refused invariant answers nothing, and a `nothing` buries nothing — so a
+  ; broken chain leaves the old belief standing, which is the correct failure.
+  ;
+  ; Example:
+  ;   (std-amended the-route balanced (-> subject (step) (step-again)))
+  ;
+  ; Cost: the work, one check per arrow, and the burial free.
+  (_ std-amended ([Amendment] Topic (? R) (? A)) (? A))
+  (~ std-amended (topic rule work)
+    '(* ,topic (@ ,rule ,work)))
+  ; (std-corrected-from-context scope query topic worker) — Correct accepted evidence under topic using worker over selected archive data. The archive itself remains unchanged.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   topic   caller text or prompt composition; interpolated by the enclosing operation.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;
+  ; Example:
+  ;   (std-corrected-from-context scope query topic worker)
+  ; Cost: One invocation of worker.
+  (~ std-corrected-from-context (scope query topic worker)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (* ,topic
+      (
+        ,worker
+        selected))))
+)

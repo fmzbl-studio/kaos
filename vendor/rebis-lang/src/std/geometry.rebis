@@ -1,0 +1,172 @@
+; std/geometry — figures: vertices, edges, and closure.
+;
+; Every convergence in the language is already a figure. A mediator square is a
+; star: k branches meeting at one centre, and — because square branches are
+; mutually isolated — no two points of that star can see each other. An arrow
+; chain is a path: each vertex is the input of the next, and nothing converges.
+;
+; This module names the figures that need both. Closing a path back onto its
+; origin gives a circuit; comparing the origin against what the circuit returns
+; gives holonomy; reading a ring from each of its vertices in turn tests whether
+; the figure says the same thing regardless of where reading began; and routing
+; one value down every spoke gives the wheel a bare square cannot draw.
+;
+; Nothing here is new power — every macro expands to arrows and squares any
+; program could write. What it adds is that the shape has a name, so an
+; orchestration reads as the figure it actually is.
+;
+; Structural module: no prompt text — vertices and judges are caller parameters.
+;
+; Judge convention, as everywhere in std: a SYMBOL judge mediates
+; deterministically and fires no model; a prompt or program judge mediates
+; conventionally and costs one call.
+; Context integration: std-context-radial.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-edge from to) — the directed edge: `from` runs, and its answer becomes
+  ; the INPUT of `to`. The atom every figure below is assembled from.
+  ;
+  ;   from   any expression; the producer. Its accepted answer travels the edge.
+  ;   to     any expression; the consumer, and the value of the whole edge.
+  ;
+  ; Named rather than left as a bare arrow so a program built from this module
+  ; reads as geometry throughout. Both ends may be prompts, calls, squares, or
+  ; whole subfigures — the edge does not care what sits at its vertices.
+  ;
+  ; Cost: one firing per end; the arrow itself never calls a model.
+  ;
+  ; Example:
+  ;   (std-edge trace-the-failure write-the-root-cause)
+  (_ std-edge ([Edge] (? A) (? A)) (? A))
+  (~ std-edge (from to) '(-> ,from ,to))
+
+  ; (std-circuit origin a b) — the closed path. Transport leaves the origin,
+  ; crosses two vertices, and re-enters the origin carrying everything it
+  ; collected on the way, so the value of the whole figure is the origin read a
+  ; second time — informed by its own round trip.
+  ;
+  ;   origin   the vertex the circuit both leaves from and returns to. Written
+  ;            once, fired twice: once to start the transport, once to receive
+  ;            it back.
+  ;   a        the first intermediate vertex; receives the origin as INPUT.
+  ;   b        the second intermediate vertex; receives `a` as INPUT.
+  ;
+  ; The origin must therefore be a working that can be entered with no input
+  ; and re-entered with one — a directive, not a bare datum.
+  ;
+  ; Cost: four firings — the origin twice, `a` and `b` once each.
+  ;
+  ; Example:
+  ;   (std-circuit state-the-invariant derive-consequences check-against-code)
+  (_ std-circuit ([Circuit] (? A) (? A) (? A)) (? A))
+  (~ std-circuit (origin a b) '(-> ,origin ,a ,b ,origin))
+
+  ; (std-holonomy judge origin a b) — the origin as first written, converged
+  ; against the origin as the circuit returns it. What survives the mediation is
+  ; the part of the claim that transport around the loop preserved; what the
+  ; loop bent shows up as disagreement between the two branches.
+  ;
+  ;   judge    mediator over the two readings. A symbol makes the round-trip
+  ;            test promptless — the calculus decides whether the returned
+  ;            origin still closes onto the same tokens.
+  ;   origin   the vertex the circuit leaves and returns to (see std-circuit).
+  ;   a        the first intermediate vertex.
+  ;   b        the second intermediate vertex.
+  ;
+  ; This is the shape std/gate names in prose as the holonomy triangle, written
+  ; out as a figure: a claim is trustworthy to the extent that going all the way
+  ; around and coming back does not change it.
+  ;
+  ; Cost: six firings — the origin three times (once alone, twice inside the
+  ; circuit), `a` and `b` once each, plus the mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-holonomy preserved-claim
+  ;     state-the-invariant derive-consequences check-against-code)
+  (_ std-holonomy ([Holonomy] (? J) (? A) (? A) (? A)) (? A))
+  (~ std-holonomy (judge origin a b)
+    '([,judge] ,origin (std-circuit ,origin ,a ,b)))
+
+  ; (std-triangle judge a b c) — the ring read from each of its vertices. The
+  ; three branches are the same three workings in the same cyclic order, each
+  ; entered at a different point, so convergence over them asks what the ring
+  ; says independently of where reading began.
+  ;
+  ;   judge   mediator over the three rotations. A symbol judge turns this into
+  ;           a promptless order-invariance test.
+  ;   a       first vertex.
+  ;   b       second vertex.
+  ;   c       third vertex.
+  ;
+  ; Distinct from std/flow's std-fan-three, whose branches are independent and
+  ; see nothing of each other: here every vertex is downstream of another in
+  ; every rotation. Reach for it when the worry is that a conclusion is an
+  ; artefact of the order the evidence happened to arrive in.
+  ;
+  ; Cost: nine firings — every vertex appears once in each of the three
+  ; rotations — plus the mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-triangle stable-reading read-the-logs read-the-diff read-the-tests)
+  (_ std-triangle ([Triangle] (? J) (? A) (? A) (? A)) (? A))
+  (~ std-triangle (judge a b c)
+    '([,judge] (-> ,a ,b ,c) (-> ,b ,c ,a) (-> ,c ,a ,b)))
+
+  ; (std-radial judge hub a b c) — the wheel. One hub value reaches every spoke
+  ; as INPUT, and the spokes converge without ever seeing each other.
+  ;
+  ;   judge   mediator over the spoke results.
+  ;   hub     the shared working whose answer every spoke receives. Fired once
+  ;           per spoke, so a hub that must be computed exactly once belongs in
+  ;           std/committee's std-chaired-panel instead, which arrows a single
+  ;           chair answer into the square.
+  ;   a       first spoke; receives the hub as INPUT.
+  ;   b       second spoke.
+  ;   c       third spoke.
+  ;
+  ; This is the star a bare square cannot draw. Square branches are isolated by
+  ; construction, so a shared brief has to travel down each spoke by arrow —
+  ; writing that out is the whole content of the figure.
+  ;
+  ; Cost: four firings — the hub ONCE and one per spoke — plus the mediation if
+  ; the judge is a prompt.
+  ;
+  ; The hub is bound before the spokes, which is what makes it a hub. Written
+  ; into each arm instead, it was derived once per spoke, so the three spokes
+  ; assessed three different briefings and the mediator compared readings of
+  ; nothing in common. An expensive hub is now no reason to reach for
+  ; std-chaired-panel; it is paid for once here.
+  ;
+  ; Example:
+  ;   (std-radial agreed-risk summarize-the-incident
+  ;     assess-blast-radius assess-detection assess-rollback)
+  (_ std-radial ([Radial] (? J) (? A) (? A) (? A) (? A)) (? A))
+  (~ std-radial (judge hub a b c)
+    '(= briefing ,hub
+        ([,judge] (-> briefing ,a) (-> briefing ,b) (-> briefing ,c))))
+
+  ; (std-context-radial scope query judge first second third) — Use a selected tree as the common input of three complete branch expressions.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   judge   mediator expression; a symbol judges locally, an executable mediator may call models.
+  ;   first   complete branch expression; receives the selected tree through INPUT.
+  ;   second   complete branch expression; receives the selected tree through INPUT.
+  ;   third   complete branch expression; receives the selected tree through INPUT.
+  ;
+  ; Example:
+  ;   (std-context-radial scope query judge first second third)
+  ; Cost: Costs first, second, third and judge mediation.
+  (~ std-context-radial (scope query judge first second third)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      std-radial
+      ,judge
+      selected
+      ,first
+      ,second
+      ,third)))
+)

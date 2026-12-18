@@ -1,0 +1,4 @@
+score    1.000
+terms    --fixture examples/release.rebis simulate unmatched-request
+evidence 0 line(s)
+note     empty record: scores use the term-coverage fallback

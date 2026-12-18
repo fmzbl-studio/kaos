@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Kaos">
+  <rect width="160" height="160" rx="28" fill="#ffffff"/>
+  <g transform="translate(24 24) scale(0.875)" fill="none" stroke="#101111" stroke-width="11">
+    <rect x="15" y="15" width="44" height="44"/>
+    <rect x="42" y="42" width="44" height="44"/>
+    <rect x="69" y="69" width="44" height="44"/>
+  </g>
+</svg>

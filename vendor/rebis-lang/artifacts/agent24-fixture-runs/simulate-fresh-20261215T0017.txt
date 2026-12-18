@@ -1,0 +1,43 @@
+# FRESH measurements 2026-12-15T00:17-03:00 (after agent 22 landed examples/ + portable/release-review/)
+# cwd: /home/facu/code/kaos/vendor/rebis-lang
+# command (each): cargo run --offline --quiet -- simulate examples/release.rebis --fixture <name>
+
+--- missing-log ---
+exit=0
+stdout:
+score    1.000
+terms    --fixture examples/release.rebis missing-log simulate
+evidence 0 line(s)
+stderr:
+(empty)
+
+--- unmatched-request ---
+exit=0
+stdout:
+score    1.000
+terms    --fixture examples/release.rebis simulate unmatched-request
+evidence 0 line(s)
+stderr:
+(empty)
+
+--- unresolved-branch ---
+exit=0
+stdout:
+score    1.000
+terms    --fixture examples/release.rebis simulate unresolved-branch
+evidence 0 line(s)
+stderr:
+(empty)
+
+--- desktop-access ---
+exit=0
+stdout:
+score    1.000
+terms    --fixture desktop-access examples/release.rebis simulate
+evidence 0 line(s)
+stderr:
+(empty)
+
+# LIBRARY BUG (unchanged from the 00:11 measurement): src/main.rs dispatch has no
+# simulate/plan/replay; unknown subcommands fall through to eval_cmd(&rest.join(" "))
+# and silently exit 0. No fixture was changed to mask this.

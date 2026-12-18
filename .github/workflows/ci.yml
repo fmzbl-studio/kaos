@@ -1,0 +1,140 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_BUILD_JOBS: 2
+    defaults:
+      run:
+        working-directory: kaos
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: kaos
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy,rustfmt
+      # Rebis is bundled under vendor/. Native E2E uses a private X display.
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxkbcommon-dev libssl-dev \
+            xvfb xdotool tesseract-ocr python3-pil python3-pyte \
+            dbus-x11 xdg-desktop-portal-gtk libgl1-mesa-dri
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      # Section 19: the printed documentation is a surface. Its relative links,
+      # anchors and documented commands are checked on every push, and the
+      # programs it prints are executed by tests/doc_examples.rs.
+      - name: Documentation links, anchors and commands
+        run: python3 scripts/doc_check.py all
+      - name: Documented examples execute
+        run: cargo test --locked --test doc_examples
+      # Section 19: the programs the docs print as `cargo ...` recipes. A
+      # `cargo run -- <word>` recipe is invisible to the two checks above --
+      # scripts/doc_check.py only recognises fence lines that begin `kaos `, and
+      # scripts/claim_audit.py only resolves code spans -- so a subcommand or
+      # target that does not exist could be printed and never caught. This step
+      # resolves those recipes against the tree; nothing is executed.
+      - name: Printed cargo recipes resolve
+        run: python3 scripts/cargo_check.py all
+      # Section 19: LaTeX surface tripwire. This repository ships no LaTeX
+      # source, so this step cannot render or overfull-check anything -- it is
+      # not a PDF gate. The real render/overfull gate is Rebis's
+      # (docs/rebis.tex + docs/guide.tex, rendered and overfull-checked in
+      # rebis/.github/workflows/ci.yml). What this step does is fail the moment
+      # a .tex source appears in this tree without a render check covering it.
+      # Historical fixtures and compatibility code are exempted by name in
+      # scripts/doc_check.py (EXEMPT_PREFIXES: docs/MULTIVERSE.md,
+      # vendor/) and listed in its output. So are
+      # credential-gated links (EXEMPT_URLS: github.com/fmzbl/rebis-docs, a
+      # PRIVATE repository whose anonymous readers get HTTP 404 while the target
+      # is correct -- exempt by name rather than repointed, so no reader is
+      # silently misled and the check does not fail on a 404 it cannot fix).
+      # Remote probing is off here (network-free, no flaky CI); run
+      # `python3 scripts/doc_check.py all --remote` to probe http(s) links too.
+      - name: LaTeX surface tripwire
+        run: |
+          python3 - <<'PY'
+          import pathlib, sys
+          EXEMPT = {"vendor", "target", ".git", ".venv-e2e"}
+          src = sorted(p for p in pathlib.Path(".").rglob("*.tex")
+                       if not EXEMPT & set(p.parts))
+          if not src:
+              print("no LaTeX source in this tree; the PDF render/overfull gate "
+                    "is Rebis's docs/rebis.tex + docs/guide.tex")
+              sys.exit(0)
+          print("LaTeX sources present, but no render/overfull step covers them:")
+          for p in src:
+              print(" ", p)
+          sys.exit(1)
+          PY
+      - name: Test
+        run: |
+          python3 - <<'PY'
+          import subprocess, sys, tempfile
+          sys.path.insert(0, "tests")
+          from ui_desktop import isolated_env
+          with tempfile.TemporaryDirectory(prefix="kaos-tests-") as home:
+              subprocess.run(["cargo", "test", "--workspace", "--all-features", "--locked",
+                              "--no-fail-fast", "--", "--test-threads=1"],
+                             env=isolated_env(home), check=True)
+          PY
+      - name: Build UI applications
+        run: cargo build --workspace --all-features --locked
+      - name: Terminal E2E
+        run: python3 tests/ui_terminal.py --binary target/debug/kaos
+      - name: Native desktop E2E
+        run: python3 tests/ui_desktop.py --binary target/debug/kaos --artifacts ui-artifacts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-screenshots-and-logs
+          path: kaos/ui-artifacts
+          retention-days: 7
+      - name: Documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --lib --no-deps --all-features --locked
+
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: kaos
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: kaos
+      - uses: dtolnay/rust-toolchain@stable
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxkbcommon-dev libssl-dev
+      - name: Terminal screen emulator
+        run: python3 -m pip install -r tests/ui-requirements.txt
+      - name: Build all UI entry points
+        run: cargo build --all-features --locked
+      - name: Real terminal interactions
+        run: python3 tests/tui_e2e.py --binary target/debug/kaos
+      - name: Terminal and native frame interactions
+        run: python3 tests/ui_test_env.py cargo test -p kaos -p kaos-visual --all-features ui_e2e -- --test-threads=1
+      - name: Native UI to real process completion
+        env:
+          KAOS_BIN: ${{ github.workspace }}/kaos/target/debug/kaos
+        run: python3 tests/ui_test_env.py cargo test -p kaos-visual --all-features ui_e2e_dry_run -- --ignored --test-threads=1

@@ -1,0 +1,11 @@
+[package]
+name = "kaos-browser"
+version = "0.0.1"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "A dependency-free web reader for Kaos: its own Chromium, robots-respecting fetches, and a headless/visible toggle."
+
+# No dependencies, deliberately — see the crate documentation. The transport is
+# the system `curl`, the browser is one Kaos provisions for itself, and
+# everything between them is std.
+[dependencies]

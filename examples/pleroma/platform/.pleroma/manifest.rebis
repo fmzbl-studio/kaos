@@ -1,0 +1,5 @@
+; The platform court's Pleroma: the vocabulary every service Archon builds on.
+(
+  (# pleroma/manifest)
+  (project "platform" "Shared operations vocabulary for every service Archon.")
+)

@@ -1,0 +1,264 @@
+; std/imaginary — deciding without remembering the deliberation.
+;
+; A program that explores pays for the exploration twice: once in model calls,
+; and again for the rest of the run, because everything it tried is evidence.
+; Six routes considered means six answers in the record, and a later flashback
+; on the subject returns the five dead ends ranked against the one finding —
+; competing for the same eight lines, and often winning, because a rejected
+; idea is argued at greater length than an accepted one.
+;
+; The imaginary space is the boundary that ends that. Everything inside runs,
+; is traced, and costs what it costs; only the boundary's own answer becomes
+; evidence. These macros are the shapes worth having a name for.
+;
+; None of them add a model call. Each costs exactly what its parts cost — the
+; boundary is free, like a dream and a flashback and for the same reason.
+;
+; A space is not amnesiac. A dream inside one keeps its answer for the PLANE:
+; not for the run, which the space did not happen in, but for every space that
+; opens after it. That is what separates hiding from forgetting — an
+; exploration can decline to pollute the record AND still tell the next
+; exploration what it already tried. Without it, three attempts at one problem
+; make the same three mistakes.
+;
+; So there are two ways out of a space, and choosing between them is most of
+; using this module:
+;
+;   the crossing   the space's own answer, which becomes ordinary evidence
+;   a dream        marked with `!`, which becomes plane memory and nothing else
+;
+; A space that crosses `nothing` leaves no evidence at all and still marks:
+; that is std-noted, and it is the shape the learning macros are built from.
+;
+; Retained outputs remain searchable under imagined-output; a space is not
+; archive deletion. These macros control accepted evidence and plane memory. A space does
+; not undo a file a tool agent wrote, and no macro in this module should be
+; read as claiming otherwise.
+; Context integration: std-reconsidered.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/control)
+
+  ; (std-imagined work) — run it; remember only what it concluded.
+  ;
+  ;   work   complete expression. Fires normally; every stage is traced.
+  ;
+  ; The bare boundary under a name, for when the shape being hidden is a
+  ; caller's rather than one of the ones below. Write the braces directly when
+  ; that reads better; this exists so a higher-order macro can be handed
+  ; do-this-privately as an argument.
+  ;
+  ; Example:
+  ;   (std-imagined (draft-the-migration))
+  ;
+  ; Cost: exactly what work costs.
+  (_ std-imagined (? A) (? A))
+  (~ std-imagined (work) '{,work})
+
+  ; (std-weighed judge left right) — two options considered, one verdict kept.
+  ;
+  ;   judge   mediator over the two. A symbol keeps the choice promptless.
+  ;   left    first option. Read once.
+  ;   right   second option. Read once.
+  ;
+  ; The two arguments a decision is made from are not the decision, and once it
+  ; is made they are the noisiest thing in the record: two long cases for
+  ; positions the run has already left behind.
+  ;
+  ; Example:
+  ;   (std-weighed cheapest-correct (repair-in-place) (rebuild-from-journal))
+  ;
+  ; Cost: both options, one mediation. Nothing extra.
+  (_ std-weighed ([Weighed] (? J) (? A) (? A)) (? A))
+  (~ std-weighed (judge left right)
+    '{([,judge] ,left ,right)})
+
+  ; (std-surveyed judge a b c) — three considered, one kept.
+  ;
+  ;   judge   mediator over the three.
+  ;   a b c   independent options, each read once.
+  ;
+  ; The three-way twin of std-weighed. Written out rather than derived from it
+  ; because the language has no variadic parameters, and a survey of three is
+  ; common enough to deserve its own name — the same reason std/spread names
+  ; its arities instead of counting.
+  ;
+  ; Example:
+  ;   (std-surveyed cheapest-correct (via-queue) (via-cache) (via-index))
+  ;
+  ; Cost: three options, one mediation.
+  (_ std-surveyed ([Surveyed] (? J) (? A) (? A) (? A)) (? A))
+  (~ std-surveyed (judge a b c)
+    '{([,judge] ,a ,b ,c)})
+
+  ; (std-rehearsed work judge) — do it once for practice, keep the lesson.
+  ;
+  ;   work    the attempt. Fires; its answer is judged and then forgotten.
+  ;   judge   a one-argument caller macro receiving the attempt's answer.
+  ;
+  ; A rehearsal is not a draft to be kept and revised — it is a thing done in
+  ; order to find out what doing it teaches. The attempt is bound so the judge
+  ; reads THAT attempt rather than deriving a second one, and the boundary
+  ; keeps the judgement instead of the attempt.
+  ;
+  ; Example:
+  ;   (std-rehearsed (write-the-migration) what-went-wrong)
+  ;
+  ; The lesson is marked as well as returned, so it reaches the plane: a later
+  ; rehearsal of the same subject recalls what this one learned instead of
+  ; learning it again. Marking costs nothing — a dream fires nothing.
+  ;
+  ; Cost: the attempt once, the judgement once.
+  (_ std-rehearsed ([Rehearsal] (? A) (-> (? A) (? B))) (? B))
+  (~ std-rehearsed (work judge)
+    '{(= attempt ,work (! (,judge attempt)))})
+
+  ; (std-ablated work judge) — what would removing this have cost?
+  ;
+  ;   work    the version to run WITHOUT the thing under test.
+  ;   judge   a one-argument caller macro reading that version's answer.
+  ;
+  ; The counterfactual arm. Same shape as std-rehearsed and a different claim:
+  ; a rehearsal asks how the work went, an ablation asks what the run would
+  ; have concluded had something been missing. Neither belongs in the record,
+  ; because neither is what happened.
+  ;
+  ; Example:
+  ;   (std-ablated (solve-without-the-index) how-much-worse)
+  ;
+  ; Marked as well as returned, for the same reason as std-rehearsed: an
+  ; ablation is expensive and its finding is exactly the kind a later attempt
+  ; should not have to rediscover.
+  ;
+  ; Cost: the alternative once, the judgement once.
+  (_ std-ablated ([Ablation] (? A) (-> (? A) (? B))) (? B))
+  (~ std-ablated (work judge)
+    '{(= without ,work (! (,judge without)))})
+
+  ; (std-noted work) — learn it, tell the next attempt, leave no trace.
+  ;
+  ;   work   the thing to find out. Fires once, inside the space.
+  ;
+  ; The purest use of the plane, and the one the others are built from. The
+  ; work happens, its answer is marked for every space that opens later, and
+  ; the boundary crosses `nothing` — so the record is exactly as it was.
+  ;
+  ; This is what a dead end is worth: nothing to the report, everything to the
+  ; next attempt. Recording it as evidence would put a failed approach in
+  ; permanent competition with the one that worked; forgetting it entirely
+  ; means trying it again.
+  ;
+  ; Example:
+  ;   (std-noted (attempt-the-obvious-fix))
+  ;
+  ; Cost: exactly what work costs. The mark and the boundary are both free.
+  (~ std-noted (work) '{(! ,work) nothing})
+
+  ; (std-retried topic work) — attempt something already informed by what
+  ; earlier attempts noted.
+  ;
+  ;   topic   what to recall on. Interpolated as a topic, never fired.
+  ;   work    the attempt. Receives the recalled notes as INPUT.
+  ;
+  ; The reading half of std-noted. Runs inside a space, because the plane is
+  ; only legible from inside one — and because a retry informed by dead ends
+  ; usually should not leave its own workings behind either.
+  ;
+  ; A topic nothing has been noted on recalls nothing, which does not flow, so
+  ; the work runs unprefaced. The first attempt of a series therefore needs no
+  ; special case: std-retried IS the first attempt when the plane is empty.
+  ;
+  ; Example:
+  ;   (std-retried the-migration (draft-it))
+  ;
+  ; Cost: the work once. The recall is free.
+  (_ std-retried ([Retry] (? T) (? A)) (? A))
+  (~ std-retried (topic work)
+    '{(-> (? ,topic) ,work)})
+
+  ; (std-explored topic work lesson) — try, learn privately, try again knowing.
+  ;
+  ;   topic    the subject both halves share. Interpolated, never fired.
+  ;   work     the attempt. Fires once in each half.
+  ;   lesson   a one-argument caller macro reading the first attempt, whose
+  ;            answer is what the second attempt is told.
+  ;
+  ; The assembled loop, and the shape the plane exists for. The first attempt
+  ; is made and thrown away — only what it TAUGHT survives, and only into the
+  ; plane. The second attempt begins by recalling that, and its answer is the
+  ; macro's value.
+  ;
+  ; What the record ends up holding is one result. Not two attempts, not a
+  ; lesson, not a comparison: the work, done once, by something that had
+  ; already made the first mistake.
+  ;
+  ; Example:
+  ;   (std-explored the-migration (draft-it) what-went-wrong)
+  ;
+  ; Cost: the work twice and the lesson once. Both boundaries are free.
+  (_ std-explored ([Exploration] (? T) (? A) (-> (? A) (? B))) (? A))
+  (~ std-explored (topic work lesson)
+    '((std-noted (= attempt ,work (,lesson attempt)))
+      (std-retried ,topic ,work)))
+
+  ; (std-considered question yes no) — deliberate privately, act publicly.
+  ;
+  ;   question   a 0/1 decision. Whatever it took to reach it is forgotten.
+  ;   yes        complete expression run on 1. Runs OUTSIDE the boundary.
+  ;   no         complete expression run on 0. Runs OUTSIDE the boundary.
+  ;
+  ; Why a gate wants this: reaching a verdict can take an argument, and that
+  ; argument is evidence the moment it is spoken. A run that decided against a
+  ; design should not spend the rest of its life recalling the case for it.
+  ;
+  ; The branches are deliberately outside the space. They are the work the
+  ; decision was for, and that work is meant to be remembered.
+  ;
+  ; Example:
+  ;   (std-considered-privately (is-the-repair-safe) (repair-in-place) (rebuild-it))
+  ;
+  ; Cost: the deliberation, then one branch. The gate is lazy, so the branch
+  ; not taken is never expanded.
+  ; Named `std-considered-privately` and not `std-considered`: std/thought
+  ; already owns the plain name, loads later, and silently shadowed this
+  ; one — the same collision as std/grimoire's `std-keep`, found the same
+  ; way. The suffix is what the macro is actually for: the deliberation
+  ; happens inside the imaginary plane and is forgotten; the branches run
+  ; outside it and are remembered.
+  (_ std-considered-privately ([Considered] (? C) (? A) (? A)) (? A))
+  (~ std-considered-privately (question yes no)
+    '(std-if {,question} ,yes ,no))
+
+  ; (std-settled-privately judge work) — best of three, one remembered.
+  ;
+  ;   judge   mediator over the three attempts.
+  ;   work    a no-argument caller macro. Called three times.
+  ;
+  ; std/spread's best-of-three leaves all three attempts in the record, so the
+  ; two that lost go on competing with the one that won at every later recall.
+  ; This is that shape with the losers forgotten. Use the spread version when
+  ; the drafts are themselves worth recalling; use this one when only the
+  ; result is.
+  ;
+  ; Example:
+  ;   (std-settled-privately verified-plan draft-the-migration)
+  ;
+  ; Cost: three attempts, one mediation.
+  (_ std-settled-privately ([Settled] (? J) (-> (? D) (? A))) (? A))
+  (~ std-settled-privately (judge work)
+    '{([,judge] (,work) (,work) (,work))})
+  ; (std-reconsidered scope query worker) — Reconsider speculative history inside a fresh imaginary scope. Reading it alone adds no evidence.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;
+  ; Example:
+  ;   (std-reconsidered scope query worker)
+  ; Cost: One invocation of worker; its final result crosses the space normally.
+  (~ std-reconsidered (scope query worker)
+    '(= selected ?< (within ,scope) < (origin imagined-output) < ,query > > > {
+      (
+        ,worker
+        selected)}))
+)

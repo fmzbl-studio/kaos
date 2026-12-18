@@ -1,0 +1,14 @@
+[package]
+name = "kaos-plugin"
+version = "0.0.1"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "The plugin seam: manifests, hook tables, capability checks and the Record-datum bridge over the kaos-scheme engine."
+
+[dependencies]
+kaos-core = { path = "../kaos-core" }
+# The Scheme adapter owns the interpreter dependency.
+kaos-scheme = { path = "../kaos-scheme" }
+rebis-lang = { path = "../vendor/rebis-lang" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,106 @@
+; pleroma/hierarchies — whole courts of Angels in one call.
+;
+; Each of these enthrones or fills an Archon and answers it, so they compose
+; with everything else that takes an Archon: (in-archon (crew ...) (...)) adds
+; to a court, (place (crew ...) "lab") moves one. Every name in a court is that
+; Archon's own, so two courts may both have a Builder.
+;
+; Cost: none to cast. The turns the Angels take are the cost.
+(
+  (# pleroma/core)
+  (# pleroma/gnosis)
+  (# pleroma/aeons)
+  (# pleroma/fate)
+
+  ; (crew name objective) — an Archon with a Builder and a Reviewer, yoked.
+  (_ crew ([Crew] Name Text) Archon)
+  (~ crew (name objective)
+    (in-archon (enthrone name objective)
+      (= builder (emanate "Builder" objective)
+         (= reviewer (emanate "Reviewer" "Review every change the Builder makes against the Fate in force. Approve only what you verified.")
+            (yoke builder reviewer)))))
+
+  ; (pantheon name objective) — an Archon and the three Angels that can finish
+  ; something: one that finds out, one that makes, one that tries to break it.
+  ; Seer–Maker and Maker–Critic are yoked.
+  (_ pantheon ([Pantheon] Name Text) Archon)
+  ; The objective ends each prompt, after a label, so the person's own
+  ; sentence is never followed by framework prose: "Keep the docs honest."
+  ; must not read "Keep the docs honest.. Work from..." once it carries its
+  ; own period.
+  (~ pantheon (name objective)
+    ((note name "enthroned" "pantheon" objective)
+     (in-archon (enthrone name objective)
+       (= seer (emanate "Seer" ($ "Find out what is actually true about this objective before anything is built. Report findings with sources, and name what you could not establish. The objective, verbatim: " objective))
+         (= maker (emanate "Maker" ($ "Implement the objective. Work from the Seer's findings, and report what changed, file by file. The objective, verbatim: " objective))
+            (= critic (emanate "Critic" ($ "Try to falsify the Maker's work. Run what can be run, find what was not checked, and state plainly whether the objective is met. The objective, verbatim: " objective))
+               ((yoke seer maker) (yoke maker critic))))))))
+
+  ; (council name objective a b c) — three Angels under one Archon, each given
+  ; its own angle, all yoked to one another. For judgement, not making.
+  (_ council ([Council] Name Text Name Name Name) Archon)
+  (~ council (name objective a b c)
+    (in-archon (enthrone name objective)
+      (= x (emanate a ($ "As " a ", address: " objective))
+        (= y (emanate b ($ "As " b ", address: " objective))
+          (= z (emanate c ($ "As " c ", address: " objective))
+            ((yoke x y) (yoke y z) (yoke x z)))))))
+
+  ; (descent name objective) — a descent into the Kenoma: an Aeon apart, a
+  ; pantheon in it, and a syzygy home. "Try this properly, somewhere it cannot
+  ; break anything."
+  (_ descent ([Descent] Name Text) Archon)
+  (~ descent (name objective)
+    ((note name "descended" "kenoma" objective)
+     (in-archon (kenoma name objective)
+       (= seer (emanate "Seer" ($ "Find out what is actually true before anything is built: " objective))
+         (= maker (emanate "Maker" ($ "Implement, from the Seer's findings: " objective))
+            (= critic (emanate "Critic" ($ "Try to falsify the Maker's work on: " objective))
+               ((yoke seer maker) (yoke maker critic))))))))
+
+  ; (choir task name ,more) — one Angel per name in the Archon in scope, all
+  ; given the same task: (choir "Triage the queue." "Ana" "Bo" "Cy").
+  (~ choir (task name ,more)
+    ((emanate name task)
+     (% |([empty] ,more)| '() (choir task ,more))))
+
+  ; (choir-of task names) — a choir over a list: '("Ana" "Bo"), or the items
+  ; a mind listed, bound first — (= roles (roles-for objective) (choir-of task roles)).
+  (~ choir-of (task names) (choir task ,names))
+
+  ; (watcher name seconds what) — an Angel set to watch in the Archon in scope.
+  ; It wakes on its own interval and stays silent when there is nothing to say.
+  (_ watcher ([Watcher] Name Seconds Text) Angel)
+  (~ watcher (name seconds what)
+    ((note name "keeps" "watch" what)
+     (set-watch (emanate name what) seconds what)))
+
+  ; (guardian name seconds fate-name fate-text) — a Fate, and an Angel whose
+  ; whole task is noticing where it is broken. A Fate nobody guards is a
+  ; preference.
+  (_ guardian ([Guardian] Name Seconds Name Text) Angel)
+  (~ guardian (name seconds fate-name fate-text)
+    ((decree fate-name fate-text)
+     (watcher name seconds
+       ($ "Audit this Aeon against the Fate " fate-name ". Read the recent memory and the work of the other beings. Report only actual breaches, each with its evidence. Answer nothing when there are none. The Fate, verbatim: " fate-text))))
+
+  ; (covenant a b terms) — two Angels yoked and both told the same terms, so
+  ; neither learned them second-hand. A covenant already made is not remade.
+  (_ covenant ([Covenant] Angel Angel Text) Seal)
+  (~ covenant (a b terms)
+    (= x (the a)
+      (= y (the b)
+        (% (has-yoke x y)
+          '()
+          ((command x ($ "You are now in covenant with " (called y) ". The terms, verbatim: " terms))
+           (command y ($ "You are now in covenant with " (called x) ". The terms, verbatim: " terms))
+           (yoke x y))))))
+
+  ; (age name fate-name fate-text announcement) — begin an age: one Fate, one
+  ; revelation to every Archon, one fact in the Aeon's gnosis.
+  (_ age ([Age] Name Name Text Text) Seal)
+  (~ age (name fate-name fate-text announcement)
+    ((decree fate-name fate-text)
+     (note "aeon" "entered" name announcement)
+     (reveal ($ "A new age begins: " name ". " announcement " The Fate " fate-name " now holds: " fate-text))))
+)

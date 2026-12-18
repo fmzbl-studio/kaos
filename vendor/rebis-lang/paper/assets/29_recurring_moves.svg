@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:24px}.g{font-size:16px;fill:#93650b;letter-spacing:.08em}.s{font-size:15px;fill:#665d52}.m{font-size:18px}.box{fill:#f6efe2;stroke:#93650b;stroke-width:3}.pane{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}</style></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="58" class="t">SIX MOVES THAT RECUR</text>
+<text x="60" y="88" class="s">none is a language feature · each is a use of one, and each answers a specific way of being wrong</text>
+
+<g><rect x="50" y="120" width="540" height="220" rx="12" class="box"/>
+<text x="80" y="164" class="g">1 · VALIDATE BEFORE USE</text>
+<text x="80" y="206" class="s">anything from outside — a port value, a peer</text>
+<text x="80" y="238" class="s">report, a generated program — is classified</text>
+<text x="80" y="270" class="s">before it is read, and declined with the</text>
+<text x="80" y="302" class="s">refusal word rather than a plausible sentence</text>
+<text x="80" y="330" class="m">systems 6, 11, 12</text></g>
+
+<g><rect x="610" y="120" width="540" height="220" rx="12" class="box"/>
+<text x="640" y="164" class="g">2 · DECIDE WITH ARITHMETIC</text>
+<text x="640" y="206" class="s">a gate that matters reads numbers a tool</text>
+<text x="640" y="238" class="s">wrote, as exact ratios, in the numeric plane</text>
+<text x="640" y="270" class="s">a decision made this way cannot be talked</text>
+<text x="640" y="302" class="s">around, because it is not a question</text>
+<text x="640" y="330" class="m">systems 6, 8, 10, 11, 12</text></g>
+
+<g><rect x="50" y="370" width="540" height="220" rx="12" class="box"/>
+<text x="80" y="414" class="g">3 · PUT THE METER OUTSIDE</text>
+<text x="80" y="456" class="s">the code that computes the score is not in</text>
+<text x="80" y="488" class="s">the set the system may rewrite</text>
+<text x="80" y="520" class="s">otherwise the cheapest route to a better</text>
+<text x="80" y="552" class="s">number is a better scorer</text>
+<text x="80" y="580" class="m">systems 11, 12</text></g>
+
+<g><rect x="610" y="370" width="540" height="220" rx="12" class="box"/>
+<text x="640" y="414" class="g">4 · FAN OUT AGAINST ANCHORING</text>
+<text x="640" y="456" class="s">independent readings run in a square so</text>
+<text x="640" y="488" class="s">none of them is told what another said</text>
+<text x="640" y="520" class="s">and where they might still converge, the</text>
+<text x="640" y="552" class="s">angle is written as data</text>
+<text x="640" y="580" class="m">systems 3, 7, 9, 10, 12</text></g>
+
+<g><rect x="50" y="620" width="540" height="220" rx="12" class="box"/>
+<text x="80" y="664" class="g">5 · BOUND EVERY RECURRENCE</text>
+<text x="80" y="706" class="s">a loop may be endless; one unchanged</text>
+<text x="80" y="738" class="s">failure episode may not</text>
+<text x="80" y="770" class="s">a fault that recurs identically is being</text>
+<text x="80" y="802" class="s">re-encountered, not fixed</text>
+<text x="80" y="830" class="m">systems 9, 10, 11, 12</text></g>
+
+<g><rect x="610" y="620" width="540" height="220" rx="12" class="box"/>
+<text x="640" y="664" class="g">6 · KEEP THE REASONING WHERE</text>
+<text x="640" y="694" class="g">     IT WILL BE ASKED FOR</text>
+<text x="640" y="736" class="s">adoption, repair and rewrite use &lt;-&gt;</text>
+<text x="640" y="768" class="s">everything terse uses &gt;-&lt;</text>
+<text x="640" y="800" class="s">a summary written afterwards is not what</text>
+<text x="640" y="828" class="s">the run actually reasoned</text>
+<text x="640" y="830" class="m"> </text></g>
+
+<rect x="50" y="880" width="1100" height="200" rx="12" class="pane"/>
+<text x="600" y="924" text-anchor="middle" class="g">WHAT THEY HAVE IN COMMON</text>
+<text x="600" y="968" text-anchor="middle" class="s">each one is cheap — a gate, a wrapper, a comparison, a boundary</text>
+<text x="600" y="1006" text-anchor="middle" class="s">each one is visible on the page, so a reader can check it without running anything</text>
+<text x="600" y="1044" text-anchor="middle" class="s">and each removes a failure rather than making it less likely</text>
+
+<text x="600" y="1140" text-anchor="middle" class="s">the language does not enforce any of them; it makes all of them statable, and their absence visible</text>
+</svg>

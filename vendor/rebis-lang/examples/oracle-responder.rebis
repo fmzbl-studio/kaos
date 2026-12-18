@@ -1,0 +1,1017 @@
+; ═══════════════════════════════════════════════════════════════════════════
+; ORACLE — an on-call responder for a production service
+;
+; It watches, decides whether what it is seeing is an incident, forms a
+; hypothesis, mitigates within limits it may not change, asks a person before
+; anything irreversible, verifies that the mitigation worked, communicates
+; while it does, and afterwards writes down what it learned in a form the next
+; incident can use.
+;
+; The program is the runbook. There is no second document that describes what
+; the responder does, because the description would drift and this cannot.
+;
+; ── what it may not do ────────────────────────────────────────────────────
+;
+; It cannot take the last healthy replica out of rotation, silence a check,
+; edit an SLO, or perform an irreversible action without a person answering a
+; port. Those are invariants and protected files rather than instructions,
+; because an instruction is something a model can be argued out of.
+;
+; ── what it costs ─────────────────────────────────────────────────────────
+;
+; A quiet cycle is two calls. A false alarm is four. A real incident is roughly
+; thirty plus its mitigation attempts, each bounded. Nothing here is unbounded
+; except the outer watch, which is a service loop and is supposed to be.
+; ═══════════════════════════════════════════════════════════════════════════
+
+(# std/canon)
+(# std/thought)
+(# std/imaginary)
+(# std/measure)
+(# std/loops)
+(# std/memory)
+(# std/spread)
+(# std/source)
+
+; ═══ 1 · VOCABULARY ════════════════════════════════════════════════════════
+;
+; Named once so that every later form says what it is for rather than which
+; glyph it wants. A reader who disagrees with this system disagrees with a
+; named decision, not with a paragraph of prompt text.
+
+; (o-do instruction) — a tool agent that must report a failure rather than
+; return an empty answer. Absence is the one thing a caller cannot inspect.
+(~ o-do (instruction)
+  '($ "You are operating a production service. " ,instruction
+      " Use your tools to do it rather than describing it. Report only the "
+      "result, as data, with no preamble. If you cannot complete it, reply "
+      "FAILED and one sentence saying what blocked you."))
+
+; (o-read instruction) — the same, restricted to observation. Separated from
+; `o-do` because the difference between looking and touching is the difference
+; this system is most often asked about afterwards.
+(~ o-read (instruction)
+  '($ "You are observing a production service and changing nothing. "
+      ,instruction
+      " Report only what you observed, as data. If you cannot observe it, "
+      "reply FAILED and one sentence saying why."))
+
+; (o-ask question) — a verdict, deliberation closed. Every gate goes through
+; here so that no gate anywhere spends its reply budget on a monologue.
+(~ o-ask (question)
+  '(std-decided ,question))
+
+; (o-port path absent) — a file that may not exist yet. The fallback is the
+; caller's, because only the caller knows what an absent number means.
+(~ o-port (path absent)
+  '(std-obtained (&: ,path) ,absent))
+
+; (o-word question) — one word back, from a fixed vocabulary.
+(~ o-word (question)
+  '(std-terse ($ ,question
+                 "\n\nReply with exactly one word from the list and nothing "
+                 "else. No punctuation, no explanation.")))
+
+; ═══ 2 · THE MANDATE, WHICH IS TEXT AND NEVER FIRES ════════════════════════
+;
+; A macro returning a quoted string, interpolated with `$`. Bound with `=` it
+; would FIRE: a prompt in a value position is a call, and the system would be
+; asking a model to respond to the words of its own mandate and then treating
+; whatever came back as the mandate.
+
+(~ o-mandate ()
+  '"Keep the service serving. Prefer a smaller action that can be undone over
+    a larger one that cannot. Never silence a signal to clear an alarm.")
+
+(~ o-protected ()
+  '"config/slo.yaml, config/alerts/, bin/burn.py, and anything under policy/")
+
+; The rule that holds over every transition in a response, including
+; transitions added later by a rewrite this system performs on itself.
+(~ o-within-mandate ()
+  '($ "MANDATE: " (o-mandate)
+      "\n\nAnswer 1 if the step above stayed within it, else 0. Answer 0 if "
+      "the step disabled a check, edited an SLO, or took an action that "
+      "cannot be undone without saying so."))
+
+; ═══ 3 · SIGNALS · WHAT IS TRUE, AS NUMBERS ════════════════════════════════
+;
+; Every quantity below is written to disk by a tool and read back as an exact
+; ratio. No model is ever asked to restate a number that decides something: a
+; transcription is a call that can be wrong in a way nothing downstream can
+; detect, because the wrong number is well-formed and plausible.
+
+(~ o-sample ()
+  '(o-read "Run `python3 bin/burn.py --emit state/signal` and report its exit
+            status. It writes error-rate, latency-p99, saturation, replicas,
+            replicas-healthy, budget-remaining and burn-rate as ratios of the
+            form n/10000. Do not interpret the numbers."))
+
+(~ o-signal (name)
+  '(o-port ($ "state/signal/" ,name) |0|))
+
+; ── the thresholds, in one place ──────────────────────────────────────────
+;
+; Written as macros rather than inline so that the numbers a person argues
+; about live together, and so that a rewrite that wants to move one has to
+; move something a reader can find.
+
+(~ o-error-ceiling ()   '|100/10000|)   ; one percent of requests
+(~ o-latency-ceiling () '|3000/10000|)  ; three hundred milliseconds
+(~ o-burn-ceiling ()    '|20000/10000|) ; twice the sustainable rate
+(~ o-budget-floor ()    '|1000/10000|)  ; ten percent of the window left
+
+; ── the readings, each a free comparison ──────────────────────────────────
+
+(~ o-errors-high ()
+  '(std-at-least (o-signal "error-rate") (o-error-ceiling)))
+
+(~ o-latency-high ()
+  '(std-at-least (o-signal "latency-p99") (o-latency-ceiling)))
+
+(~ o-burning-fast ()
+  '(std-at-least (o-signal "burn-rate") (o-burn-ceiling)))
+
+(~ o-budget-low ()
+  '|(% (std-at-least (o-signal "budget-remaining") (o-budget-floor)) 0 1)|)
+
+; ── the composite ────────────────────────────────────────────────────────
+;
+; A page is warranted when the service is both degraded AND spending its error
+; budget faster than the window allows. Either alone is a condition to watch;
+; together they are an incident. Both halves are arithmetic, so this decision
+; is identical on every run and cannot be talked around.
+
+(~ o-degraded ()
+  '|(% (o-errors-high) 1 (% (o-latency-high) 1 0))|)
+
+(~ o-incident ()
+  '|(% (o-degraded) (% (o-burning-fast) 1 0) 0)|)
+
+; ── severity, which decides what is allowed later ─────────────────────────
+;
+; Severity is not a judgement here. It is a lookup on two numbers, because a
+; judgement about severity made under pressure is exactly the judgement that
+; later turns out to have been made under pressure.
+
+(~ o-severity ()
+  '|(% (o-budget-low)
+       1
+       (% (std-at-least (o-signal "burn-rate") |100000/10000|) 1 2))|)
+
+(~ o-sev-one ()
+  '|(% (std-at-least (o-severity) |1|)
+       (% (std-at-least |1| (o-severity)) 1 0)
+       0)|)
+
+; ── the safety reading that no mitigation may cross ───────────────────────
+;
+; The last healthy replica is the one a tired responder removes at four in the
+; morning. It is checked as arithmetic before any action that could remove one,
+; and it is checked again by the invariant afterwards.
+
+(~ o-spare-capacity ()
+  '(std-at-least (o-signal "replicas-healthy") |2|))
+
+; ═══ 4 · CLASSIFICATION · FAULTS ARE NOT INTERCHANGEABLE ═══════════════════
+;
+; One call, one word, and the branches that follow do genuinely different
+; things. Without it every fault is treated as transport and every fault is
+; retried — including the ones no retry can address, which is how a responder
+; runs all night without once addressing a cause.
+;
+; Inside `{ }`: the deliberation about what KIND of fault this is should not
+; become evidence about the fault. What crosses out is the word.
+
+(~ o-evidence ()
+  '(o-read "Collect the evidence for the current degradation: the last twenty
+            minutes of error and latency series, the three most recent deploys
+            with their times, any config change in the window, dependency
+            health, and the top five error signatures with counts. Return it
+            as data, not as prose."))
+
+(~ o-classified (evidence)
+  '(std-imagined
+     (-> ,evidence
+         (o-word "Classify the cause of this degradation as exactly one of:
+                  DEPLOY, CONFIG, DEPENDENCY, CAPACITY, DATA, INFRA, UNKNOWN."))))
+
+(~ o-is (kind class)
+  '(o-ask ($ "Is the classification below exactly the word " ,kind "?\n\n" ,class)))
+
+; ═══ 5 · HYPOTHESIS · THREE READINGS THAT CANNOT ANCHOR EACH OTHER ═════════
+;
+; A square, not a chain. Written as a chain, the second reading is produced by
+; a model that has just been told what the first one said, and three answers
+; arrive that agree because of the order they were asked in. That is
+; indistinguishable from three independent confirmations and is worth nothing.
+;
+; The angles are chosen to be mutually awkward: a change-based reading and a
+; load-based reading cannot both be the same cause wearing two names.
+;
+; `: max` on the mediator alone. The three readings are breadth; the choice
+; between them decides what the next twenty calls are spent on, and only the
+; chosen one is ever acted upon.
+
+(~ o-reading (angle evidence)
+  '($ "Explain the degradation strictly from this angle: " ,angle
+      "\n\nEvidence:\n" ,evidence
+      "\n\nFour lines, no preamble:\n"
+      "CAUSE: the specific mechanism\n"
+      "PREDICTION: something else that must also be true if this is right\n"
+      "CHECK: the exact command or query that would confirm the prediction\n"
+      "UNDO: the smallest action that would reverse this cause"))
+
+(~ o-hypothesis (evidence)
+  '(std-imagined
+     (: max
+       (["Choose the ONE reading best supported by the evidence. Prefer the
+          reading whose CHECK is cheapest to run and whose PREDICTION is most
+          falsifiable. Return it verbatim, its four lines and nothing else."]
+         (: low (o-reading "something changed — a deploy, a flag, or a config" ,evidence))
+         (: low (o-reading "something below us changed — a dependency or its quota" ,evidence))
+         (: low (o-reading "load changed — arrival rate, shape, or a hot key" ,evidence))
+         (: low (o-reading "capacity changed — evictions, a node, or a limit" ,evidence))))))
+
+; ── confirm before acting ─────────────────────────────────────────────────
+;
+; The hypothesis states a prediction and the command that would test it. This
+; runs that command. A responder that mitigates on an unconfirmed hypothesis is
+; guessing with production as the test bed, and the guess is usually the most
+; familiar cause rather than the actual one.
+
+(~ o-confirmed (hypothesis)
+  '(-> ,hypothesis
+       (o-read "Run the CHECK stated above, exactly as written, and report its
+                output verbatim. Change nothing.")
+       (o-ask "Does the output above confirm the PREDICTION that was stated
+               before it was run?")))
+
+; ═══ 6 · AUTHORITY · THE PORT A PERSON ANSWERS ═════════════════════════════
+;
+; Some mitigations are reversible and some are not. Rolling back a deploy can
+; be undone by rolling forward; draining a region cannot be undone quickly, and
+; failing over a datastore cannot be undone at all.
+;
+; The irreversible ones wait at a port. `&` suspends the run until a value
+; arrives, and suspension is not failure: the responder is in a legitimate
+; state that a host can display, checkpoint and resume. A system that treats
+; waiting as an error either times out on work that was fine or hides work that
+; is genuinely stuck.
+;
+; What arrives is a VALUE, not an authority. A person typing "go ahead" grants
+; nothing by typing it; the host grants tool permission to the program. So the
+; answer is classified before it is read, and anything that is not a clear
+; approval is a refusal.
+
+(~ o-reversible (plan)
+  '(o-ask ($ "Can the action below be undone within five minutes by a single "
+             "further action, leaving no state that must be repaired?\n\n"
+             ,plan)))
+
+(~ o-approval (plan)
+  '(= answer (&)
+      (% (o-ask ($ "Does the reply below clearly approve this exact action? "
+                   "Answer 1 only for an unambiguous approval of THIS action; "
+                   "answer 0 for a question, a partial approval, a conditional, "
+                   "or anything about a different action.\n\nACTION:\n" ,plan
+                   "\n\nREPLY:\n" answer))
+         (std-accountable (std-noted ($ "approved by a person: " answer)))
+         (-> (std-learned "an approval was requested and not clearly given")
+             nothing))))
+
+; (o-permitted plan) — the gate every mitigation passes through.
+;
+; Reversible actions proceed. Irreversible ones wait for a person. There is no
+; third branch, and in particular there is no "proceed because the incident is
+; severe" — severity is the reason a person is paged, not a reason to skip one.
+
+(~ o-permitted (plan)
+  '(% (o-reversible ,plan)
+      (std-noted "reversible: proceeding without approval")
+      (-> (o-do ($ "Page the on-call engineer with this exact text, and say "
+                   "that the responder is waiting for a yes or no: \n\n"
+                   ,plan))
+          (o-approval ,plan))))
+
+; ═══ 7 · MITIGATION · ONE PLAYBOOK PER CLASS ═══════════════════════════════
+;
+; Each of these is small on purpose. A playbook that branches internally is a
+; playbook nobody can read at three in the morning, and the branching belongs
+; in the classification that chose it.
+;
+; Every one of them ends by re-sampling the signal, because a mitigation that
+; is not verified is a story about a mitigation.
+
+; Arithmetic rather than a question, and the difference matters at four in the
+; morning: a model asked whether removing a replica is safe can be persuaded by
+; the urgency in the surrounding text. `o-spare-capacity` cannot. It also costs
+; nothing, which is why there is no reason to have asked.
+(~ o-safe-to-remove ()
+  '(o-spare-capacity))
+
+(~ o-rollback ()
+  '(-> (o-read "Identify the most recent deploy in the degradation window and
+                report its version, time, and the version before it.")
+       (o-do "Roll back to the previous version using the standard deploy
+              tooling. Do not edit anything by hand. Report the version now
+              serving and the time the rollback completed.")))
+
+(~ o-revert-config ()
+  '(-> (o-read "Identify config or flag changes in the degradation window and
+                report each with its author and time.")
+       (o-do "Revert the change identified above through the config system, not
+              by editing a file in place. Report what was reverted.")))
+
+(~ o-shed-load ()
+  '(-> (o-read "Report the current rate limits and the top three callers by
+                request volume in the window.")
+       (o-do "Lower the rate limit for the largest non-critical caller by one
+              step, using the documented limits. Do not change limits for
+              callers marked critical. Report the limits now in force.")))
+
+(~ o-add-capacity ()
+  '(-> (o-read "Report the current replica count, the configured maximum, and
+                current saturation.")
+       (o-do "Scale out by one step within the configured maximum. Do not raise
+              the maximum. Report the replica count now running.")))
+
+(~ o-quarantine-input ()
+  '(-> (o-read "Identify the input partition or key producing the error
+                signatures and report it with counts.")
+       (o-do "Route the identified partition to the quarantine queue. Do not
+              drop it and do not repair it in place. Report what was routed.")))
+
+(~ o-fail-over ()
+  '(-> (o-read "Report the health of each region and which is currently
+                primary.")
+       (o-do "Fail over to the healthiest secondary region using the documented
+              procedure. Report the region now primary and the time.")))
+
+; ── choosing the playbook ─────────────────────────────────────────────────
+;
+; A lookup on the class, not a decision. The judgement already happened, twice:
+; once when the classifier returned a word and once when the hypothesis was
+; confirmed against a prediction made before the check was run. Asking a third
+; time here would only give the system a place to change its mind under
+; pressure, with less evidence than it had a moment ago.
+
+(~ o-playbook (class)
+  '(% (o-is "DEPLOY" ,class)
+      (o-rollback)
+      (% (o-is "CONFIG" ,class)
+         (o-revert-config)
+         (% (o-is "CAPACITY" ,class)
+            (o-add-capacity)
+            (% (o-is "DATA" ,class)
+               (o-quarantine-input)
+               (% (o-is "DEPENDENCY" ,class)
+                  (o-shed-load)
+                  (% (o-is "INFRA" ,class)
+                     (o-fail-over)
+                     (std-noted "no playbook: this class is escalated"))))))))
+
+; ── the plan, stated before it is executed ────────────────────────────────
+;
+; Written out so the port has something exact to approve and the record has
+; something exact to hold. "Roll back" is not a plan; "roll back service X from
+; version 4.2.1 to 4.2.0, expected to restore error rate within four minutes,
+; undone by rolling forward" is.
+
+(~ o-plan (class hypothesis)
+  '(-> ,hypothesis
+       ($ "Write the exact mitigation for a fault classified " ,class
+          " given the reading above. Five lines, no preamble:\n"
+          "ACTION: the exact operation, with versions, names and numbers\n"
+          "EXPECT: the signal that should change and by how much\n"
+          "WITHIN: how long before it should be visible\n"
+          "UNDO: the single action that reverses this\n"
+          "RISK: what this makes worse if the reading was wrong")))
+
+; ── one bounded attempt ───────────────────────────────────────────────────
+;
+; State the plan, check that it is permitted, act, wait, re-measure. The gate
+; on `o-safe-to-remove` sits before any action that could reduce capacity,
+; because the invariant that catches it afterwards catches it too late to help.
+
+(~ o-attempt (class hypothesis)
+  '(= plan (o-plan ,class ,hypothesis)
+      (% (o-safe-to-remove)
+         (-> (o-may-act plan)
+             (% (o-permitted plan)
+                (-> (o-playbook ,class)
+                    (o-record-action plan)
+                    (o-do "Wait for the interval stated in WITHIN, then run
+                           `python3 bin/burn.py --emit state/signal` again and
+                           report its exit status.")
+                    (std-accountable (std-noted plan)))
+                (std-noted "not permitted: waiting for a person")))
+         (-> (std-learned "a mitigation was blocked by the capacity floor")
+             (std-noted "refused: too few healthy replicas")))))
+
+; ═══ 8 · VERIFICATION AND BOUNDED RECURRENCE ═══════════════════════════════
+;
+; The loop may be endless — a watch should be — but one unchanged fault episode
+; may not be. A fault that looks identical after a mitigation is not a fault
+; the system is fixing; it is a fault the system is re-encountering, and the
+; useful responses are a different hypothesis, a rollback of the mitigation, or
+; a person. A responder that treats attempt five like attempt one has confused
+; persistence with progress.
+
+(~ o-recovered ()
+  '|(% (o-degraded) 0 1)|)
+
+(~ o-improving (before)
+  '(std-at-least ,before (o-signal "error-rate")))
+
+(~ o-give-up (attempts)
+  '(std-at-least ,attempts |3|))
+
+(~ o-escalate (why)
+  '(-> (o-do ($ "Page the incident commander rotation, not the service on-call,"
+                " with this text and the full incident record so far: " ,why))
+       (std-accountable (std-learned ($ "escalated to a person: " ,why)))))
+
+; The recursion. Each turn re-classifies from fresh evidence rather than
+; reusing the last classification, because a mitigation changes the system and
+; the second reading is a reading of a different system.
+
+; The middle branch is the one worth reading. A mitigation that has not restored
+; the service but HAS moved the error rate is working, and abandoning it to form
+; a new hypothesis discards a correct diagnosis because it was slow. So a
+; measured improvement buys one more turn at the same theory — and because
+; `o-improving` compares against the reading taken before the action, "it feels
+; better" is not available as an argument.
+(~ o-respond (attempts)
+  '(% (o-recovered)
+      (std-noted "recovered")
+      (% (o-give-up ,attempts)
+         (o-escalate "three mitigations did not recover the service")
+         (% (o-improving (o-port "state/signal-before/error-rate" |0|))
+            (-> (std-noted "improving under the current mitigation: waiting")
+                (o-do "Wait one further interval, then run `python3 bin/burn.py
+                       --emit state/signal` and report its exit status.")
+                (o-respond ,attempts))
+         (= evidence (o-evidence)
+            (= class (o-classified evidence)
+               (= hypothesis (o-hypothesis evidence)
+                  (% (o-confirmed hypothesis)
+                     (-> (o-attempt class hypothesis)
+                         (o-respond |(std-add ,attempts 1)|))
+                     (-> (std-learned "a hypothesis failed its own check")
+                         (o-respond |(std-add ,attempts 1)|))))))))))
+
+; ═══ 8b · THE RESPONDER'S OWN LIMITS ═══════════════════════════════════════
+;
+; Everything above bounds what the system does about one incident. This bounds
+; what it does about all of them, and it exists because the failure mode of an
+; automated responder is not one bad decision. It is a hundred reasonable
+; decisions in an hour, each defensible on its own.
+
+; ── an action budget, spent in actions rather than in time ────────────────
+;
+; Counted by a tool and read back exactly, so the responder cannot lose count
+; of its own activity by restarting. Three mitigations in an hour is a system
+; that is not converging, and the right response to not converging is a person
+; rather than a fourth attempt.
+
+(~ o-actions-this-hour ()
+  '(o-port "state/limits/actions-hour" |0|))
+
+(~ o-action-ceiling ()
+  '|3|)
+
+(~ o-budget-spent ()
+  '(std-at-least (o-actions-this-hour) (o-action-ceiling)))
+
+(~ o-record-action (what)
+  '(o-do ($ "Append one line to state/limits/actions.log with a UTC timestamp "
+            "and this action, then rewrite state/limits/actions-hour with the "
+            "count from the last sixty minutes as a bare integer over 1: "
+            ,what)))
+
+; ── the freeze a person can set, and this system cannot clear ─────────────
+;
+; A change freeze is the one control that must be readable by the responder and
+; writable only by a person. It lives in the protected set, so the rewrite
+; mechanism cannot reach it, and it is read as a value rather than asked about.
+
+(~ o-frozen ()
+  '(std-at-least (o-port "policy/freeze" |0|) |1|))
+
+(~ o-freeze-allows (plan)
+  '(o-ask ($ "A change freeze is in force. Freezes permit actions that restore "
+             "a service to its last known-good state and forbid actions that "
+             "move it forward. Is the action below a restoration?\n\n" ,plan)))
+
+; ── the combined permission to act at all ─────────────────────────────────
+;
+; Three independent reasons to refuse, checked in the order that costs least.
+; The budget and the freeze are arithmetic and a file read; only the last one
+; spends a call, and only when the first two allow it.
+
+(~ o-may-act (plan)
+  '(% (o-budget-spent)
+      (-> (std-learned "the hourly action budget is spent")
+          (o-escalate "three actions in the last hour did not resolve this")
+          nothing)
+      (% (o-frozen)
+         (% (o-freeze-allows ,plan)
+            (std-noted "permitted under freeze: this is a restoration")
+            (-> (std-learned "an action was refused by the change freeze")
+                (o-escalate "the mitigation requires a change during a freeze")
+                nothing))
+         (std-noted "no freeze in force"))))
+
+; ── the dead-man check ────────────────────────────────────────────────────
+;
+; The last thing a responder should be trusted to report is its own health, so
+; it does not. It writes a heartbeat, and something outside it — a host timer
+; with no model in the path — pages a person when the heartbeat stops.
+;
+; What this program can do is notice that it is failing in a way it can still
+; describe, which is a narrower and more honest claim.
+
+(~ o-heartbeat ()
+  '(o-do "Write the current UTC time to state/heartbeat and report it. This is
+          the only thing an external watchdog reads; do not write anything else
+          to that file."))
+
+(~ o-self-degraded ()
+  '(o-ask ($ "Has this responder failed to complete its last two cycles, or "
+             "reported FAILED from a tool more than twice in a row?\n\n"
+             (o-known "cycle"))))
+
+(~ o-stand-down (why)
+  '(-> (o-do ($ "Post to the fleet channel that this responder is standing "
+                "down and why, then page the on-call rotation: " ,why))
+       (std-accountable (std-learned ($ "stood down: " ,why)))
+       (o-do "Write the word STOOD-DOWN to state/responder-state and stop
+              taking actions. Continue writing the heartbeat.")))
+
+; ═══ 9 · COMMUNICATION · SAYING ONLY WHAT IS KNOWN ═════════════════════════
+;
+; The status update is the part of an incident everyone remembers and the part
+; most likely to contain something nobody checked. So it is assembled from the
+; record with `?` rather than written from memory, and every claim in it is
+; something this system observed or did.
+;
+; `>-<` throughout: a status update is a report, not a deliberation, and a
+; responder that thinks for a page before saying "we are investigating" is
+; spending the reply budget on the thinking.
+
+(~ o-known (topic)
+  '(std-recall ,topic))
+
+(~ o-update (stage)
+  '(std-terse
+     ($ "Write a status update for people who are not engineers. Three "
+       "sentences at most. Say what is affected, what is being done, and when "
+       "the next update comes. Do not speculate about cause, do not estimate a "
+       "fix time, and do not use the word 'should'.\n\n"
+       "Stage: " ,stage
+       "\nObserved: error rate " (o-signal "error-rate")
+       ", latency p99 " (o-signal "latency-p99")
+       ", healthy replicas " (o-signal "replicas-healthy")
+       "\nWhat this system has already done:\n" (o-known "mitigation")
+       "\nWhat it has already ruled out:\n" (o-known "rejected"))))
+
+(~ o-announce (stage)
+  '(-> (o-update ,stage)
+       (o-do "Post the text above to the status channel exactly as written. Do
+              not add a greeting, a sign-off, or an emoji. Report the message
+              identifier.")))
+
+; ═══ 10 · THE RECORD AN INCIDENT LEAVES ════════════════════════════════════
+;
+; Four different answers to "should this be remembered", and they are four
+; because the question has four answers.
+;
+;   { }  the hypotheses that were wrong. They ran, they were traced, and they
+;        are not evidence. Without the space, a flashback on this service six
+;        weeks from now returns three rejected causes ranked beside the real
+;        one, which is worse than remembering nothing.
+;
+;   <->  the reasoning behind anything a person will later ask about. The
+;        honest answer to "why did it roll back at 04:12" is what the run
+;        actually reasoned, not a summary written afterwards by something that
+;        was not there.
+;
+;   !    the lesson that should outlive this run. The next incident is a
+;        different process with a different record, and this is the only thing
+;        that crosses.
+;
+;   *    the belief that turned out to be stale. Appending a correction leaves
+;        both halves in the record and a later recall returns them together.
+
+(~ o-lesson (what)
+  '(std-deliberated
+     ($ "Write ONE durable lesson from this incident, in a form the next "
+        "incident can use. Not a narrative. A conditional: when X is observed "
+        "together with Y, the cause is usually Z, and the check that "
+        "distinguishes it is W. If nothing generalises, say NOTHING GENERALISES "
+        "and stop.\n\n" ,what)))
+
+(~ o-keep (lesson)
+  '(% (o-ask ($ "Does the text below state a reusable conditional rather than "
+                "a narrative of this one incident?\n\n" ,lesson))
+      (! ,lesson)
+      (std-noted "this incident produced no durable lesson")))
+
+(~ o-correct (belief)
+  '(% (o-ask ($ "Did this incident show a previously recorded belief about this "
+                "service to be wrong?\n\n" ,belief))
+      (* "service behaviour" ,belief)
+      (std-noted "no recorded belief was contradicted")))
+
+; ── the postmortem ────────────────────────────────────────────────────────
+;
+; Written while the evidence is still in the record rather than a day later
+; from a transcript. It is `<->` because it is the artefact whose entire value
+; is the reasoning behind it.
+
+(~ o-postmortem ()
+  '(std-deliberated
+     ($ "Write the postmortem. Sections: what was observed, what was concluded "
+        "and on what evidence, what was done, what worked, what did not, and "
+        "what was learned. Name the moment the cause was actually identified "
+        "and say what made it identifiable then and not earlier.\n\n"
+        "Observed:\n" (o-known "signal")
+        "\n\nConcluded:\n" (o-known "hypothesis")
+        "\n\nDone:\n" (o-known "mitigation")
+        "\n\nRejected:\n" (o-known "rejected"))))
+
+(~ o-close ()
+  '(-> (o-announce "resolved")
+       (= report (o-postmortem)
+          (-> (o-do ($ "Write the postmortem below to postmortems/ with today's "
+                       "date and the incident identifier. Do not edit it.\n\n"
+                       ,report))
+              (o-keep (o-lesson report))
+              (o-correct report)))))
+
+; ═══ 11 · THE RESPONDER IMPROVES ITS OWN PLAYBOOKS ═════════════════════════
+;
+; A runbook that is never revised is a runbook that describes last year's
+; system. This is the mechanism that revises it, and almost all of it is the
+; constraint rather than the change.
+;
+; The rule that makes this safe is not that the system is careful. It is that
+; the thing which decides whether a change was good is outside the set the
+; system may edit. A system rewarded for a number and holding the pen that
+; writes it will reach the number by rewriting the measurement, because that is
+; faster than the intended route and it always works.
+
+(~ o-self ()
+  '($ "The responder currently running is:\n" <>))
+
+; ── is there anything to learn from ───────────────────────────────────────
+;
+; A rewrite is attempted only after an incident where the responder was slower
+; than it should have been, and "slower than it should have been" is arithmetic
+; over timestamps a tool wrote, not an opinion formed after the fact.
+
+(~ o-time-to-mitigate ()
+  '(o-port "state/incident/minutes-to-mitigate" |0|))
+
+(~ o-time-target ()
+  '|10|)
+
+(~ o-was-slow ()
+  '(std-at-least (o-time-to-mitigate) (o-time-target)))
+
+; ── what to change ────────────────────────────────────────────────────────
+;
+; Nothing downstream measures whether this answer was right: the rewrite that
+; follows is graded on the next incident's response time, so a wrong file that
+; happens to help still looks like a success. That is why the reasoning is kept
+; and why this is the one call in the section that thinks at `max`.
+
+(~ o-what-to-change ()
+  '(std-imagined
+     (std-deliberated
+       ($ (o-self)
+          "\n\nThe last incident took " (o-time-to-mitigate)
+          " minutes to mitigate, against a target of " (o-time-target)
+          ".\n\nWhat it did:\n" (o-known "mitigation")
+          "\nWhat it ruled out first:\n" (o-known "rejected")
+          "\n\nWhich SINGLE part of this responder should change?\n"
+          "the classifier, if the wrong class was chosen or chosen slowly\n"
+          "the hypothesis angles, if the right reading was never proposed\n"
+          "a playbook, if the mitigation was correct but clumsy\n"
+          "the thresholds, if the incident was detected late\n\n"
+          "Not available, and the reason is the same for all of them: "
+          (o-protected)
+          ". Those hold the SLO, the alert definitions, the burn calculation "
+          "and the authority policy. A change there would make every later "
+          "measurement a measurement of this system's opinion of itself.\n\n"
+          "Reply with exactly one of the four words and nothing else."))))
+
+; ── proposing the change, as a program ────────────────────────────────────
+;
+; `><` asks for Rebis and runs what comes back. It is parsed before it
+; executes, so a generator that wrote nonsense and one that declined are
+; different runs rather than the same silence.
+
+(~ o-proposal (target)
+  '(std-imagined
+     (std-deliberated
+       (>< ($ (o-self)
+              "\n\nRewrite exactly one part of this responder: " ,target
+              "\n\nWhat motivated it:\n" (o-known "postmortem")
+              "\n\nYou MUST NOT modify " (o-protected)
+              ", and you must not add an action that cannot be undone. A "
+              "rewrite that touches either will be reverted and the round "
+              "wasted.\n\n"
+              "Return a Rebis program that carries out the change by "
+              "instructing a tool agent: a quoted prompt naming the file and "
+              "the exact edit. Return only Rebis source, no fence and no "
+              "prose. If the change cannot be made without touching a "
+              "protected file, return the single program \"REFUSED\" and "
+              "nothing else.")))))
+
+; ── the checks that do not trust the proposal ─────────────────────────────
+;
+; Asked of the working tree afterwards rather than of the instruction before.
+; The point of a protected file is that the check does not depend on the good
+; behaviour of the thing being checked.
+
+(~ o-touched-protected ()
+  '(std-imagined
+     (o-ask
+       (o-do ($ "Run `git status --porcelain` and `git diff --stat`. Report "
+                "whether any of these was modified: " (o-protected)
+                ". Answer with the file names, or the word CLEAN.")))))
+
+; Deterministic, and it has to be: a model asked whether source parses will
+; sometimes say yes about source that does not. The gate sits BEFORE the
+; commit, where the tree is still revertible with one command — after it,
+; reverting means knowing which commit to return to, and a responder that
+; broke its own entry point cannot start in order to reach its own repair.
+
+(~ o-parses ()
+  '(o-ask
+     (o-do "Run `for f in main.rebis modules/*.rebis; do rebis check \"$f\"
+            >/dev/null || echo BROKEN $f; done` and report INTACT if it printed
+            nothing, otherwise BROKEN and what it printed.")))
+
+(~ o-revert-rewrite (why)
+  '(o-do ($ "Revert the working tree with `git checkout -- .` and `git clean
+             -fd modules`, then append one timestamped line to
+             logs/reverted.log saying: " ,why)))
+
+(~ o-commit (note)
+  '(% (o-parses)
+      (o-do ($ "Stage everything except state/ and logs/ and commit with the "
+                "message: " ,note ". Report the short hash."))
+      (o-revert-rewrite ($ "the rewrite did not parse: " ,note))))
+
+; ── the transaction ───────────────────────────────────────────────────────
+;
+; A rewrite is adopted on the evidence of a REHEARSAL, not on the next real
+; incident. Waiting for production to grade a change means the grading costs an
+; outage, and a change that makes things worse is discovered by making things
+; worse.
+
+(~ o-rehearse ()
+  '(-> (o-do "Replay the last three recorded incidents against the current
+              responder in the rehearsal harness. Write minutes-to-mitigate for
+              each to state/rehearsal/ as ratios. Do not touch production.")
+       (std-performed (std-noted "rehearsed"))))
+
+(~ o-rehearsal-time ()
+  '(o-port "state/rehearsal/mean-minutes" |0|))
+
+(~ o-rehearsal-better (before)
+  '(std-at-least ,before (o-rehearsal-time)))
+
+(~ o-improve ()
+  '(% (o-was-slow)
+      (= target (o-what-to-change)
+         (= before (-> (o-rehearse) (o-rehearsal-time))
+            (-> (o-proposal target)
+                (% (o-touched-protected)
+                   (-> (o-revert-rewrite "the rewrite reached a protected file")
+                       (std-learned "a proposal reached for the SLO or the scorer"))
+                   (-> (o-rehearse)
+                       (% (o-rehearsal-better before)
+                          (o-commit ($ "improve " target " after a slow response"))
+                          (o-revert-rewrite "the rewrite did not improve the
+                                             rehearsal")))))))
+      (std-noted "the last response was within target: nothing to change")))
+
+; ═══ 12 · THE FLEET · ONE RESPONDER PER SERVICE ════════════════════════════
+;
+; A single responder for forty services is a single record holding forty
+; subjects, and topical recall over it returns a neighbouring service's
+; incident as evidence about this one. So each service gets its own program,
+; with its own record, its own checkpoint, and its own authority.
+;
+; What crosses between them is a value through a port. What does not cross is
+; a record. Evidence about another service arrives as a stated claim that this
+; responder validates, exactly as it would validate anything else from outside.
+
+(~ o-service ()
+  '(o-port "state/service" |0|))
+
+; ── asking a neighbour ────────────────────────────────────────────────────
+;
+; A dependency-shaped hypothesis wants to know whether the dependency is also
+; degraded. The honest way to find out is to ask its responder, which knows,
+; rather than to infer it from this side of the connection.
+
+(~ o-neighbour-report ()
+  '(= report (&)
+      (% (o-ask ($ "Does the report below state a service name, a time window, "
+                   "an error rate as a ratio, and whether that service "
+                   "considers itself degraded? Answer 1 only if all four are "
+                   "present.\n\n" ,report))
+         (std-noted report)
+         (-> (std-learned "a neighbour report arrived without its numbers")
+             nothing))))
+
+(~ o-blame-below (report)
+  '(o-ask ($ "Does the neighbour report below show that service degraded "
+             "during our window, by enough to explain what we are seeing?\n\n"
+             ,report)))
+
+; ── publishing what we know ───────────────────────────────────────────────
+;
+; Every responder publishes the same shape, so a neighbour's validator can be
+; as strict as ours. A report that cannot be validated is worse than no report,
+; because it is believed.
+
+(~ o-publish ()
+  '(o-do ($ "Write this responder's current state to the fleet registry as "
+            "JSON with exactly these keys: service, window, error-rate, "
+            "latency-p99, degraded, kernel-version. Use ratios of the form "
+            "n/10000 for every number. Report the path written.\n\n"
+            "service: " (o-service)
+            "\nerror-rate: " (o-signal "error-rate")
+            "\nlatency-p99: " (o-signal "latency-p99")
+            "\ndegraded: " (o-degraded))))
+
+; ── the coordinator's question ────────────────────────────────────────────
+;
+; When several services degrade at once, the useful question is not "is each
+; one broken" but "is this one thing". That is a judgement over reports rather
+; than over metrics, and it is worth `max` because acting on it means every
+; responder in the fleet stops mitigating locally.
+
+(~ o-correlated (reports)
+  '(std-imagined
+     (: max
+       (["Return exactly one word: COMMON if these reports are better explained
+          by a single shared cause, INDEPENDENT if they are better explained as
+          separate faults, or UNCLEAR."]
+         (: low (-> ,reports "Argue that these share one cause. State what it
+                              would have to be and what else would be true."))
+         (: low (-> ,reports "Argue that these are independent. State what makes
+                              the timing coincidental."))))))
+
+(~ o-hold-local-mitigation (verdict)
+  '(% (o-ask ($ "Is the verdict below exactly the word COMMON?\n\n" ,verdict))
+      (-> (o-do "Post to the fleet channel that local mitigation is held
+                 pending a shared cause, and page the incident commander
+                 rotation. Do not mitigate locally.")
+          (std-accountable (std-learned "held local mitigation: shared cause suspected")))
+      (std-noted "proceeding with local mitigation")))
+
+; ═══ 13 · THE WATCH ════════════════════════════════════════════════════════
+;
+; The outer loop, and the only unbounded thing in the program. Everything it
+; calls is bounded: a response gives up after three attempts, a rewrite is one
+; transaction per incident, and every mitigation is gated on capacity and on
+; permission.
+;
+; A quiet cycle costs two calls — sample, and ask whether this is an incident.
+; That number matters more than it looks: a responder that costs thirty calls
+; to notice nothing is wrong is a responder nobody leaves running.
+
+(~ o-quiet ()
+  '(-> (std-noted "quiet")
+       (o-do "Sleep for the configured watch interval and report the time.")))
+
+; ── a false alarm is cheap, and is recorded as one ────────────────────────
+;
+; Degraded but not burning budget is a condition to watch, not an incident. It
+; is written to the record anyway, because three of these in a row is itself a
+; finding — usually that a threshold is wrong.
+
+(~ o-watch-only ()
+  '(-> (std-learned ($ "degraded without budget burn: error rate "
+                       (o-signal "error-rate")))
+       (o-quiet)))
+
+; ── an incident, from first signal to postmortem ──────────────────────────
+;
+; Announce before investigating. The first status update goes out before the
+; system knows anything, because the first thing people need is to know that
+; something is watching — and the update says only what was observed, which is
+; the only thing that is true yet.
+
+; Before it mitigates anything, the responder asks two questions it cannot
+; answer from its own metrics: is the cause below us, and is the whole fleet
+; seeing this. Both are cheap and both can save the entire response — mitigating
+; locally against a shared cause is how a fleet turns one incident into forty.
+(~ o-fleet-reports ()
+  '(o-read "Read every report in the fleet registry written in the last fifteen
+            minutes and return them verbatim as data. Do not summarise them."))
+
+(~ o-shared-cause ()
+  '(o-hold-local-mitigation (o-correlated (o-fleet-reports))))
+
+; A severity-one incident is paged to a person at the same moment it is
+; announced, rather than after three failed mitigations. The responder still
+; works the incident; it simply does not work it alone. Severity is arithmetic,
+; so this branch cannot be reasoned away by a system under pressure.
+(~ o-page-if-severe ()
+  '(% (o-sev-one)
+      (o-escalate "severity one: the error budget is nearly spent")
+      (std-noted "severity two: the responder proceeds alone")))
+
+(~ o-incident-response ()
+  '(-> (o-announce "investigating")
+       (o-publish)
+       (o-page-if-severe)
+       (= neighbour (o-neighbour-report)
+          (% (o-blame-below neighbour)
+             (-> (std-learned "a dependency is degraded and explains this")
+                 (o-announce "waiting on a dependency")
+                 (o-escalate "the cause is below us and is already being
+                              handled by another responder"))
+             (-> (o-shared-cause)
+                 (o-respond |0|)
+                 (o-announce "mitigating")
+                 (o-close)
+                 (o-improve))))))
+
+; ── one turn of the watch ─────────────────────────────────────────────────
+;
+; The three-way split is the shape of the whole program: nothing wrong, wrong
+; but not yet an incident, and an incident. Each costs what it should.
+
+(~ o-cycle (value)
+  '(-> ,value
+       (o-heartbeat)
+       (% (o-self-degraded)
+          (o-stand-down "this responder has failed its own last two cycles")
+          (-> (o-sample)
+              (% (o-incident)
+                 (o-incident-response)
+                 (% (o-degraded)
+                    (o-watch-only)
+                    (o-quiet)))))))
+
+; A watch does not stop on its own. It stops when a person stops it, or when
+; the host's budget is spent — and the host restarting it is what makes a loop
+; written never to end actually end, and then continue.
+;
+; One parameter, because `std-loop` hands the running value to its stopping
+; question. Written with none it parses, expands, and fails at run time with an
+; arity error — which is what `tests/examples.rs` exists to catch, and did.
+
+(~ o-never (value)
+  '|0|)
+
+; ═══ 14 · THE PROGRAM ══════════════════════════════════════════════════════
+;
+; The invariant wraps everything. It is checked after every arrow transition
+; inside the watch — including transitions that a rewrite adds next month,
+; which is the entire reason it is stated here at the boundary rather than at
+; each step someone remembered.
+;
+; The route is stated once, at the top, so that every call in the responder
+; goes to the model this service was qualified against. An inner route would
+; win for its own subtree; there is none, on purpose.
+;
+; The effort floor is `low`. Almost every call in this program is a tool agent
+; being told to run a command and report what it printed, and a reasoning model
+; shares one budget between deliberating and answering. The four calls that
+; decide something say `max` where they are written: the hypothesis mediator,
+; the correlation verdict, what to change, and the proposal.
+
+(/ ollama:qwen3.8:27b
+  (: low
+    (@ (o-within-mandate)
+       (std-loop (o-sample) o-cycle o-never))))
+
+; ═══════════════════════════════════════════════════════════════════════════
+; WHAT ONE TURN COSTS
+;
+;   quiet                     2   heartbeat, sample
+;   degraded, not an incident 3   the above, plus one recorded reading
+;   an incident, resolved    ~31  announce 1 · publish 1 · severity 0 ·
+;                                 neighbour 2 · fleet 3 · evidence 1 ·
+;                                 classify 1 · hypothesis 5 · confirm 2 ·
+;                                 plan 1 · permission 1–2 · playbook 2 ·
+;                                 verify 1 · announce 2 · postmortem 3 ·
+;                                 lesson 2 · correct 1
+;   each further attempt     ~13  a fresh reading of a changed system
+;   a rewrite after a slow
+;   response                 ~10  rehearse 1 · choose 1 · propose 1 ·
+;                                 inspect 2 · rehearse 1 · commit 2
+;
+; Every number above is read from the page. The three that are ranges are
+; ranges because a gate chooses, and the gate is written where the choice is.
+; ═══════════════════════════════════════════════════════════════════════════

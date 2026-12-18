@@ -1,0 +1,142 @@
+; std/flow — application and composition.
+;
+; The higher-order kernel: apply a worker, compose two strategies, reorder a
+; binary worker, repeat sequentially, converge heterogeneous branches. Every
+; other tier is written in terms of these shapes.
+;
+; What makes them possible is unquote in call-head position: `(,worker ,value)`
+; substitutes the caller's syntax where a macro name would go, so orchestration
+; topology can be written once and handed a different worker each time.
+;
+; Structural module: no prompt text — workers and judges are caller parameters.
+;
+; Judge convention, as everywhere in std: a SYMBOL judge mediates
+; deterministically and fires no model; a prompt or program judge mediates
+; conventionally and costs one call.
+; Context integration: std-context-apply.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-apply worker value) — the higher-order seam: call `worker` on `value`.
+  ;
+  ;   worker   a one-argument caller macro, or any expression valid in call-head
+  ;            position. Not fired as a prompt itself; it is invoked.
+  ;   value    the argument, spliced whole. May be a prompt, a call, a square,
+  ;            or an entire subfigure.
+  ;
+  ; The point is indirection: a caller that receives `worker` as a parameter
+  ; cannot write it in call-head position inside a quoted template without this
+  ; shape, because that position needs an unquote.
+  ;
+  ; Cost: whatever `worker` costs when applied once.
+  ;
+  ; Example:
+  ;   (std-apply summarize incident-report)
+  (_ std-apply ([Apply] (-> (? A) (? B)) (? A)) (? B))
+  (~ std-apply (worker value) '(,worker ,value))
+
+  ; (std-compose outer inner value) — `outer` over `inner`'s result.
+  ;
+  ;   outer   a one-argument caller macro; runs second, on the inner result.
+  ;   inner   a one-argument caller macro; runs first, on the value.
+  ;   value   the argument handed to `inner`.
+  ;
+  ; Ordinary composition, not an arrow: the inner call is an ARGUMENT to the
+  ; outer, so the outer receives it as its operand rather than as INPUT. Use an
+  ; arrow instead when the second stage needs its own directive and the first
+  ; stage's answer as context.
+  ;
+  ; Cost: one firing each for `inner` and `outer`.
+  ;
+  ; Example:
+  ;   (std-compose shorten summarize incident-report)
+  (_ std-compose ([Compose] (-> (? B) (? C)) (-> (? A) (? B)) (? A)) (? C))
+  (~ std-compose (outer inner value) '(,outer (,inner ,value)))
+
+  ; (std-flip worker a b) — `worker` with its two arguments swapped.
+  ;
+  ;   worker   a two-argument caller macro.
+  ;   a        becomes the SECOND argument.
+  ;   b        becomes the FIRST argument.
+  ;
+  ; For binary workers whose argument order carries meaning — a comparison, a
+  ; diff, a case for-or-against — flipping is how the other reading is written
+  ; without defining a second macro.
+  ;
+  ; Cost: one firing of `worker`.
+  ;
+  ; Example:
+  ;   (std-flip case-against defence prosecution)
+  (_ std-flip ([Flip] (-> ([Pair] (? B) (? A)) (? C)) (? A) (? B)) (? C))
+  (~ std-flip (worker a b) '(,worker ,b ,a))
+
+  ; (std-twice work) — sequential re-application: the answer feeds the same
+  ; working again.
+  ;
+  ;   work   the working to run twice. Spliced at both stages of the arrow, so
+  ;          the second run receives the first run's answer as INPUT.
+  ;
+  ; Not a loop: there is no judge and no termination. It is the fixed two-pass
+  ; shape — draft, then revise in light of the draft — with nothing decided in
+  ; between. Reach for std/loops when the number of passes should depend on the
+  ; answer.
+  ;
+  ; Cost: `work` fires twice, by construction.
+  ;
+  ; Example:
+  ;   (std-twice tighten-the-argument)
+  (_ std-twice (? A) (? A))
+  (~ std-twice (work) '(-> ,work ,work))
+
+  ; (std-fan judge left right) — two different branches converged by a judge.
+  ;
+  ;   judge   mediator over the two results.
+  ;   left    first branch. Runs in isolation: it cannot see `right`.
+  ;   right   second branch, likewise isolated.
+  ;
+  ; The plain two-branch square, named. Branch isolation is the value here, not
+  ; a limitation: it is what keeps the second reading from becoming a footnote
+  ; to the first.
+  ;
+  ; Cost: one firing per branch, plus the mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-fan best-account read-the-logs read-the-diff)
+  (_ std-fan ([Fan] (? J) (? A) (? A)) (? A))
+  (~ std-fan (judge left right) '([,judge] ,left ,right))
+
+  ; (std-fan-three judge a b c) — three-way std-fan, same judge semantics.
+  ;
+  ;   judge   mediator over the three results.
+  ;   a       first branch.
+  ;   b       second branch.
+  ;   c       third branch.
+  ;
+  ; Arity family rather than a numeral, as everywhere in std: the language has
+  ; no arithmetic, so wider fans are written out. Reach for std/geometry's
+  ; std-triangle when the branches should see each other.
+  ;
+  ; Cost: one firing per branch, plus the mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-fan-three best-account read-the-logs read-the-diff read-the-tests)
+  (_ std-fan-three ([FanThree] (? J) (? A) (? A) (? A)) (? A))
+  (~ std-fan-three (judge a b c) '([,judge] ,a ,b ,c))
+
+  ; (std-context-apply scope query worker) — Pass a selected tree as an explicit worker argument, independent of nested arrow input.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   worker   one-argument worker macro; receives the selected tree unless the strategy describes a later directive/result.
+  ;
+  ; Example:
+  ;   (std-context-apply scope query worker)
+  ; Cost: One invocation of worker.
+  (~ std-context-apply (scope query worker)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      ,worker
+      selected)))
+)

@@ -1,0 +1,7 @@
+; The bookshop's declared world. `kaos pleroma up` makes it so.
+(
+  (# bookshop/org)
+  (constitution)
+  (grant-sophia "3" "6")
+  (storefront)
+)

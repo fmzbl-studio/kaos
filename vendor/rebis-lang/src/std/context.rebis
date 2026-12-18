@@ -1,0 +1,291 @@
+; std/context — the record as a budget.
+;
+; Three modules already own the operators this one is built from: std/memory has
+; the flashback and the dream, std/imaginary has the space, std/amend has the
+; supersede. What none of them has is the accounting — the question of how much
+; the record is allowed to hold, and what to do when the answer is less than
+; what it currently holds.
+;
+; ── why the record costs something ────────────────────────────────────────
+;
+; Every accepted answer becomes evidence. That is what makes `?` work, and it is
+; also a bill: a recall reads the record, a `+` framing puts it in scope, and so
+; every line in it is paid for again by every later prompt that recalls or frames
+; with one. A long run therefore gets more expensive per stage the longer it runs,
+; and the lines responsible are usually not findings. They are RECEIPTS.
+;
+; A receipt is the answer to a firing that had to happen and has nothing to
+; remember: a command's exit status, a diff, a line of JSON, the word DONE. The
+; work was necessary; its answer is a fact about a subprocess. A flashback may retrieve these receipts
+; alongside the finding it was asked for; callers choose what to accept.
+;
+; ── the two ways out of a space, and the third this module adds ───────────
+;
+; std/imaginary states the choice: a space's own answer crosses out and becomes
+; evidence, or a dream inside it reaches the plane and nothing else. std-noted
+; crosses `nothing`, which leaves no evidence at all.
+;
+; But a caller often needs the work to have HAPPENED and be seen to have
+; happened, without its receipt being what is seen. So: let the space answer
+; something small and free. A quantity is not a receipt, costs no firing, and
+; crosses out as one short line. That is std-performed, and most of this module
+; is that idea applied to the places it turns out to matter.
+;
+; ── cost is explicit at each macro ───────────────────────────────────────
+;
+; Spaces, dreams, flashbacks, supersedes and quantities are all free. Every macro
+; declares its own cost below. std-once, std-compacted and the narrowing
+; helpers also invoke canonical judgment or summarization prompts.
+;
+; Structural module: no prompt text. Every wording a macro needs is a parameter,
+; because a phrasing that decides what gets summarised belongs to the caller who
+; knows the subject, not to a library that does not.
+; Context integration: std-context-briefed.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  (# std/canon)
+
+  ; (std-performed work) — do it; remember that it was done, not what it said.
+  ;
+  ;   work   complete expression. Fires normally and is traced; its answer is
+  ;          read as a receipt and discarded.
+  ;
+  ; The button-press. A tool agent that writes a file, runs a command, or moves
+  ; something answers with a description of having done so, and that description
+  ; is the single most common thing a record fills up with. Inside the space the
+  ; answer is working; the `|1|` is what crosses out, so a later reader sees that
+  ; a step happened without paying for its transcript.
+  ;
+  ; It answers `1`, which is what `%` reads — so a caller can gate on the step
+  ; having run without a second firing to ask whether it did.
+  ;
+  ; Prefer std-noted when the answer taught something a later attempt needs, and
+  ; std-forgotten when nothing about it matters at all.
+  ;
+  ; Example:
+  ;   (std-performed (write-the-checkpoint))
+  ;
+  ; Cost: exactly what work costs. The boundary and the quantity are free.
+  (_ std-performed (? A) Verdict)
+  (~ std-performed (work) '{(-> ,work |1|)})
+
+  ; (std-obtained work source) — press a button, then read the exact value it
+  ; left behind.
+  ;
+  ;   work     complete expression that produces the value OUTSIDE the language
+  ;            — writes a file, fills a port. Its own answer is a receipt.
+  ;   source   what to obtain afterwards, named as `(&: …)` names a source.
+  ;            Interpolated, never fired.
+  ;
+  ; The measurement seam. A number that decides something must not arrive as
+  ; prose: a firing that reports `the Sharpe was 1.78` has put a figure through a
+  ; paraphrase, and the paraphrase is what gets compared. An obtain reads the
+  ; value itself, costs nothing, and cannot round or embellish.
+  ;
+  ; The space is what makes the pair worth naming. Without it the receipt crosses
+  ; out alongside the value and the record holds both — the number, and a sentence
+  ; about the number, competing at every later recall.
+  ;
+  ; Example:
+  ;   (std-obtained (run-the-measurement) state/score/sharpe)
+  ;
+  ; Cost: exactly what work costs. The obtain and the boundary are free.
+  (~ std-obtained (work source) '{(-> ,work (&: ,source))})
+
+  ; (std-forgotten work) — do it without an evidence, plane-memory or result crossing.
+  ;
+  ;   work   complete expression. Fires; neither its answer nor any mark from it
+  ;          survives in accepted evidence or plane memory. The archive persists.
+  ;
+  ; Weaker than std-noted, which keeps the answer for the plane so a later space
+  ; recalls it. This keeps no evidence, plane memory or crossing. Retained
+  ; output remains searchable as imagined-output; this is not archive deletion.
+  ;
+  ; For work whose only product is a side effect. A file was written; the fact
+  ; that a file was written is discoverable by looking at the file, and does not
+  ; need to be a thing the run remembers being told.
+  ;
+  ; Example:
+  ;   (std-forgotten (rotate-the-logs))
+  ;
+  ; Cost: exactly what work costs.
+  (~ std-forgotten (work) '{,work nothing})
+
+  ; (std-once topic work) — establish it if it is not already known, and never
+  ; establish it twice.
+  ;
+  ;   topic   the subject to check for and to keep under. Interpolated as a
+  ;           topic, never fired.
+  ;   work    a one-argument caller macro receiving the topic. Fires ONLY when
+  ;           the record holds nothing on that subject.
+  ;
+  ; The one macro here that saves calls rather than lines. A finding that is
+  ; expensive and stable — a repository's layout, an interface's shape, what a
+  ; failure turned out to be caused by — should be paid for once by the first run
+  ; that needs it and recalled free by every run after.
+  ;
+  ; The gate costs one firing, which is the whole trade: spend one call asking
+  ; whether the work is needed, to avoid spending the work. Worth it whenever the
+  ; work is more than one call, and not otherwise.
+  ;
+  ; Example:
+  ;   (std-once the-retry-queue diagnose)
+  ;
+  ; Cost: one firing for the gate; then either nothing, or `work` once. The
+  ; recall and the dream are free.
+  (_ std-once ([Once] Topic (-> Topic (? A))) (? A))
+  (~ std-once (topic work)
+    '(% (std-substantive (? ,topic))
+        (? ,topic)
+        (! (,work ,topic))))
+
+  ; (std-briefed topic work) — put what is known about a subject into SCOPE for
+  ; a working, rather than into its question.
+  ;
+  ;   topic   the subject to recall. Interpolated, never fired.
+  ;   work    a one-argument caller macro receiving the topic. Every prompt
+  ;           beneath it is framed with the recalled memory.
+  ;
+  ; std/memory's std-grounded builds the memory into one prompt. This frames
+  ; with it instead, so a working with several stages inside it has the context
+  ; available to all of them without any stage restating it. The difference is
+  ; one prompt carrying the memory once versus every prompt carrying it.
+  ;
+  ; A framing is interpolated and never fired, so the cost is the working's alone.
+  ;
+  ; Example:
+  ;   (std-briefed the-retry-queue repair)
+  ;
+  ; Cost: whatever `work` costs. The recall and the framing are free.
+  (_ std-briefed ([Briefing] Topic (-> Topic (? A))) (? A))
+  (~ std-briefed (topic work) '(+ (? ,topic) (,work ,topic)))
+
+  ; (std-compacted topic) — replace everything the record holds on a subject
+  ; with what is now known about it.
+  ;
+  ;   topic   the subject. Recalled, reduced, then superseded under the same
+  ;           name. Interpolated as a topic, never fired.
+  ;
+  ; The operation this module exists for, and the only one that makes a long run
+  ; cheaper rather than merely quieter. A program accumulates on its subjects
+  ; until recall stops being useful: eight lines come back and six are superseded
+  ; steps toward the two that matter.
+  ;
+  ; It needs all three memory operators at once, which is why it is worth a name
+  ; — a flashback to read what is there, a supersede to bury it, and a dream so
+  ; the replacement outlives the run that wrote it. Written out at a call site it
+  ; is easy to get wrong in a way that loses the subject entirely.
+  ;
+  ; Burying is a tombstone rather than a deletion, so the trace still shows what
+  ; was believed and when. Invisible to memory, visible in the account.
+  ;
+  ; The reduction's wording is std/canon's std-established: it keeps conclusions
+  ; and their falsifiers and explicitly discards the reasoning, because a summary
+  ; that preserves the steps has compacted nothing.
+  ;
+  ; Example:
+  ;   (std-compacted the-retry-queue)
+  ;
+  ; Cost: one firing to reduce. The recall, the supersede and the dream are free.
+  (_ std-compacted Topic Memory)
+  (~ std-compacted (topic)
+    '(* ,topic (! (std-established (? ,topic)))))
+
+  ; (std-compacted-by topic work) — the same, with the caller's own reduction.
+  ;
+  ;   topic   the subject. Recalled, then superseded under the same name.
+  ;   work    a one-argument caller macro receiving the recalled memory. Its
+  ;           answer becomes the only thing the record holds on the subject.
+  ;
+  ; std-compacted decides what survives with one protocol wording, which is right
+  ; for most subjects and wrong for a subject whose value is in something that
+  ; wording throws away. A ledger of attempts wants the attempts; a record of
+  ; measurements wants the numbers, not a sentence about them.
+  ;
+  ; So this is the escape hatch, and the pair is deliberate: the abstract form
+  ; for the common case, the parameterised one for when a caller knows better.
+  ;
+  ; Example:
+  ;   (std-compacted-by the-measurements keep-only-the-figures)
+  ;
+  ; Cost: one firing for `work`. The recall, the supersede and the dream are free.
+  (_ std-compacted-by ([Compaction] Topic (-> Memory Memory)) Memory)
+  (~ std-compacted-by (topic work)
+    '(* ,topic (! (,work (? ,topic)))))
+
+  ; (std-narrowed topic question work) — recall a subject, keep only the part
+  ; that bears on a question, and work from that.
+  ;
+  ;   topic      the subject to recall. Interpolated, never fired.
+  ;   question   what the extract must serve. Interpolated into std/canon's
+  ;              std-bearing-on, never fired on its own.
+  ;   work       a one-argument caller macro receiving the narrowed extract.
+  ;
+  ; Between std-briefed, which carries a whole subject into scope, and
+  ; std-compacted, which changes what the record holds. This changes neither: it
+  ; reduces what reaches ONE working, for one step, and memory is untouched.
+  ;
+  ; Use it when a subject is large and the step is specific. Framing a stage with
+  ; everything known about a system in order to ask about one function is how a
+  ; prompt grows past the point where a model reads all of it carefully.
+  ;
+  ; The narrowing happens inside a space, so the extract crosses out and the
+  ; recall it was made from does not become evidence a second time.
+  ;
+  ; Example:
+  ;   (std-narrowed the-retry-queue does-it-drop-on-restart repair)
+  ;
+  ; Cost: two firings — the narrowing and the working. The recall and the
+  ; boundary are free.
+  ; The extract is BOUND rather than threaded through an arrow's `it`. A working
+  ; whose own body starts with an arrow — the ordinary shape — consumes its
+  ; parameter as that arrow's input and never reads the enclosing one, so the
+  ; extract silently arrived empty. A binding hands it over as an argument, which
+  ; every working reads the same way.
+  (_ std-narrowed ([Narrowing] Topic Question (-> Memory (? A))) (? A))
+  (~ std-narrowed (topic question work)
+    '(= narrowed {(std-bearing-on ,question (? ,topic))}
+        (,work narrowed)))
+
+  ; (std-narrowed-two topic-a topic-b question work) — the same, across two
+  ; subjects a step needs together.
+  ;
+  ;   topic-a    the first subject to recall. Interpolated, never fired.
+  ;   topic-b    the second subject.
+  ;   question   what both extracts must serve, as in std-narrowed.
+  ;   work       a TWO-argument caller macro, receiving the first subject's
+  ;              extract and then the second's.
+  ;
+  ; A step reads more than one thing more often than a caller ends up wanting
+  ; to admit: a repair needs both what failed and what the interface it failed
+  ; against actually requires. Narrowing them separately keeps each extract
+  ; specific to the question rather than pre-merging two subjects into one
+  ; recall, which is how an extract ends up carrying detail neither topic
+  ; alone would have kept.
+  ;
+  ; Cost: three firings — one narrowing per subject, then the working. Both
+  ; recalls and the boundaries are free.
+  (_ std-narrowed-two
+     ([Double-Narrowing] Topic Topic Question (-> ([Pair] Memory Memory) (? A)))
+     (? A))
+  (~ std-narrowed-two (topic-a topic-b question work)
+    '(= narrowed-a {(std-bearing-on ,question (? ,topic-a))}
+        (= narrowed-b {(std-bearing-on ,question (? ,topic-b))}
+            (,work narrowed-a narrowed-b))))
+
+  ; (std-context-briefed scope query body) — Frame body with bounded excerpts from the selected scope. Bindings retain the complete tree.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   body   complete expression evaluated under the selected context framing.
+  ;
+  ; Example:
+  ;   (std-context-briefed scope query body)
+  ; Cost: Exactly the cost of body; framing adds zero calls.
+  (~ std-context-briefed (scope query body)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (+ selected ,body)))
+)

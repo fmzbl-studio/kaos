@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:26px}.g{font-size:17px;fill:#93650b;letter-spacing:.1em}.m{font-size:19px}.s{font-size:16px;fill:#665d52}.box{fill:#fffdfa;stroke:#29231d;stroke-width:3}.tint{fill:#f6efe2;stroke:#93650b;stroke-width:3}.edge{fill:none;stroke:#93650b;stroke-width:3}.thin{fill:none;stroke:#b9aa91;stroke-width:2}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="60" class="t">FOUR MARKS</text>
+<text x="60" y="90" class="s">everything else in the language is one of these wearing a sigil</text>
+
+<g><rect x="50" y="130" width="540" height="290" rx="12" class="tint"/>
+<text x="80" y="172" class="g">A PROMPT IS A CALL</text>
+<circle cx="180" cy="262" r="58" class="box"/><text x="180" y="272" text-anchor="middle" class="t">"…"</text>
+<text x="290" y="240" class="s">the only primitive effect</text>
+<text x="290" y="274" class="s">one quoted string,</text>
+<text x="290" y="306" class="s">one model call</text>
+<text x="80" y="382" class="s">nothing else fires by itself</text></g>
+
+<g><rect x="610" y="130" width="540" height="290" rx="12" class="tint"/>
+<text x="640" y="172" class="g">A BOUNDARY IS AN ABSTRACTION</text>
+<circle cx="740" cy="262" r="58" class="box"/><circle cx="740" cy="262" r="30" class="thin"/>
+<text x="850" y="240" class="s">one level of nesting</text>
+<text x="850" y="274" class="s">( ) groups · { } imagines</text>
+<text x="850" y="306" class="s">| | counts exactly</text>
+<text x="640" y="382" class="s">a sigil on the wall says which kind</text></g>
+
+<g><rect x="50" y="450" width="540" height="290" rx="12" class="tint"/>
+<text x="80" y="492" class="g">AN ARROW MOVES AN ANSWER</text>
+<circle cx="150" cy="590" r="34" class="box"/>
+<path d="M195 590 L325 590" class="edge" marker-end="url(#a)"/>
+<circle cx="370" cy="590" r="34" class="box"/>
+<text x="440" y="576" class="s">-&gt; forward</text>
+<text x="440" y="608" class="s">&lt;- backward</text>
+<text x="80" y="702" class="s">order is a dependency claim, not a habit</text></g>
+
+<g><rect x="610" y="450" width="540" height="290" rx="12" class="tint"/>
+<text x="640" y="492" class="g">A SQUARE MEDIATES</text>
+<circle cx="700" cy="552" r="30" class="box"/><circle cx="700" cy="632" r="30" class="box"/>
+<path d="M735 556 L800 580" class="edge" marker-end="url(#a)"/><path d="M735 628 L800 604" class="edge" marker-end="url(#a)"/>
+<rect x="810" y="558" width="76" height="70" rx="6" class="box"/><text x="848" y="602" text-anchor="middle" class="t">[m]</text>
+<text x="920" y="576" class="s">branches first,</text>
+<text x="920" y="608" class="s">then the mediator</text>
+<text x="640" y="702" class="s">independence a host may run in parallel</text></g>
+
+<rect x="50" y="775" width="1100" height="175" rx="12" class="box"/>
+<text x="600" y="818" text-anchor="middle" class="g">THE SAME FOUR, WRITTEN</text>
+<text x="80" y="866" class="m">(["Which explanation fits?"]</text>
+<text x="116" y="898" class="m">(-&gt; "Collect the failing cases" "Explain as configuration")</text>
+<text x="116" y="930" class="m">(-&gt; "Collect the failing cases" "Explain as data"))</text>
+
+<text x="600" y="1015" text-anchor="middle" class="s">A SIGIL CHANGES WHAT A SHAPE DOES</text>
+<text x="600" y="1055" text-anchor="middle" class="s">$ is a boundary that composes text instead of firing four times</text>
+<text x="600" y="1091" text-anchor="middle" class="s">? is a boundary that recalls instead of asking</text>
+<text x="600" y="1127" text-anchor="middle" class="s">% is a boundary that runs exactly one of its operands</text>
+</svg>

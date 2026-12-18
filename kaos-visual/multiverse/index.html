@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kaos / Multiverse</title>
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon-16.png" type="image/png" sizes="16x16">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="stylesheet" href="fonts.css" />
+<link rel="stylesheet" href="multiverse.css" />
+</head>
+<body>
+<header id="top">
+  <div class="brand">
+    <h1>Kaos <span class="dim">/ Multiverse</span></h1>
+  </div>
+  <nav id="views">
+    <select id="view-select" title="switch view" aria-label="switch view">
+      <option value="simple">Simple</option>
+      <option value="beings">Beings</option>
+      <option value="gods">Gods</option>
+      <option value="rituals">Rituals</option>
+      <option value="rebis">Rebis</option>
+      <option value="runs">Runs</option>
+    </select>
+    <button data-view="beings">Beings</button>
+    <button data-view="gods">Gods</button>
+    <button data-view="rituals">Rituals</button>
+    <button data-view="rebis">Rebis</button>
+    <button data-view="runs">Runs</button>
+  </nav>
+  <div class="top-right">
+    <span id="summary-line" class="dim">reading the store…</span>
+    <span id="freshness" class="dim" title="last read of the store"></span>
+    <button id="refresh" title="re-read the store">↻</button>
+    <label class="autoload dim" title="re-read every few seconds">
+      <input type="checkbox" id="autoload" checked> live
+    </label>
+  </div>
+</header>
+
+<main>
+  <section id="view-simple" class="view active">
+    <div class="view-head">
+      <h2>Simple</h2>
+      <p class="dim">One glance at the multiverse: who is here, what is running. Use the dropdown
+        (or the tabs) to open the full views — Beings, Gods, Rituals, Rebis, Runs.</p>
+    </div>
+    <div id="simple-cards" class="cards"></div>
+    <div class="graph-wrap simple-wrap">
+      <h3>latest in the chronicle <span class="dim">(most recent first)</span></h3>
+      <div id="simple-chronicle" class="chronicle"></div>
+    </div>
+  </section>
+
+  <section id="view-beings" class="view">
+    <div class="view-head">
+      <h2>Beings</h2>
+      <p class="dim">Every agent in the God session, and the network that binds them. Hover a node; click to focus.</p>
+    </div>
+    <div id="beings-grid" class="beings-grid"></div>
+    <div class="graph-wrap">
+      <h3>network graph</h3>
+      <svg id="net-graph" viewBox="0 0 900 420" preserveAspectRatio="xMidYMid meet"></svg>
+      <div id="graph-tip" class="tip" hidden></div>
+    </div>
+    <div class="graph-wrap">
+      <h3>universe memory <span class="dim">(folded — most recent first)</span></h3>
+      <pre id="memory-pre" class="memory-pre">…</pre>
+    </div>
+  </section>
+
+  <section id="view-gods" class="view">
+    <div class="view-head">
+      <h2>Gods</h2>
+      <p class="dim">The multiverse catalogue, and every God in the origin universe's members.</p>
+    </div>
+    <div class="cards" id="gods-cards"></div>
+    <div class="graph-wrap">
+      <h3>universe memory</h3>
+      <pre id="memory-pre-gods" class="memory-pre">…</pre>
+    </div>
+  </section>
+
+  <section id="view-rituals" class="view">
+    <div class="view-head">
+      <h2>Rituals</h2>
+      <p class="dim">Universe rites: laws that bind every being, and the chronicle of origin —
+        founding, decree, summoning, attunement, invocation.</p>
+    </div>
+    <div class="two-col">
+      <div>
+        <h3>laws of the universe</h3>
+        <div id="laws-list" class="laws-list"></div>
+        <h3 style="margin-top:1.5rem">ritual records</h3>
+        <div id="ritual-records" class="cards small"></div>
+      </div>
+      <div>
+        <h3>chronicle of origin</h3>
+        <div id="chronicle" class="chronicle"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-rebis" class="view">
+    <div class="view-head">
+      <h2>Rebis</h2>
+      <p class="dim">Rebis programs: the repo's own `.rebis` files, plus the orchestration source
+        the God session is running.</p>
+    </div>
+    <div class="cards" id="rebis-programs"></div>
+  </section>
+
+  <section id="view-runs" class="view">
+    <div class="view-head">
+      <h2>Runs</h2>
+      <p class="dim">The Rebis run desk: every run of a program, kept as the desk keeps them.</p>
+    </div>
+    <div id="runs-table" class="runs-table"></div>
+  </section>
+</main>
+
+<footer id="foot">
+  <span class="dim">kaos multiverse UI — a read-only lens over the live Kaos store.</span>
+  <span class="dim" id="paths-line"></span>
+  <span class="dim" id="error-line"></span>
+</footer>
+
+<script src="api.js"></script>
+<script src="views.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

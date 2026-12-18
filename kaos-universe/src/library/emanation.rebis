@@ -1,0 +1,64 @@
+; pleroma/emanation — how an Aeon brings forth Archons of its own.
+;
+; An Aeon holds one optional program, its emanation. Every host that has the
+; Aeon open evaluates it on a slow tick, against the Aeon's own gnosis and
+; census. It fires no model and answers with rites, so the costly thing it can
+; do is enthrone an Archon — and only when a gate it wrote says the Aeon needs
+; one. (A rule from pleroma/theurgy — when-judged — gates on a model's verdict
+; instead; such an emanation is enacted at most hourly, see there.) Nobody schedules it: an Aeon left running long enough brings forth the
+; Archons its own history implies.
+;
+;   (emanation
+;     (when-archonless "Steward" "Take stock of this Aeon and report what it is for.")
+;     (when-crowded "12" "Coordinator" "Too much is running at once. Collapse the duplicated work.")
+;     (when-recurs "failed" "build" "3" "Build Warden" "The build keeps failing. Find the cause and fix it."))
+;
+; A name may be "": the Aeon then names the Archon itself.
+;
+; Cost: none per tick. A rule that fires costs one Archon.
+(
+  (# pleroma/core)
+
+  ; (sense of than) — the gate every rule is built on: archonless, crowded,
+  ; fateless, quiet, or recurs:<verb>:<object>. Answers 1 or 0 from the
+  ; Aeon's state and this mystery: no model, no interpretation.
+  (_ sense ([Sense] Name (? Threshold)) Flag)
+  (~ sense (of than) ($ "⟦sense\n::of\n" of "\n::than\n" than "\n⟧"))
+
+  ; (when-archonless name objective) — enthrone an Archon when the Aeon has none.
+  (_ when-archonless ([Archonless] Name Text) Archon)
+  (~ when-archonless (name objective)
+    (% (sense "archonless" "0") (enthrone name objective) '()))
+
+  ; (when-crowded than name objective) — enthrone a coordinator when more
+  ; than `than` beings are working at once.
+  (_ when-crowded ([Crowded] Count Name Text) Archon)
+  (~ when-crowded (than name objective)
+    (% (sense "crowded" than) (enthrone name objective) '()))
+
+  ; (when-quiet seconds name objective) — enthrone an Archon when nothing has
+  ; been remembered for `seconds`.
+  (_ when-quiet ([Quiet] Seconds Name Text) Archon)
+  (~ when-quiet (seconds name objective)
+    (% (sense "quiet" seconds) (enthrone name objective) '()))
+
+  ; (when-recurs verb object times name objective) — enthrone an Archon when
+  ; a motif keeps coming back in the Aeon's gnosis.
+  (_ when-recurs ([Recurs] Name Name Count Name Text) Archon)
+  (~ when-recurs (verb object times name objective)
+    (% (sense ($ "recurs:" verb ":" object) times) (enthrone name objective) '()))
+
+  ; (when-fateless name objective) — enthrone a lawgiver in an Aeon with no Fate.
+  (_ when-fateless ([Fateless] Name Text) Archon)
+  (~ when-fateless (name objective)
+    (% (sense "fateless" "0") (enthrone name objective) '()))
+
+  ; (emanation ,rules) — an emanation is its rules, evaluated in order.
+  (~ emanation (,rules) ($ "⟦run\n::body\n" rules "\n⟧"))
+
+  ; (seeded-aeon) — the three rules a new Aeon starts with.
+  (~ seeded-aeon ()
+    ((when-archonless "" "Take stock of this Aeon: what it holds, what it is for, and what should happen next.")
+     (when-crowded "12" "" "Too much is running at once. Find the duplicated work and collapse it.")
+     (when-quiet "86400" "" "Nothing has happened here for a day. Find out whether that is right, and say what should happen next.")))
+)

@@ -1,0 +1,43 @@
+(
+  ;; ===== THEATRON =====
+  ;; A showcase multiverse: a Pleroma built to display the framework's
+  ;; machinery — emanation, syzygy, kenoma, choir, watch, providence —
+  ;; while spending at most one dollar of model calls.
+
+  ;; 1. The stage: an Aeon built for display.
+  (aeon "Theatron")
+
+  ;; 2. Its law: the dollar is the frame everything else stands inside.
+  (in-aeon "Theatron" "spend" (ceiling "model calls" "one dollar, total; no Angel takes a task that cannot be finished inside what remains"))
+  (in-aeon "Theatron" "proof" (gate "the framework is working" "the command output, log line or rite receipt attached in the report that claims it"))
+  (in-aeon "Theatron" "finish" (obligation "before reporting work complete, run the check the work names and paste its result"))
+  (in-aeon "Theatron" "voice" (manner "short, concrete, evidence first"))
+
+  ;; 3. The display court: a pantheon that makes and breaks its own exhibit,
+  ;;    with a keeper whose whole work is holding the ceiling.
+  (enthrone-in "Theatron" "Exhibit"
+    "Keep one running demonstration of the framework: a small mystery planned, cast, and verified, end to end.")
+  (in-archon "Exhibit"
+    (= seer (emanate "Seer" "Find what in the framework is worth showing next: read the gnosis, pick the smallest rite not yet shown, write it down.")
+      (= maker (emanate "Maker" "Turn the Seer's pick into a mystery, plan it, and report the planned rites before anything is cast.")
+        (= critic (emanate "Critic" "Try to break the Maker's plan: wrong arities, bad types, missing evidence. Answer with the exact failure, or a clean pass.")
+          (= keeper (emanate "Dollar-keeper" "Audit this Aeon against its Fate spend: the ceiling of one dollar of model calls. Answer with the numbers.")
+            (yoke seer maker)
+            (yoke maker critic)
+            (note "Dollar-keeper" "guards" "spend" "The watch below makes the ceiling self-policing: on every quiet interval it audits what was spent and speaks only when the numbers threaten the dollar.")
+            (set-watch keeper "1800" "Audit this Aeon against the Fate spend. Answer nothing while the total is inside the dollar.")
+            (set-watch critic "3600" "Re-verify the latest cast exhibit still plans clean. Answer nothing when it does."))))))
+
+  ;; 4. The proving ground: a Kenoma — an Aeon in the Emptiness, walled off,
+  ;;    with a syzygy home so what an experiment learns is known here.
+  (kenoma "Foundry" "Try framework experiments that might misbehave, somewhere they cannot damage the exhibit.")
+  (in-aeon "Foundry" "spend" (ceiling "model calls" "whatever remains of the one-dollar budget shared with Theatron; an experiment that would exceed it is refused, not run"))
+  (syzygy "Theatron" "Foundry" "memory,proclaim")
+
+  ;; 5. Providence: the exhibit never grows past what the dollar allows.
+  (bounded "12" (in-archon "Exhibit"
+    (choir "Verify one rite of the framework, smallest first, and record the evidence." "Ana" "Bo")))
+
+  ;; 6. The chronicle: the Pleroma remembers what was shown.
+  (note "Theatron" "exhibits" "framework" "Every rite demonstrated here is planned first, cast once, and verified by command output — the dollar buys proofs, not activity.")
+)

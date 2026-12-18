@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:24px}.g{font-size:16px;fill:#93650b;letter-spacing:.08em}.s{font-size:16px;fill:#665d52}.m{font-size:19px}.box{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}.wall{fill:#f6efe2;stroke:#93650b;stroke-width:3}.over{fill:#f2e4de;stroke:#8a3328;stroke-width:3}</style></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="58" class="t">WHAT ENDS ONE PROGRAM</text>
+<text x="60" y="88" class="s">three bounds, none of them syntactic, and each with a different remedy</text>
+
+<g><rect x="50" y="130" width="1100" height="290" rx="12" class="wall"/>
+<text x="80" y="174" class="g">THE RECORD BOUNDS SUBJECT COHERENCE</text>
+<text x="80" y="222" class="s">recall is topical retrieval over one store. While a program covers one subject, a</text>
+<text x="80" y="258" class="s">flashback returns evidence about the question. As it covers several, retrieval starts</text>
+<text x="80" y="294" class="s">returning matter from a neighbouring subject, and what a prompt receives stops</text>
+<text x="80" y="330" class="s">being about what it asked.</text>
+<text x="80" y="386" class="m">remedy: separate records</text></g>
+
+<g><rect x="50" y="450" width="1100" height="290" rx="12" class="wall"/>
+<text x="80" y="494" class="g">THE CHECKPOINT BOUNDS THE FAILURE DOMAIN</text>
+<text x="80" y="542" class="s">recovery replays completed answers and retries the first unfinished unit, so what</text>
+<text x="80" y="578" class="s">matters is the size of a unit rather than the length of the run. A long program of</text>
+<text x="80" y="614" class="s">short units recovers well; a short program whose units are themselves long does</text>
+<text x="80" y="650" class="s">not, and no decomposition inside a unit changes that.</text>
+<text x="80" y="706" class="m">remedy: smaller units</text></g>
+
+<g><rect x="50" y="770" width="1100" height="290" rx="12" class="over"/>
+<text x="80" y="814" class="g">SELF-REFERENCE BOUNDS THE SOURCE</text>
+<text x="80" y="862" class="s">&lt;&gt; puts the program's own text in a prompt and &gt;&lt; returns text that becomes</text>
+<text x="80" y="898" class="s">program. Both make the source a value the system pays to carry. A program too</text>
+<text x="80" y="934" class="s">large to sit beside a generation prompt can no longer rewrite itself — which is</text>
+<text x="80" y="970" class="s">ordinarily the capability the growth was undertaken for.</text>
+<text x="80" y="1026" class="m">remedy: separate programs</text></g>
+
+<text x="600" y="1110" text-anchor="middle" class="s">SPLITTING A PROGRAM FOR THE WRONG BOUND PRODUCES MORE PROGRAMS WITH THE SAME PROBLEM</text>
+<text x="600" y="1150" text-anchor="middle" class="s">a long trace is not evidence of any of the three</text>
+</svg>

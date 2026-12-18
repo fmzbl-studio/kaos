@@ -1,0 +1,172 @@
+; std/harness — solving one stated problem, as a shape rather than a call.
+;
+; The rest of the library gives you the pieces: std/spread fires one working k
+; ways, std/flow converges differing branches, std/committee shares a brief
+; before deliberating, std/assurance checks a result and repairs it. What was
+; missing is the ordinary composition of those pieces that a host reaches for
+; when it has ONE question and wants a good answer to it — and hosts were
+; writing that composition out by hand, in Rust, where it cannot be read or
+; edited by the person whose question it is.
+;
+; ── why the attempts differ ─────────────────────────────────────────────────
+;
+; std/spread's best-of-k splices the SAME working into every branch, which
+; samples one framing k times. That cancels draw noise and nothing else: when a
+; model is systematically wrong about a question it is wrong the same way three
+; times, and the vote elects the mistake with more confidence than one attempt
+; would have had.
+;
+; Measured, on a twenty-problem arithmetic suite against a 35B local model:
+; identical resampling took 14/20 to 17/20 and LOST one it had previously got
+; right, because the correct value was outvoted two to one. The failures were
+; not noise. They were a framing that led the model down the same path each
+; time.
+;
+; So std-attempt takes three DIFFERENT leads onto the same task. Same price as
+; best-of-three, different error correlation — the mediator arbitrates between
+; approaches rather than counting a chorus.
+;
+; ── why the task is a parameter and never spliced text ──────────────────────
+;
+; Every macro here takes `task` and passes it as an operand. A host that builds
+; the question into the prompt string instead has to quote it, and a question
+; containing a quote mark then changes the program's shape. Passed as an
+; operand it is data in every branch, and the person's own words reach the
+; model unedited — which is the property a host loses the moment it starts
+; rewriting the question to fit its template.
+;
+; Structural module: no prompt text. Leads, judges, verifiers and gates are all
+; caller parameters, per the library's rule. See std/canon for the canonical
+; binary phrasing a gate should use.
+; Context integration: std-context-attempt.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-attempt judge lead-a lead-b lead-c task) — three approaches, judged.
+  ;
+  ;   judge    mediator over the three attempts. A symbol keeps the selection
+  ;            promptless; a prompt judge costs one call and can reason about
+  ;            WHY the attempts differ, which is usually what you want when
+  ;            they disagree on a number.
+  ;   lead-a   first approach: text placed before the task.
+  ;   lead-b   second approach.
+  ;   lead-c   third approach.
+  ;   task     the problem, read verbatim by each attempt.
+  ;
+  ; Prefer std/spread's std-best-of-three when the working is already varied
+  ; enough that resampling explores it — a long agentic task is; a one-line
+  ; arithmetic question is not.
+  ;
+  ; Cost: four firings — three attempts and one mediation.
+  ;
+  ; Example:
+  ;   (std-attempt pick-the-agreed
+  ;     step-by-step second-method restate-constraints the-question)
+  (_ std-attempt
+     ([Attempt] (? J) (? L) (? L) (? L) (? T))
+     (? C))
+  (~ std-attempt (judge lead-a lead-b lead-c task)
+    '([,judge]
+      ($ ,lead-a ,task)
+      ($ ,lead-b ,task)
+      ($ ,lead-c ,task)))
+
+  ; (std-briefed-attempt brief judge lead-a lead-b lead-c task) — the same,
+  ; under a shared reading of the problem.
+  ;
+  ;   brief   text placed before the task to produce the shared reading. Fired
+  ;           ONCE; its answer reaches every attempt as INPUT through the arrow.
+  ;           It should extract and must not solve — a brief containing an
+  ;           answer collapses three attempts into one attempt agreeing with
+  ;           itself, which costs four firings to learn nothing.
+  ;
+  ; This is std/committee's chaired panel with the panelists specialised to
+  ; leads on one task. Reach for it when the problem states constraints that
+  ; are easy to skim past, and the attempts keep missing different ones.
+  ;
+  ; Cost: five firings — the brief, three attempts, one mediation.
+  (_ std-briefed-attempt
+     ([Briefed] (? B) (? J) (? L) (? L) (? L) (? T))
+     (? C))
+  (~ std-briefed-attempt (brief judge lead-a lead-b lead-c task)
+    '(-> ($ ,brief ,task)
+         (std-attempt ,judge ,lead-a ,lead-b ,lead-c ,task)))
+
+  ; (std-checked verify gate accept repair work) — run it, check it, take the
+  ; correction if the check found one.
+  ;
+  ;   verify   text placed before the task for the checking pass. It receives
+  ;            the proposed answer as INPUT. Name a METHOD — substitute it
+  ;            back and recompute — rather than asking for a check: a model
+  ;            asked vaguely to check restates its reasoning and agrees with
+  ;            itself, which is exactly the failure a confident wrong answer
+  ;            already is.
+  ;   gate     a 0/1 question over the verification. Anything but exactly 0 or
+  ;            1 raises InvalidCondition and runs neither branch. See
+  ;            std/canon's std-binary.
+  ;   accept   text run when the gate answers 1.
+  ;   repair   text run when it answers 0.
+  ;   work     the expression producing the answer to be checked.
+  ;
+  ; The gate is what makes this different from simply appending a verifier: a
+  ; verification nobody branches on is a paragraph, not a check.
+  ;
+  ; Cost: `work`, plus three firings — verify, gate, and one branch.
+  (_ std-checked ([Checked] (? A) (? G) (? A) (? A) (? A)) (? A))
+  (~ std-checked (verify gate accept repair work)
+    '(-> ,work
+         (-> ,verify
+             (% ,gate ,accept ,repair))))
+
+  ; (std-solve brief judge lead-a lead-b lead-c verify gate accept repair task)
+  ; — the whole shape: read, attempt three ways, judge, check, repair.
+  ;
+  ; The composition a host writing answer-this-well ends up at, named once so
+  ; it is not rewritten slightly differently in every host. Every piece is a
+  ; parameter, so a caller who wants a different judge or no brief reaches for
+  ; std-attempt or std-checked directly rather than passing something empty.
+  ;
+  ; Cost: eight firings — brief, three attempts, mediation, verify, gate, and
+  ; one branch.
+  ; `verify`, `accept`, `repair` and the ANSWER are one variable, not four.
+  ; They are all positions on the single chain std-checked builds —
+  ; `work → verify → (% gate accept repair)` — so the composition already
+  ; identifies them, and the answer is whichever branch ran. Declaring the
+  ; verifier a `V` and the answer a `C` claimed two of those positions were
+  ; unrelated to the rest, which the body contradicted the moment it
+  ; composed them. `brief`, `judge`, the leads and the task stay separate:
+  ; they reach std-briefed-attempt, which is instantiated fresh here and
+  ; genuinely does not constrain them.
+  (_ std-solve
+     ([Solve] (? B) (? J) (? L) (? L) (? L)
+              (? A) (? G) (? A) (? A) (? T))
+     (? A))
+  (~ std-solve (brief judge lead-a lead-b lead-c verify gate accept repair task)
+    '(std-checked ,verify ,gate ,accept ,repair
+       (std-briefed-attempt ,brief ,judge ,lead-a ,lead-b ,lead-c ,task)))
+
+  ; (std-context-attempt scope query judge first second third task) — Frame all three attempt prompts with the same archived selection.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   judge   mediator expression; a symbol judges locally, an executable mediator may call models.
+  ;   first   pure lead-in text interpolated into one attempt prompt.
+  ;   second   pure lead-in text interpolated into one attempt prompt.
+  ;   third   pure lead-in text interpolated into one attempt prompt.
+  ;   task   caller text or prompt composition; interpolated by the enclosing operation.
+  ;
+  ; Example:
+  ;   (std-context-attempt scope query judge first second third task)
+  ; Cost: Three attempt calls, plus judge mediation.
+  (~ std-context-attempt (scope query judge first second third task)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (+ selected (
+      std-attempt
+      ,judge
+      ,first
+      ,second
+      ,third
+      ,task))))
+)

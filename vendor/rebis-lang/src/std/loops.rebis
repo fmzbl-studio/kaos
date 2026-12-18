@@ -1,0 +1,96 @@
+; std/loops — iteration and convergence.
+;
+; There is no recursion operator. A macro may call itself, and the lazy `%` gate
+; decides whether the recursive call expands at all — that is the entire
+; mechanism, and it is why these terminate: the continuation that would recurse
+; is never expanded once the stop rule answers 1.
+;
+; There is also no base case beyond the stop rule. The runtime's expansion and
+; model-call budgets are the hard backstop, and a stop rule that never answers 1
+; will reach them. Keep stop rules cheap, explicit, and decisive.
+;
+; Both macros bind the stepped value with `=` before testing it, and that is
+; load-bearing rather than tidy. A spliced parameter re-executes wherever it
+; appears, and a model is not a function — so writing the step into the test AND
+; into the branch judged one answer and returned a different one, and the round
+; count multiplied the firings. A binding runs the step once per round: the
+; value judged, the value returned, and the value carried forward are the same
+; value, and the loop costs one step a round.
+;
+; Structural module: no prompt text — the value, the step, and the stop rule are
+; caller parameters.
+; Context integration: std-context-loop.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-loop value step stop) — iterate `step` until `stop` answers 1.
+  ;
+  ;   value   the current subject. On the first call the seed; thereafter the
+  ;           previous round's stepped result.
+  ;   step    a one-argument caller macro producing the next value.
+  ;   stop    a one-argument 0/1 judge (see std/canon's std-binary for the
+  ;           protocol, or std/seam's std-gated-by for a mechanical verdict from
+  ;           the host). Any answer other than exactly 0 or 1 raises
+  ;           InvalidCondition and runs neither branch.
+  ;
+  ; Cost: one step firing and one stop call per round. The stepped value is
+  ; bound, so the answer the stop rule judged is the answer the next round
+  ; carries.
+  ;
+  ; Example:
+  ;   (std-loop rough-draft tighten short-enough)
+  (_ std-loop ([Loop] (? A) (-> (? A) (? A)) (-> (? A) Verdict)) (? A))
+  (~ std-loop (value step stop)
+    (% (stop value)
+       value
+       (= stepped (step value) (std-loop stepped step stop))))
+
+  ; (std-stabilize value step same) — iterate until refinement stops changing
+  ; the answer.
+  ;
+  ;   value   the current subject.
+  ;   step    a one-argument caller macro producing the next value.
+  ;   same    a TWO-argument 0/1 comparator over the value and its stepped
+  ;           result; see std/canon's std-agreed. Answering 1 means the step
+  ;           made no material difference, and the stepped value is returned.
+  ;
+  ; Convergence rather than a target. std-loop stops when the answer is good
+  ; enough by some external rule; std-stabilize stops when further work stops
+  ; paying. Use it when there is no test for done, only a test for unchanged.
+  ;
+  ; Cost: one step firing and one comparator call per round. Before the binding
+  ; existed this macro judged one stepped draft and returned another, because
+  ; `(step value)` written three times fired three times; the answer it called
+  ; converged was never the answer it gave back.
+  ;
+  ; Example:
+  ;   (std-stabilize rough-draft tighten std-agreed)
+  (_ std-stabilize
+     ([Stabilize] (? A) (-> (? A) (? A)) (-> ([Pair] (? A) (? A)) Verdict))
+     (? A))
+  (~ std-stabilize (value step same)
+    (= stepped (step value)
+      (% (same value stepped)
+         stepped
+         (std-stabilize stepped step same))))
+
+  ; (std-context-loop scope query step stop) — Seed a judged loop from one selected tree. Step and stop receive the current value.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   step   one-argument macro producing the next value of the loop.
+  ;   stop   one-argument gate macro over the current value; 1 stops before the next step.
+  ;
+  ; Example:
+  ;   (std-context-loop scope query step stop)
+  ; Cost: The existing loop cost; selection adds no calls.
+  (~ std-context-loop (scope query step stop)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      std-loop
+      selected
+      ,step
+      ,stop)))
+)

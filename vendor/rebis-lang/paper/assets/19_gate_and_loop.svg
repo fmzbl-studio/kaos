@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:24px}.g{font-size:16px;fill:#93650b;letter-spacing:.08em}.s{font-size:16px;fill:#665d52}.m{font-size:17px}.node{fill:#fffdfa;stroke:#29231d;stroke-width:3}.tint{fill:#f6efe2;stroke:#93650b;stroke-width:3}.dead{fill:#fffdfa;stroke:#cec7bb;stroke-width:2;stroke-dasharray:8 6}.edge{fill:none;stroke:#93650b;stroke-width:3}.faint{fill:none;stroke:#cec7bb;stroke-width:2;stroke-dasharray:8 6}.pane{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="58" class="t">THE GATE, THE BIND, AND WHY RECURSION ENDS</text>
+<text x="60" y="88" class="s">the only lazy form in the language, and the two things that depend on it</text>
+
+<rect x="50" y="120" width="1100" height="330" rx="10" class="pane"/>
+<text x="80" y="162" class="g">% RUNS ONE BRANCH, AND CHARGES FOR ONE</text>
+<rect x="90" y="200" width="200" height="80" rx="8" class="tint"/><text x="190" y="248" text-anchor="middle" class="m">condition</text>
+<path d="M300 226 L400 200" class="edge" marker-end="url(#a)"/>
+<path d="M300 254 L400 330" class="faint"/>
+<rect x="410" y="168" width="230" height="80" rx="8" class="node"/><text x="525" y="216" text-anchor="middle" class="m">taken</text>
+<rect x="410" y="300" width="230" height="80" rx="8" class="dead"/><text x="525" y="348" text-anchor="middle" class="s">not taken</text>
+<text x="690" y="196" class="s">runs, and is paid for</text>
+<text x="690" y="332" class="s">not run, not partly run,</text>
+<text x="690" y="366" class="s">not charged for</text>
+<text x="80" y="424" class="s">a gate is a discount: every % in this paper removes calls on the path not taken</text>
+
+<rect x="50" y="480" width="530" height="290" rx="10" class="pane"/>
+<text x="80" y="522" class="g">= PAYS ONCE</text>
+<circle cx="160" cy="600" r="42" class="node"/><text x="160" y="608" text-anchor="middle" class="s">ask</text>
+<path d="M205 600 L275 600" class="edge" marker-end="url(#a)"/>
+<rect x="285" y="565" width="120" height="70" rx="8" class="tint"/><text x="345" y="608" text-anchor="middle" class="m">name</text>
+<path d="M345 640 L345 690" class="edge" marker-end="url(#a)"/>
+<text x="345" y="722" text-anchor="middle" class="s">used three times</text>
+<text x="80" y="756" class="s">without it, the same prompt is written thrice and fires thrice</text>
+
+<rect x="620" y="480" width="530" height="290" rx="10" class="pane"/>
+<text x="650" y="522" class="g">NO MEMOIZATION, ON PURPOSE</text>
+<text x="650" y="570" class="s">two identical prompts are two calls,</text>
+<text x="650" y="606" class="s">because collapsing them silently would</text>
+<text x="650" y="642" class="s">make the count on the page wrong</text>
+<text x="650" y="678" class="s">in the other direction</text>
+<text x="650" y="734" class="m">the page is the bill</text>
+
+<rect x="50" y="800" width="1100" height="240" rx="10" class="pane"/>
+<text x="80" y="842" class="g">RECURSION TERMINATES THROUGH THE GATE</text>
+<rect x="90" y="880" width="180" height="76" rx="8" class="tint"/><text x="180" y="926" text-anchor="middle" class="m">step</text>
+<path d="M280 918 L370 918" class="edge" marker-end="url(#a)"/>
+<rect x="380" y="880" width="180" height="76" rx="8" class="tint"/><text x="470" y="926" text-anchor="middle" class="m">stop?</text>
+<path d="M470 962 Q470 1010 300 1010 Q180 1010 180 962" class="edge" marker-end="url(#a)"/>
+<path d="M570 918 L680 918" class="edge" marker-end="url(#a)"/>
+<rect x="690" y="880" width="180" height="76" rx="8" class="node"/><text x="780" y="926" text-anchor="middle" class="m">done</text>
+<text x="920" y="906" class="s">a macro may call</text>
+<text x="920" y="940" class="s">its own name</text>
+
+<text x="600" y="1110" text-anchor="middle" class="s">SO THE LANGUAGE NEEDS NO LOOPING FORM, AND EXPANSION STAYS BOUNDED</text>
+<text x="600" y="1150" text-anchor="middle" class="s">a macro that expands without limit produces a diagnostic, never a hang</text>
+</svg>

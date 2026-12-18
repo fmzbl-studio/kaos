@@ -1,0 +1,144 @@
+//! The input channel for `(& port body)` in hosted runs.
+//!
+//! A Rebis program that reaches an input port stops until the host delivers a
+//! value. The TUI owns the delivery: when the user gives a selected, awaiting
+//! run some input, it writes that value here; the paused child reads it on
+//! resume and continues. The mechanism mirrors [`crate::rebis_supervisor`] — a
+//! single per-run sidecar file, no process-control authority crossing into the
+//! child.
+
+use std::path::{Path, PathBuf};
+
+/// Environment variable carrying one run's input-delivery file.
+pub const INLET_PATH_ENV: &str = "KAOS_REBIS_INLET";
+
+/// The prefix a paused child prints (as a pause reason) while awaiting input,
+/// followed by the port name. The TUI matches this to know the run is waiting
+/// for the user rather than for a transient provider condition to clear.
+pub const AWAIT_PREFIX: &str = "awaiting input on port ";
+
+/// The pause reason a child emits while blocked on `port`.
+#[must_use]
+pub fn await_reason(port: &str) -> String {
+    format!("{AWAIT_PREFIX}{port}")
+}
+
+/// The port a pause reason is awaiting input on, if it is an await-input pause.
+#[must_use]
+pub fn awaited_port(reason: &str) -> Option<&str> {
+    reason.strip_prefix(AWAIT_PREFIX).map(str::trim)
+}
+
+/// Resolve the delivery-file path once when a hosted child is constructed.
+#[must_use]
+pub fn path_from_env() -> Option<PathBuf> {
+    std::env::var_os(INLET_PATH_ENV).map(PathBuf::from)
+}
+
+/// Take a value the host delivered for `port`, clearing it so the next port on
+/// the same run blocks again. The file's first line names the port; the rest is
+/// the value. A mismatched or missing file means nothing has been delivered.
+#[must_use]
+pub fn take_input(path: &Path, port: &str) -> Option<String> {
+    let contents = std::fs::read_to_string(path).ok()?;
+    let (head, value) = contents.split_once('\n')?;
+    // Compared flattened, because the port may have travelled through the
+    // pause protocol, which turns newlines and tabs into spaces. A comparison
+    // that did not account for that failed to match a value that HAD been
+    // delivered, and the child parked again on the same question.
+    let port = port.split_whitespace().collect::<Vec<_>>().join(" ");
+    let port = port.as_str();
+    let head_owned = head.split_whitespace().collect::<Vec<_>>().join(" ");
+    let head = head_owned.as_str();
+    if head.trim() != port {
+        return None;
+    }
+    // One delivery per file: remove it so a later `&` on the same run waits.
+    let _ = std::fs::remove_file(path);
+    Some(value.to_string())
+}
+
+/// Deliver `value` to the run's port (called by the host/TUI). The child picks
+/// it up on its next read of the inlet file.
+///
+/// # Errors
+///
+/// Returns an I/O error when the delivery file cannot be written.
+pub fn deliver(path: &Path, port: &str, value: &str) -> std::io::Result<()> {
+    // The first line names the port, so a port containing a newline would be
+    // unrepresentable: everything after the break would be read as the value
+    // and the port would never match. Flattened on the way in, the same way a
+    // question is flattened before it becomes a port, so the two agree by
+    // construction.
+    let port = port.split_whitespace().collect::<Vec<_>>().join(" ");
+    std::fs::write(path, format!("{port}\n{value}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A question used as a port survives the round trip.
+    ///
+    /// The pause protocol sanitises its reason — newlines become spaces so the
+    /// marker stays one line — and the host parses the port back out of that.
+    /// A port containing newlines therefore arrived under a different name
+    /// than the child was waiting on: the value was delivered, the comparison
+    /// failed, and the child parked again on the same question. Forever.
+    #[test]
+    fn a_port_that_travelled_through_the_pause_protocol_still_matches() {
+        let dir = std::env::temp_dir().join(format!("kaos-inlet-q-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("run.inlet");
+
+        let asked = "Does this run trade REAL MONEY?\n\nType exactly LIVE.";
+        let sanitised = asked.replace(['\n', '\r', '\t'], " ");
+
+        deliver(&path, asked, "LIVE").expect("delivered");
+        assert_eq!(
+            take_input(&path, &sanitised),
+            Some("LIVE".to_string()),
+            "the same question, differently whitespaced, is the same port"
+        );
+
+        // A genuinely different question is still a different port.
+        deliver(&path, asked, "LIVE").expect("delivered");
+        assert_eq!(take_input(&path, "something else entirely"), None);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_delivered_value_round_trips_and_clears() {
+        let dir = std::env::temp_dir().join(format!("kaos-inlet-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("run.inlet");
+
+        assert_eq!(take_input(&path, "input"), None, "nothing delivered yet");
+        deliver(&path, "input", "from another agent").unwrap();
+        assert_eq!(
+            take_input(&path, "input").as_deref(),
+            Some("from another agent")
+        );
+        // A second take blocks again — the delivery was consumed.
+        assert_eq!(take_input(&path, "input"), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_value_for_another_port_is_not_taken() {
+        let dir = std::env::temp_dir().join(format!("kaos-inlet-b-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("run.inlet");
+        deliver(&path, "other", "value").unwrap();
+        assert_eq!(take_input(&path, "input"), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn await_reason_round_trips_to_its_port() {
+        let reason = await_reason("input");
+        assert_eq!(awaited_port(&reason), Some("input"));
+        assert_eq!(awaited_port("model timed out"), None);
+    }
+}

@@ -1,0 +1,157 @@
+; std/meta — shapes for a program that writes a program.
+;
+; `><` fires a prompt and parses the answer as Rebis, and the parsed program
+; runs. std/source is the reading half — `<>`, what a program IS — and this is
+; the writing half.
+;
+; One fact shapes every macro here: GENERATING AND RUNNING ARE ONE ACT. `><`
+; must fire a model to have anything at all, so it cannot appear as an inert
+; operand the way `<>` can, and there is no form that hands back generated
+; source without executing it. A program meant to be read before it costs
+; anything is asked for with an ordinary prompt — that is text, and text flows
+; — and handed to a host through `&`. What is here is for the other case: when
+; running it IS the point.
+;
+; Which makes containment the first question rather than an afterthought, and
+; the reason most of this module is `{ }`. What a generated program costs
+; cannot be read off the page, and what it leaves behind is evidence like
+; anything else. A space answers the second of those; only a budget answers the
+; first.
+;
+; Nothing here phrases anything. Every prompt is the caller's.
+; Context integration: std-drafted-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  (# std/imaginary)
+  (# std/seam)
+
+  ; (std-drafted writing) — write a program, run it, remember its answer only.
+  ;
+  ;   writing   the generation prompt. Interpolated as `$` does, fired once.
+  ;             Reach `<>` from inside it to write about this program.
+  ;
+  ; The safe default, and the one to reach for first. A generated program is a
+  ; program: every prompt it fires is evidence, and none of it was written by
+  ; anyone. Inside a space, only what the whole thing ANSWERED survives — the
+  ; steps it took to get there do not become things the run remembers.
+  ;
+  ; Example:
+  ;   (std-drafted (a-program-for the-task))
+  ;
+  ; Cost: one call to write, plus whatever the written program costs. The
+  ; boundary is free; the second half is not readable off the page.
+  (~ std-drafted (writing) '{(>< ,writing)})
+
+  ; (std-drafted-or writing fallback) — std-drafted, and a fallback that reads
+  ; why the generation failed.
+  ;
+  ;   writing    the generation prompt, as in std-drafted.
+  ;   fallback   complete expression, run only when the generated program
+  ;              answered nothing — it did not parse (GeneratedSyntax), or it
+  ;              ran and declined. It receives those diagnostics as INPUT.
+  ;
+  ; A generator that wrote nonsense is a diagnostic and never a silent skip;
+  ; `%?` is what lets a program act on that instead of ending on it. The
+  ; generated program still runs inside a space.
+  ;
+  ; Example:
+  ;   (std-drafted-or (a-program-for the-task) (do-the-task-by-hand the-task))
+  ;
+  ; Cost: one call to write plus what the written program costs; the fallback
+  ; only when that answered nothing.
+  (_ std-drafted-or ([Drafted-Or] (? W) (? A)) (? A))
+  (~ std-drafted-or (writing fallback) '(%? {(>< ,writing)} ,fallback))
+
+  ; (std-tried-out writing) — write a program, run it, keep only the lesson.
+  ;
+  ;   writing   the generation prompt, as above.
+  ;
+  ; One step past std-drafted: the answer does not survive either. What the
+  ; generated program produced is marked to the imaginary plane, so the NEXT
+  ; generation can read it, and the record is untouched.
+  ;
+  ; This is the turn of the ratchet. Note what does not move while it turns:
+  ; `<>` is the run's own program, so every attempt writes from the same
+  ; reviewed base rather than from an unreviewed descendant of the last one.
+  ; What accumulates is the lesson, not the mutation — hill-climbing with
+  ; memory rather than a chain of edits nobody read.
+  ;
+  ; Example:
+  ;   (std-tried-out (a-better-version-of <>))
+  ;
+  ; Cost: one call to write, plus running what was written. Both boundaries and
+  ; the mark are free.
+  (~ std-tried-out (writing) '(std-noted (>< ,writing)))
+
+  ; (std-vetted writing accepted rejected) — let the host judge what it did.
+  ;
+  ;   writing    the generation prompt.
+  ;   accepted   complete expression run when the host delivers 1.
+  ;   rejected   complete expression run when the host delivers 0.
+  ;
+  ; The verdict a generated program deserves. It cannot be vetted BEFORE it
+  ; runs — generating and running are one act — so what is judged is what it
+  ; produced, and the judge is the host rather than the model that wrote it. A
+  ; model asked whether the program it just wrote is good will say yes.
+  ;
+  ; Example:
+  ;   (std-vetted (a-program-for the-task) (ship it) (fall-back-to the-task))
+  ;
+  ; Cost: the write, the run, then one branch. The verdict is free.
+  (_ std-vetted ([Vetted] (? W) (? A) (? A)) (? A))
+  (~ std-vetted (writing accepted rejected)
+    '(std-gated-by (>< ,writing) ,accepted ,rejected))
+
+  ; (std-rewritten gate writing) — write, run, and write again until accepted.
+  ;
+  ;   gate      a one-argument 0/1 judge over what the written program
+  ;             answered. Prefer a host port; see std/seam's std-gated-by.
+  ;   writing   the generation prompt, fired once per attempt.
+  ;
+  ; A generation loop. Each attempt runs inside a space and is marked to the
+  ; plane, so its working stays contained and the next attempt can read what it
+  ; found out.
+  ;
+  ; This is a macro calling itself, so it is bounded the way every Rebis loop
+  ; is: by its gate, with the expansion budget behind that. A gate that never
+  ; accepts is an unbounded program, and a MODEL for a gate is a gate that
+  ; usually accepts the third try regardless of the third try.
+  ;
+  ; What each attempt ANSWERED is evidence, and cannot not be: a verdict has to
+  ; be passed on something, and a thing nothing can hold is a thing nothing can
+  ; judge. std-tried-out is the version that keeps nothing, and it is exactly
+  ; the version this cannot be built from — an attempt that crosses `nothing`
+  ; leaves the gate with an unbound name. What IS contained is each attempt's
+  ; working: the steps the generated program took to reach its answer.
+  ;
+  ; To forget the rejected answers too, put the whole loop in a space —
+  ; `{(std-rewritten …)}` — and only the accepted one crosses. That is the
+  ; caller's call rather than this macro's, because a program that discards its
+  ; rejected attempts entirely cannot report why it took four tries.
+  ;
+  ; Example:
+  ;   (std-rewritten it-worked (a-program-for the-task))
+  ;
+  ; Cost: per attempt, one write, one run, and one gate.
+  (_ std-rewritten ([Rewritten] (-> (? A) (? C)) (? W)) (? A))
+  (~ std-rewritten (gate writing)
+    '(= made {(! (>< ,writing))}
+        (% (,gate made) made (std-rewritten ,gate ,writing))))
+  ; (std-drafted-context scope query writing) — Generate and run within an imaginary boundary with explicit archived context. This executes generated code under normal budgets.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   writing   caller text or prompt composition; interpolated by the enclosing operation.
+  ;
+  ; Example:
+  ;   (std-drafted-context scope query writing)
+  ; Cost: One generation call plus generated-program cost.
+  (~ std-drafted-context (scope query writing)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (+ selected (
+      std-drafted
+      ,writing))))
+)

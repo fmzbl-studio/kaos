@@ -1,0 +1,27 @@
+; The declared world: `kaos pleroma up` casts this mystery. Rites converge,
+; so casting it again changes only what drifted.
+;
+; The showcase, in order of ascent:
+;   constitution — the four Fates every Aeon whose Angels do real work gets;
+;   Theatron     — an Aeon of its own, holding the dollar and the house voice;
+;   Exhibit      — the display court, written in this project's own vocabulary;
+;   Dollar-keeper— the warden whose whole work is holding the ceiling;
+;   Foundry      — the Kenoma: experiments walled off, syzygied home.
+(
+  (# theatron/court)
+
+  (constitution)
+
+  (= world (aeon "Theatron")
+    ((in-aeon "Theatron" "spend" (ceiling "model calls" "one dollar, total; no Angel takes a task that cannot be finished inside what remains"))
+     (in-aeon "Theatron" "proof" (gate "the framework is working" "the command output, log line or rite receipt attached in the report that claims it"))
+     (in-aeon "Theatron" "finish" (obligation "run the check the work names and paste its result"))
+     (in-aeon "Theatron" "voice" (manner "short, concrete, evidence first"))
+     (= court (exhibit "Exhibit" "Keep one running demonstration of the framework: a small mystery planned, cast, and verified, end to end.")
+       (place court world))))
+
+  (warden "Dollar-keeper" "1800" "Audit this Aeon against its Fate spend: the ceiling of one dollar of model calls. Answer with the numbers.")
+
+  (= foundry (kenoma "Foundry" "Try framework experiments that might misbehave, somewhere they cannot damage the exhibit.")
+    (in-aeon "Foundry" "spend" (ceiling "model calls" "whatever remains of the one-dollar budget shared with Theatron: an experiment that would exceed it is refused, not run")))
+)

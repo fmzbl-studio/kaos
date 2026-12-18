@@ -1,0 +1,18 @@
+; pleroma/logos — the words the Logos needs that no mystery casts.
+;
+; The Logos is the whole Pleroma spoken as Rebis (see `kaos pleroma logos`).
+; Most of it is the framework's ordinary rites — aeon, syzygy, in-aeon,
+; enthrone-in, emanate, animate — so it plans like any mystery. What LIVES
+; rather than happens once is declared here: a genesis the Demiurge evaluates
+; on its slow tick, a ritual an Aeon keeps for anyone to cast. A plan holds
+; these and casts nothing for them; the program is still parsed and carried,
+; so the Logos says exactly what runs.
+(
+  ; (genesis-of aeon 'program) — the rule an Aeon grows by.
+  (_ genesis-of ([GenesisOf] Aeon (? Program)) Seal)
+  (~ genesis-of (aeon program) '())
+
+  ; (ritual-of aeon name 'program) — a mystery an Aeon keeps by name.
+  (_ ritual-of ([RitualOf] Aeon Name (? Program)) Seal)
+  (~ ritual-of (aeon name program) '())
+)

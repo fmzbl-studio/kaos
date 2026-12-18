@@ -1,0 +1,120 @@
+; std/items — the `?#` operator: a model's list, read as a list.
+;
+; A model asked for one item per line answers text, and until `?#` a program could
+; do nothing with that text but pass it on whole. `(?# answer)` reads it for its
+; items — numbered or bulleted lines when there are any, every line when not —
+; and answers a list of HELD TEXT: items that answer their own words and never
+; fire. So what the model found becomes the shape of what runs next: a square
+; one branch per item, a framing on every item, a count in the numeric plane.
+;
+; Reading costs nothing. Every macro here fires the answer it is given once —
+; it is bound before it is read — and then only what the caller's workers and
+; judges fire.
+;
+; Structural module: no prompt text — answers, workers and judges are caller
+; parameters.
+; Context integration: std-items-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+
+  ; (std-items answer) — the items of an answer, as a list of held text.
+  ;
+  ;   answer   complete expression whose text lists things. Runs once.
+  ;
+  ; Cost: the answer. Reading its items fires nothing.
+  ;
+  ; Example:
+  ;   (= causes (std-items list-the-likely-causes) ([rank] ,causes))
+  (_ std-items (? A) (? L))
+  (~ std-items (answer) '(= said ,answer (?# said)))
+
+  ; (std-item-count answer) — how many items an answer lists.
+  ;
+  ;   answer   complete expression. Runs once.
+  ;
+  ; Cost: the answer. Counting is the numeric plane and fires nothing.
+  ;
+  ; Example:
+  ;   (% (std-at-least (std-item-count list-the-risks) 3) review-deeply ship)
+  (_ std-item-count (? A) Number)
+  (~ std-item-count (answer) '(= said ,answer |([count] (?# said))|))
+
+  ; (std-each-item worker answer) — one worker per item, the results gathered.
+  ;
+  ;   worker   a one-argument caller macro. Applied to every item; each item
+  ;            arrives as held text, so the worker reads it without it firing.
+  ;   answer   complete expression whose text lists things. Runs once.
+  ;
+  ; `+` frames every item with the worker's name, which makes each one a call;
+  ; the framed list spreads into a square, and the free `[(.)]` gather answers
+  ; the results in order as RESULT blocks. The square is as wide as the list the
+  ; model wrote.
+  ;
+  ; Cost: the answer, plus the worker once per item. Framing and gathering fire
+  ; nothing.
+  ;
+  ; Example:
+  ;   (std-each-item review-module list-the-touched-modules)
+  (~ std-each-item (worker answer)
+    '(= said ,answer
+        (= each (+ ,worker (?# said))
+           ([(.)] each))))
+
+  ; (std-map-items merge worker answer) — one worker per item, merged.
+  ;
+  ;   merge    mediator over every worker's result: a symbol judges for free, a
+  ;            prompt costs one call.
+  ;   worker   a one-argument caller macro, applied to every item.
+  ;   answer   complete expression whose text lists things. Runs once.
+  ;
+  ; The map/reduce topology over a list the model decided. std/map's fixed-arity
+  ; macros remain for inputs a caller enumerates; this is the one for inputs a
+  ; model found.
+  ;
+  ; Cost: the answer, the worker once per item, and the merge when it is a
+  ; prompt.
+  ;
+  ; Example:
+  ;   (std-map-items merge-the-reviews review-module list-the-touched-modules)
+  (~ std-map-items (merge worker answer)
+    '(= said ,answer
+        (= each (+ ,worker (?# said))
+           ([,merge] each))))
+
+  ; (std-best-item judge answer) — the one item a judge prefers.
+  ;
+  ;   judge    mediator over the items themselves: a symbol picks the item that
+  ;            best round-trips onto its words, for free; a prompt reads every
+  ;            item as a RESULT block and costs one call.
+  ;   answer   complete expression whose text lists things. Runs once.
+  ;
+  ; Each item is held text, so as a branch it answers itself and fires nothing:
+  ; choosing among a model's own candidates costs exactly the judge.
+  ;
+  ; Cost: the answer, plus the judge when it is a prompt.
+  ;
+  ; Example:
+  ;   (std-best-item pick-the-safest-plan list-three-plans)
+  (~ std-best-item (judge answer)
+    '(= said ,answer
+        (= items (?# said)
+           ([,judge] items))))
+
+  ; (std-items-context scope query) — the items of what the archive holds on a
+  ; subject.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;
+  ; The selection renders to bounded excerpts and those are read for items, so a
+  ; list a previous stage wrote can be fanned out over again without asking for
+  ; it twice.
+  ;
+  ; Cost: nothing.
+  ;
+  ; Example:
+  ;   (= modules (std-items-context scope touched-modules) (std-each-item review ,modules))
+  (~ std-items-context (scope query)
+    '(= selected (std-select ,scope ,query) (?# selected)))
+)

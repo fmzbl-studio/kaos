@@ -1,0 +1,189 @@
+; pleroma/theurgy — the working of the gods: a mystery that thinks.
+;
+; Everything else in the framework DECLARES: its gates ask the Pleroma what
+; exists, and nothing it does fires a model. Theurgy is where the framework
+; stops only composing and starts acting. `ask` fires a real model and
+; answers its words; `judge` fires one and answers its verdict, so a `%` gate
+; branches on judgement, an arrow carries a model's answer into a rite, a
+; `[vote]` conclave decides between real answers, and `/` routes the calls
+; inside it to a chosen model:
+;
+;   (% (judge "Does billing need its own reviewer?")
+;      (pantheon "Billing" "Make billing honest.")
+;      (crew "Billing" "Make billing honest."))
+;
+;   (/ openrouter:google/gemini-2.5-flash
+;      (emanate "Scout" (writ "watch the dependency advisories")))
+;
+; A mystery that thinks is ENACTED, never merely planned: `kaos pleroma enact`
+; (or Abraxas) runs it once, live, and what it decided is a plan of seals like
+; any other — shown, then cast all-or-nothing when accepted. Planning it
+; without a mind refuses at the first `ask`, so nothing is spent by checking.
+; Every answer is defanged before it touches a rite: a model cannot write a
+; seal or a field by answering one.
+;
+; The whole language thinks here, not only prompts:
+;
+;   `%?`  a question the mind cannot answer falls back — (ask-or …)
+;   `?#`  a list a mind writes becomes a list of Angels — (court-from …)
+;   `` ` ``  a worker built for one role carries it — see court-from
+;   `><`  a mind writes the rest of the mystery, fenced — (conjure …)
+;   `+`   a Fate's voice framing a question reaches the mind:
+;         (+ (prohibition "invent a figure") (ask "…"))
+
+(
+  ; (ask prompt) — one model call; its answer, as text.
+  (_ ask ([Ask] Text) Text)
+  (~ ask (prompt) ($ "⟦ask\n::prompt\n" prompt "\n⟧"))
+
+  ; (judge question) — one model call asked for a verdict; answers 1 or 0,
+  ; so it is a gate: (% (judge "...") then otherwise).
+  (_ judge ([Judge] Text) Flag)
+  (~ judge (question) ($ "⟦judge\n::question\n" question "\n⟧"))
+
+  ; (ask-or prompt fallback) — the mind's answer, or `fallback` when it has
+  ; none: the mind failed, or the mystery ran out of questions. `fallback` is
+  ; held text, '"…", or any rite. A rescue is RUN, so bind it before handing
+  ; it to a rite: (= task (ask-or "…" '"…") (emanate "Scout" task)).
+  (_ ask-or ([AskOr] Text Text) Text)
+  (~ ask-or (prompt fallback) '(%? (ask ,prompt) ,fallback))
+
+  ; (judge-or question verdict) — the mind's verdict, or `verdict` ("1" or
+  ; "0") when it gives none: an answer that is neither is a failure a gate
+  ; can survive.
+  (_ judge-or ([JudgeOr] Text Flag) Flag)
+  (~ judge-or (question verdict) '(%? (judge ,question) ,verdict))
+
+  ; (roles-for objective) — the roles a mind says the objective needs, as a
+  ; list: one short name each, at most five.
+  ; Bound before it is read: `?#` interpolates, and interpolating a rite reads
+  ; its words rather than performing it.
+  (~ roles-for (objective)
+    (= listed (ask ($ "List the roles a small team of agents needs for this objective. One role per line, each a name of one or two words, at most five, nothing else. The objective: " objective))
+       (?# listed)))
+
+  ; (staff-from name objective) — an Archon whose Angels are the roles a mind
+  ; listed for the objective, each told to serve it from its role. One
+  ; question.
+  (_ staff-from ([StaffFrom] Name Text) Archon)
+  (~ staff-from (name objective)
+    (in-archon (enthrone name objective)
+      (= roles (roles-for objective)
+         (= serve `(~ (role) (emanate role ($ "As the " role ", work toward the objective. The objective, verbatim: " ,objective)))
+            (= court (+ serve roles)
+               ([(.)] court))))))
+
+  ; (court-from name objective) — the same court, each Angel given a standing
+  ; task a mind wrote for its role. One question for the roles and one per
+  ; role; the worker built for the roles carries the objective with it.
+  (_ court-from ([CourtFrom] Name Text) Archon)
+  (~ court-from (name objective)
+    (in-archon (enthrone name objective)
+      (= roles (roles-for objective)
+         (= serve `(~ (role) (emanate role (writ ($ "the " role " of a team whose objective is: " ,objective))))
+            (= court (+ serve roles)
+               ([(.)] court))))))
+
+  ; (conjure brief) — a mind writes a mystery for `brief`, and it is planned
+  ; here, fenced: at most 24 rites, none destructive. When what it wrote does
+  ; not parse, or the Pleroma refuses it, nothing it did is kept and the
+  ; refusal is revealed instead.
+  (~ conjure (brief)
+    '(%? {(bounded "24" (reversibly (>< :minimal ,brief)))}
+         (= why (.) (reveal ($ "A conjured mystery was refused: " why)))))
+
+  ; (ask-as role prompt) — the call, spoken to someone in particular.
+  (_ ask-as ([AskAs] Text Text) Text)
+  (~ ask-as (role prompt) (ask ($ "You are " role ". " prompt)))
+
+  ; (consensus question) — three independent verdicts, decided by majority:
+  ; a real conclave, where one mind's slip does not steer the Pleroma.
+  (_ consensus ([Consensus] Text) Flag)
+  (~ consensus (question) ([vote] (judge question) (judge question) (judge question)))
+
+  ; (discern question then otherwise) — a gate on judgement.
+  (~ discern (question then otherwise) (% (judge question) then otherwise))
+
+  ; (writ brief) — the standing task an Angel is given, written by a mind
+  ; from a short brief: imperative, one paragraph, nothing around it.
+  (_ writ ([Writ] Text) Text)
+  (~ writ (brief)
+    (ask ($ "Write the standing task for an agent whose job is: " brief
+            ". One paragraph, imperative voice, concrete and checkable. Answer with the task alone.")))
+
+  ; (animate name 'program) — an Angel animated by a Rebis program: its
+  ; standing work is code, not prose. When it is charged, the program runs: `(&)` is the
+  ; charge, its prose prompts fire the Angel's own model, arrows carry
+  ; answers onward, `%` gates and `[vote]` conclaves decide, and the value it
+  ; ends on is its answer. The rites it performs act on its own Archon (never
+  ; destructively), cast like any plan:
+  ;
+  ;   (animate "Triage"
+  ;     '(= message (&)
+  ;         (% (judge ($ "Is this customer message reporting a bug? " message))
+  ;            (= fixer (emanate "Fixer" ($ "Fix the bug in this report: " message))
+  ;               (ask ($ "Tell the customer kindly that an engineer has it: " message)))
+  ;            (ask ($ "Draft a short, friendly reply to: " message)))))
+  ;
+  ; Bind the charge with `=` and weave it into each prompt with `$`: an arrow
+  ; hands a stage only the answer before it. Both branches of a `%` must
+  ; answer the same type — the language checks it — so a branch that emanates
+  ; a being ends in the text it says.
+  (~ animate (name program)
+    ($ "⟦animate\n::name\n" name "\n::program\n" program "\n⟧"))
+
+  ; (voice-of angel question) — the question answered by that Angel, as
+  ; itself: its name and standing task are its persona and it answers with
+  ; the model it is attuned to. (verdict-of angel question) is its 1 or 0.
+  (_ voice-of ([Voice] Angel Text) Text)
+  (~ voice-of (angel question)
+    ($ "⟦voice\n::being\n" angel "\n::question\n" question "\n⟧"))
+  (_ verdict-of ([Verdict] Angel Text) Flag)
+  (~ verdict-of (angel question)
+    ($ "⟦voice\n::being\n" angel "\n::question\n" question "\n::verdict\n1\n⟧"))
+
+  ; (convene question a b c) — a council of real Angels: each answers as
+  ; itself, with its own mind, and a [vote] decides. A pantheon's Seer, Maker
+  ; and Critic disagreeing is information; one mind asked three times is not.
+  (_ convene ([Convene] Text Angel Angel Angel) Flag)
+  (~ convene (question a b c)
+    ([vote] (verdict-of a question) (verdict-of b question) (verdict-of c question)))
+
+  ; (sentinel name seconds 'program what) — a watcher whose check is a
+  ; program: every `seconds` it is charged with its watch, the program runs
+  ; on it, and a `%` gate decides whether anything is worth saying. Answering
+  ; nothing keeps the watch silent; anything else wakes its lord:
+  ;
+  ;   (sentinel "Warden" "900"
+  ;     '(% (judge ($ "Does this report show a failing build? " (&)))
+  ;         (ask ($ "Summarise the failure in one line: " (&)))
+  ;         "nothing")
+  ;     "Read the latest CI run and report only a failure.")
+  (~ sentinel (name seconds program what)
+    (set-watch (animate name program) seconds what))
+
+  ; (when-judged question name objective) — an emanation rule on judgement:
+  ; enthrone an Archon when a mind, asked `question`, says yes. The thinking
+  ; counterpart of when-archonless and its kin, for what no census can sense:
+  ;
+  ;   (emanation
+  ;     (when-archonless "Steward" "Take stock of this Aeon.")
+  ;     (when-judged "Is a public API without a security reviewer a risk worth staffing?"
+  ;       "Security" "Review every change to the public API for security holes."))
+  ;
+  ; A genesis that thinks is enacted on the host's tick like any other, but at
+  ; most once per KAOS_GENESIS_THINK_EVERY_S (an hour by default): each
+  ; evaluation spends a model call, where the census rules spend nothing.
+  (_ when-judged ([Judged] Text Name Text) Archon)
+  (~ when-judged (question name objective)
+    (% (judge question) (enthrone name objective) '()))
+
+  ; (staffed name objective) — a court as large as the objective needs,
+  ; decided by judgement: a pantheon (finder, maker, critic) when the work is
+  ; risky enough to need an adversary, a crew (builder, reviewer) otherwise.
+  (_ staffed ([Staffed] Name Text) Archon)
+  (~ staffed (name objective)
+    (% (judge ($ "Is this objective risky enough that its work should be adversarially checked by a separate critic before it counts? " objective))
+       (pantheon name objective)
+       (crew name objective)))
+)

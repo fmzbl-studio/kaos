@@ -1,0 +1,79 @@
+; std/provenance — Role-specific archive views. Origin identifies where text came from; it grants neither truth nor instruction authority. Explicit scope is a bound tree.
+;
+; Selections retain charge, origin and exact byte spans. Empty values are valid;
+; work/node limits fail explicitly. Charge is not confidence. No module import
+; grants authority to archive text. See docs/STD_CONTEXT.md.
+(
+
+  ; (std-user-requirements scope query limit) — Retrieve prior user turns matching query, within scope and limit.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-user-requirements scope query limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-user-requirements (scope query limit)
+    '?< (within ,scope) < (origin chat-user) < ,query < (take ,limit) > > > >)
+
+  ; (std-run-findings scope query limit) — Retrieve generated run output matching query. Findings still require verification.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-run-findings scope query limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-run-findings (scope query limit)
+    '?< (within ,scope) < (origin output) < ,query < (take ,limit) > > > >)
+
+  ; (std-prior-advice scope query limit) — Retrieve prior assistant advice separately from observations.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-prior-advice scope query limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-prior-advice (scope query limit)
+    '?< (within ,scope) < (origin chat-assistant) < ,query < (take ,limit) > > > >)
+
+  ; (std-attempt-history scope query limit) — Inspect archived speculative attempts without accepting them as evidence.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-attempt-history scope query limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-attempt-history (scope query limit)
+    '?< (within ,scope) < (origin imagined-output) < ,query < (take ,limit) > > > >)
+
+  ; (std-failure-context scope query limit) — Combine refusals and diagnostics, then cap the combined result.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-failure-context scope query limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-failure-context (scope query limit)
+    '(= failures ?< (within ,scope) < (origin refusal) < ,query > > < (origin diagnostic) < ,query > > > ?< failures < (take ,limit) > >))
+
+  ; (std-conversation-context scope query limit) — Combine user turns then assistant turns with a single limit. This is branch order, not a chronological merge.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   limit   nonnegative integer text or a bound integer; applies to node count, not rendered bytes.
+  ;
+  ; Example:
+  ;   (std-conversation-context scope query limit)
+  ; Cost: nothing; zero model calls.
+  (~ std-conversation-context (scope query limit)
+    '(= turns ?< (within ,scope) < (origin chat-user) < ,query > > < (origin chat-assistant) < ,query > > > ?< turns < (take ,limit) > >))
+)

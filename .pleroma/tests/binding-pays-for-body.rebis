@@ -1,0 +1,12 @@
+; A trial: it plans a mystery, never casts it, and judges what would happen.
+; Pin for PROMPT section 4.2: a three-element binding pays for its body only -
+; the block's two emanates never plan, the body's one rite does.
+(
+  (# kaos/court)
+  (test "a binding pays for its body only"
+    '( (= x { (emanate "A" "t") (emanate "B" "t") } (speak "a" "b")) )
+    '((expect-rites "emanate" "0")
+      (expect-rites "decree" "1")
+      (expect-at-most "1")
+      (expect-reversible)))
+)

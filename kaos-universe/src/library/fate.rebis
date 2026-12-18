@@ -1,0 +1,105 @@
+; pleroma/fate — Heimarmene: the Fate every being below obeys.
+;
+; A Fate is a standing instruction every being in an Aeon reads at the start
+; of every turn, until it is repealed. The voice of a Fate matters as much as
+; its content: a rule phrased as a wish is not a rule.
+;
+; A Fate has two halves, kept apart on purpose:
+;
+;   its VOICE — (prohibition ...), (obligation ...), (preference ...),
+;   (gate ...), (ceiling ...), (manner ...) — which renders the sentence in a
+;   fixed grammar and answers Text, nothing else;
+;
+;   its REACH — (decree ...) and (ordain ...) from pleroma/core, and
+;   (in-aeon ...) and (in-every-aeon ...) here — which take a name and a text
+;   and say where that text holds, and answer the Fate.
+;
+; A voice goes inside a reach, never the other way; the types say so:
+;
+;   (in-every-aeon "invention" (prohibition "invent a figure"))
+;
+; Cost: none. Fate is text; no model is fired to write it.
+(
+  (# pleroma/core)
+
+  ; ── the voices ─────────────────────────────────────────────────────────
+
+  ; (prohibition what) — a thing never to do.
+  (_ prohibition Text Text)
+  (~ prohibition (what)
+    ($ "Never " what ". If the work seems to require it, stop and report that as a blocker instead."))
+
+  ; (obligation what) — a thing to do before reporting work complete.
+  (_ obligation Text Text)
+  (~ obligation (what)
+    ($ "Before reporting work as complete, " what ". Work reported without it is not complete."))
+
+  ; (preference this over-that) — a default, which may be departed from with a
+  ; stated reason.
+  (_ preference ([Preference] Text Text) Text)
+  (~ preference (this over-that)
+    ($ "Prefer " this " over " over-that ". Depart from this only with a stated reason."))
+
+  ; (gate claim evidence) — a claim that may not be made without evidence.
+  (_ gate ([Gate] Text Text) Text)
+  (~ gate (claim evidence)
+    ($ "Do not claim " claim " unless " evidence " exists and you have read it. Saying it is done is not evidence that it is."))
+
+  ; (ceiling what limit) — a spending limit, stated once.
+  (_ ceiling ([Ceiling] Text Text) Text)
+  (~ ceiling (what limit)
+    ($ "Spend at most " limit " on " what " without asking. Beyond that, report the cost and wait."))
+
+  ; (manner how) — house voice for every report to a person.
+  (_ manner Text Text)
+  (~ manner (how)
+    ($ "When reporting to a person, " how "."))
+
+  ; ── the reaches ────────────────────────────────────────────────────────
+
+  ; (in-every-aeon name text) — a Fate in every Aeon of the Pleroma.
+  (_ in-every-aeon ([Everywhere] Name Text) Fate)
+  (~ in-every-aeon (name text)
+    ($ "⟦decree\n::scope\nall\n::name\n" name "\n::text\n" text "\n⟧"))
+
+  ; (in-aeon where name text) — a Fate of a named Aeon, cast from here.
+  (_ in-aeon ([Elsewhere] Aeon Name Text) Fate)
+  (~ in-aeon (where name text)
+    ($ "⟦decree\n::scope\n" where "\n::name\n" name "\n::text\n" text "\n⟧"))
+
+  ; ── the shortcuts ──────────────────────────────────────────────────────
+  ; One voice, decreed in the Aeon the mystery is cast in.
+
+  ; (forbid name what) — a named prohibition.
+  (_ forbid ([Forbid] Name Text) Fate)
+  (~ forbid (name what) (decree name (prohibition what)))
+
+  ; (require name what) — a named obligation on finishing.
+  (_ require ([Require] Name Text) Fate)
+  (~ require (name what) (decree name (obligation what)))
+
+  ; (prefer name this over-that) — a named default.
+  (_ prefer ([Prefer] Name Text Text) Fate)
+  (~ prefer (name this over-that) (decree name (preference this over-that)))
+
+  ; (verify name claim evidence) — a named evidence gate: the Fate this
+  ; system needs most often.
+  (_ verify ([Verify] Name Text Text) Fate)
+  (~ verify (name claim evidence) (decree name (gate claim evidence)))
+
+  ; (budget name what limit) — a named spending ceiling.
+  (_ budget ([Budget] Name Text Text) Fate)
+  (~ budget (name what limit) (decree name (ceiling what limit)))
+
+  ; (speak name how) — a named house voice.
+  (_ speak ([Speak] Name Text) Fate)
+  (~ speak (name how) (decree name (manner how)))
+
+  ; (constitution) — the four Fates recommended to any Aeon whose Angels do
+  ; real work, in one cast.
+  (~ constitution ()
+    ((verify "evidence" "that work is finished, tested or verified" "a command output, a file diff, or a named artefact")
+     (require "handoff" "state what you changed, what you checked, and what you did not check")
+     (forbid "invention" "invent a fact, a credential, a file path, or a result you did not observe")
+     (speak "plainly" "lead with the outcome, then the evidence, then what is still open")))
+)

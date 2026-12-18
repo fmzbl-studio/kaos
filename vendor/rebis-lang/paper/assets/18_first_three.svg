@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:24px}.g{font-size:16px;fill:#93650b;letter-spacing:.08em}.s{font-size:16px;fill:#665d52}.m{font-size:17px}.node{fill:#fffdfa;stroke:#29231d;stroke-width:3}.med{fill:#f6efe2;stroke:#93650b;stroke-width:3}.edge{fill:none;stroke:#93650b;stroke-width:3}.pane{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="58" class="t">THE FIRST THREE, DRAWN</text>
+<text x="60" y="88" class="s">a call is a shape · an arrow is a line · a square holds branches and hands them to a mediator</text>
+
+<rect x="50" y="120" width="1100" height="240" rx="10" class="pane"/>
+<text x="80" y="162" class="g">1 · ONE CALL</text>
+<circle cx="200" cy="255" r="52" class="node"/><text x="200" y="264" text-anchor="middle" class="t">"…"</text>
+<text x="330" y="234" class="s">one quoted string, one model call</text>
+<text x="330" y="270" class="s">nothing surrounds it and nothing is added to it</text>
+<text x="330" y="306" class="m">1 call</text>
+
+<rect x="50" y="385" width="1100" height="260" rx="10" class="pane"/>
+<text x="80" y="427" class="g">2 · A PIPELINE</text>
+<circle cx="200" cy="530" r="46" class="node"/><text x="200" y="538" text-anchor="middle" class="s">symptom</text>
+<path d="M250 530 L360 530" class="edge" marker-end="url(#a)"/>
+<circle cx="430" cy="530" r="46" class="node"/><text x="430" y="538" text-anchor="middle" class="s">cause</text>
+<path d="M480 530 L590 530" class="edge" marker-end="url(#a)"/>
+<circle cx="660" cy="530" r="46" class="node"/><text x="660" y="538" text-anchor="middle" class="s">patch</text>
+<text x="780" y="510" class="s">each answer is attached</text>
+<text x="780" y="546" class="s">to the next call</text>
+<text x="780" y="590" class="m">3 calls</text>
+
+<rect x="50" y="670" width="1100" height="380" rx="10" class="pane"/>
+<text x="80" y="712" class="g">3 · FAN OUT, CONVERGE</text>
+<g><circle cx="200" cy="790" r="34" class="node"/><path d="M240 790 L330 790" class="edge" marker-end="url(#a)"/><circle cx="370" cy="790" r="34" class="node"/><text x="285" y="762" text-anchor="middle" class="s">config</text></g>
+<g><circle cx="200" cy="880" r="34" class="node"/><path d="M240 880 L330 880" class="edge" marker-end="url(#a)"/><circle cx="370" cy="880" r="34" class="node"/><text x="285" y="852" text-anchor="middle" class="s">data</text></g>
+<g><circle cx="200" cy="970" r="34" class="node"/><path d="M240 970 L330 970" class="edge" marker-end="url(#a)"/><circle cx="370" cy="970" r="34" class="node"/><text x="285" y="942" text-anchor="middle" class="s">race</text></g>
+<path d="M410 790 Q520 830 570 870" class="edge" marker-end="url(#a)"/>
+<path d="M410 880 L570 880" class="edge" marker-end="url(#a)"/>
+<path d="M410 970 Q520 930 570 892" class="edge" marker-end="url(#a)"/>
+<rect x="585" y="838" width="110" height="88" rx="8" class="med"/><text x="640" y="890" text-anchor="middle" class="t">[m]</text>
+<text x="740" y="850" class="s">branches cannot see each other,</text>
+<text x="740" y="886" class="s">which is the reason to ask three times</text>
+<text x="740" y="922" class="s">a host may run them at once</text>
+<text x="740" y="978" class="m">7 calls</text>
+
+<text x="600" y="1110" text-anchor="middle" class="s">A SQUARE IS A CLAIM ABOUT INDEPENDENCE, NOT A SCHEDULING HINT</text>
+<text x="600" y="1150" text-anchor="middle" class="s">parallelism follows from the notation rather than being bolted onto it</text>
+</svg>

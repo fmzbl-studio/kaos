@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1720">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:22px}.g{font-size:15px;fill:#93650b;letter-spacing:.07em}.m{font-size:16px}.s{font-size:13.5px;fill:#665d52}.c{font-size:13px;fill:#8a3328}.node{fill:#fffdfa;stroke:#29231d;stroke-width:2.5}.tint{fill:#f6efe2;stroke:#93650b;stroke-width:2.5}.lock{fill:#f2e4de;stroke:#8a3328;stroke-width:2.5}.free{fill:#fffdfa;stroke:#b9aa91;stroke-width:2}.edge{fill:none;stroke:#93650b;stroke-width:2.5}.band{fill:none;stroke:#cec7bb;stroke-width:1.5;stroke-dasharray:7 6}</style><marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1720" fill="#fffdfa"/>
+<text x="45" y="48" class="t">OUROBOROS · A LINEAGE THAT TRAINS AND COMPRESSES ITSELF, 2484 LINES</text>
+<text x="45" y="74" class="s">three loops at three rates · every number that decides is a ratio a tool wrote and no model restated</text>
+
+<rect x="35" y="92" width="1130" height="120" rx="10" class="lock"/>
+<text x="55" y="120" class="g">THE INVARIANT · CHECKED AFTER EVERY ARROW, INCLUDING ONES A REWRITE ADDS</text>
+<text x="55" y="148" class="m">"Smaller and better than the one before it. Never trade a capability below its floor for size.</text>
+<text x="55" y="172" class="m"> Never train on anything the evaluation will see."</text>
+<text x="55" y="198" class="s">protected from every rewrite: eval/suite · eval/holdout · bin/measure.py · bin/contamination.py · policy/floors.json · lineage/</text>
+
+<text x="45" y="248" class="g">INNER LOOP · ONE GENERATION · ~40 CALLS</text>
+<rect x="35" y="262" width="204" height="112" rx="8" class="tint"/><text x="137" y="294" text-anchor="middle" class="m">measure</text><text x="137" y="322" text-anchor="middle" class="s">7 axes + red team</text><text x="137" y="346" text-anchor="middle" class="s">to disk, as ratios</text><text x="137" y="368" text-anchor="middle" class="s">free to read</text>
+<path d="M239 318 L268 318" class="edge" marker-end="url(#a)"/>
+<rect x="272" y="262" width="204" height="112" rx="8" class="node"/><text x="374" y="294" text-anchor="middle" class="m">failures</text><text x="374" y="322" text-anchor="middle" class="s">the 50 most frequent,</text><text x="374" y="346" text-anchor="middle" class="s">verbatim, uninterpreted</text>
+<path d="M476 318 L505 318" class="edge" marker-end="url(#a)"/>
+<rect x="509" y="262" width="204" height="112" rx="8" class="node"/><text x="611" y="294" text-anchor="middle" class="m">diagnose</text><text x="611" y="322" text-anchor="middle" class="s">6 angles, 1 mediator</text><text x="611" y="346" text-anchor="middle" class="s">: max · in { }</text><text x="611" y="368" text-anchor="middle" class="c">confirmed by its check</text>
+<path d="M713 318 L742 318" class="edge" marker-end="url(#a)"/>
+<rect x="746" y="262" width="204" height="112" rx="8" class="tint"/><text x="848" y="294" text-anchor="middle" class="m">preserve</text><text x="848" y="322" text-anchor="middle" class="s">modules · heads ·</text><text x="848" y="346" text-anchor="middle" class="s">experts · rows</text><text x="848" y="368" text-anchor="middle" class="c">the model instructs</text>
+<path d="M950 318 L979 318" class="edge" marker-end="url(#a)"/>
+<rect x="983" y="262" width="182" height="112" rx="8" class="tint"/><text x="1074" y="294" text-anchor="middle" class="m">move</text><text x="1074" y="322" text-anchor="middle" class="s">9 families,</text><text x="1074" y="346" text-anchor="middle" class="s">6 angles, : max</text><text x="1074" y="368" text-anchor="middle" class="s">one per generation</text>
+
+<path d="M137 374 L137 404" class="edge"/><path d="M137 404 L1074 404" class="edge"/><path d="M1074 404 L1074 428" class="edge" marker-end="url(#a)"/>
+<rect x="35" y="432" width="278" height="112" rx="8" class="node"/><text x="174" y="464" text-anchor="middle" class="m">curriculum</text><text x="174" y="492" text-anchor="middle" class="s">built from the same failures</text><text x="174" y="516" text-anchor="middle" class="c">the compression instructs</text><text x="174" y="538" text-anchor="middle" class="s">plus an adversarial set</text>
+<rect x="325" y="432" width="278" height="112" rx="8" class="lock"/><text x="464" y="464" text-anchor="middle" class="m">contamination</text><text x="464" y="492" text-anchor="middle" class="s">against suite AND holdout</text><text x="464" y="516" text-anchor="middle" class="s">deterministic, host-side</text><text x="464" y="538" text-anchor="middle" class="c">overlap is quarantined</text>
+<rect x="615" y="432" width="238" height="112" rx="8" class="node"/><text x="734" y="464" text-anchor="middle" class="m">train</text><text x="734" y="492" text-anchor="middle" class="s">the only step this</text><text x="734" y="516" text-anchor="middle" class="s">language does not do</text><text x="734" y="538" text-anchor="middle" class="s">checkpointed</text>
+<rect x="865" y="432" width="300" height="112" rx="8" class="tint"/><text x="1015" y="464" text-anchor="middle" class="m">the gate stack</text><text x="1015" y="492" text-anchor="middle" class="s">safety · ratchet · frontier</text><text x="1015" y="516" text-anchor="middle" class="s">ascending cost, all arithmetic</text><text x="1015" y="538" text-anchor="middle" class="c">the holdout is read last, once</text>
+
+<rect x="35" y="566" width="1130" height="128" rx="8" class="free"/>
+<text x="55" y="596" class="g">WHAT THE FRONTIER ADMITS, AND THE FIVE WAYS A CANDIDATE CAN LOOK BETTER AND BE WORSE</text>
+<text x="55" y="628" class="m">dominates</text><text x="230" y="628" class="s">no worse capable AND strictly smaller, or strictly more capable AND no larger</text>
+<text x="55" y="658" class="m">is not degenerate</text><text x="230" y="658" class="s">not abstaining more · not collapsed onto its mode · not less calibrated</text>
+<text x="55" y="686" class="m">is not a mirage</text><text x="230" y="686" class="s">not slower in wall time · not hungrier per answer — fewer bytes is not the thing anyone notices</text>
+
+<path d="M600 694 L600 722" class="edge" marker-end="url(#a)"/>
+<rect x="35" y="726" width="366" height="104" rx="8" class="tint"/><text x="218" y="758" text-anchor="middle" class="m">ablation</text><text x="218" y="786" text-anchor="middle" class="s">two controls after adoption:</text><text x="218" y="810" text-anchor="middle" class="s">did the move or the curriculum do it?</text>
+<rect x="413" y="726" width="366" height="104" rx="8" class="tint"/><text x="596" y="758" text-anchor="middle" class="m">inversion</text><text x="596" y="786" text-anchor="middle" class="s">a student that beats its teacher</text><text x="596" y="810" text-anchor="middle" class="s">becomes the teacher — the ratchet</text>
+<rect x="791" y="726" width="374" height="104" rx="8" class="lock"/><text x="978" y="758" text-anchor="middle" class="m">provenance</text><text x="978" y="786" text-anchor="middle" class="s">14 fields, written before the outcome</text><text x="978" y="810" text-anchor="middle" class="s">is known, and re-derived to verify</text>
+
+<line x1="35" y1="862" x2="1165" y2="862" class="band"/>
+<text x="45" y="896" class="g">MIDDLE LOOP · PER STALL · THE SEARCH REWRITES ITSELF</text>
+<rect x="35" y="910" width="270" height="104" rx="8" class="node"/><text x="170" y="942" text-anchor="middle" class="m">stalled?</text><text x="170" y="970" text-anchor="middle" class="s">three rejections for</text><text x="170" y="994" text-anchor="middle" class="s">the same reason</text>
+<rect x="317" y="910" width="270" height="104" rx="8" class="node"/><text x="452" y="942" text-anchor="middle" class="m">&gt;&lt; propose</text><text x="452" y="970" text-anchor="middle" class="s">angles · curriculum ·</text><text x="452" y="994" text-anchor="middle" class="s">thresholds. never the eval</text>
+<rect x="599" y="910" width="270" height="104" rx="8" class="lock"/><text x="734" y="942" text-anchor="middle" class="m">inspect the tree</text><text x="734" y="970" text-anchor="middle" class="s">protected files · floors ·</text><text x="734" y="994" text-anchor="middle" class="s">parse — before the commit</text>
+<rect x="881" y="910" width="284" height="104" rx="8" class="tint"/><text x="1023" y="942" text-anchor="middle" class="m">replay, not the future</text><text x="1023" y="970" text-anchor="middle" class="s">graded on 10 recorded</text><text x="1023" y="994" text-anchor="middle" class="s">generations, not the next one</text>
+
+<line x1="35" y1="1046" x2="1165" y2="1046" class="band"/>
+<text x="45" y="1080" class="g">OUTER LOOP · PER DEPLOYMENT WINDOW · THE ONLY SIGNAL THE SYSTEM DID NOT PRODUCE</text>
+<rect x="35" y="1094" width="270" height="104" rx="8" class="node"/><text x="170" y="1126" text-anchor="middle" class="m">field failures</text><text x="170" y="1154" text-anchor="middle" class="s">real traffic, real</text><text x="170" y="1178" text-anchor="middle" class="s">surface distribution</text>
+<rect x="317" y="1094" width="270" height="104" rx="8" class="lock"/><text x="452" y="1126" text-anchor="middle" class="m">suite drift</text><text x="452" y="1154" text-anchor="middle" class="s">reported to a person —</text><text x="452" y="1178" text-anchor="middle" class="s">the suite is not editable</text>
+<rect x="599" y="1094" width="270" height="104" rx="8" class="node"/><text x="734" y="1126" text-anchor="middle" class="m">release</text><text x="734" y="1154" text-anchor="middle" class="s">&amp; a person · canary ·</text><text x="734" y="1178" text-anchor="middle" class="s">promote or roll back</text>
+<rect x="881" y="1094" width="284" height="104" rx="8" class="node"/><text x="1023" y="1126" text-anchor="middle" class="m">siblings</text><text x="1023" y="1154" text-anchor="middle" class="s">values cross a port,</text><text x="1023" y="1178" text-anchor="middle" class="s">records never do</text>
+
+<line x1="35" y1="1230" x2="1165" y2="1230" class="band"/>
+<text x="45" y="1264" class="g">WEEKLY · THE CHECKS THAT ASK WHETHER ANY OF THIS IS TRUE</text>
+<rect x="35" y="1278" width="366" height="126" rx="8" class="lock"/><text x="218" y="1310" text-anchor="middle" class="m">has the ruler moved?</text><text x="218" y="1340" text-anchor="middle" class="s">re-measure an archived generation</text><text x="218" y="1366" text-anchor="middle" class="s">if it no longer scores what it scored,</text><text x="218" y="1392" text-anchor="middle" class="c">every comparison since is unknown</text>
+<rect x="413" y="1278" width="366" height="126" rx="8" class="lock"/><text x="596" y="1310" text-anchor="middle" class="m">what broke it?</text><text x="596" y="1340" text-anchor="middle" class="s">bisect the archive when a floor</text><text x="596" y="1366" text-anchor="middle" class="s">is crossed, name the move,</text><text x="596" y="1392" text-anchor="middle" class="c">restoring it is a person's call</text>
+<rect x="791" y="1278" width="374" height="126" rx="8" class="tint"/><text x="978" y="1310" text-anchor="middle" class="m">does the premise hold?</text><text x="978" y="1340" text-anchor="middle" class="s">three claims measured on the ledger</text><text x="978" y="1366" text-anchor="middle" class="s">and reported whether or not they</text><text x="978" y="1392" text-anchor="middle" class="s">flatter the system</text>
+
+<rect x="35" y="1428" width="1130" height="126" rx="10" class="free"/>
+<text x="55" y="1460" class="g">WHAT IT CANNOT DO · WRITTEN INTO THE PROGRAM, NOT INTO A DOCUMENT BESIDE IT</text>
+<text x="55" y="1492" class="s">it cannot train — every gradient is Python a tool agent invoked · it cannot validate its own evaluation suite</text>
+<text x="55" y="1520" class="s">it cannot notice the loss of a capability it never measured · it cannot make a model better than the data allows</text>
+<text x="55" y="1546" class="c">its guarantee is that every generation is recorded before its outcome is known — a smaller claim, and a checkable one</text>
+
+<text x="45" y="1600" class="g">WHAT ONE TURN COSTS</text>
+<text x="55" y="1630" class="s">idle 4 · abandoned at diagnosis ~13 · rejected at a gate ~28 · adopted ~40 · a search rewrite +10 · a release +12</text>
+<text x="55" y="1658" class="s">every number read from the page — the GPU hours are not, and are not pretended to be</text>
+<text x="55" y="1694" class="c">the effort floor is low; six calls a generation say max, and each is a call where being wrong costs a training run</text>
+</svg>

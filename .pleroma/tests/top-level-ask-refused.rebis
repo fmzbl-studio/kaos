@@ -1,0 +1,11 @@
+; A trial: it plans a mystery, never casts it, and judges what would happen.
+; Pin for PROMPT section 4.4(b): a theurgy rite cannot be planned, only
+; enacted - the planner refuses a top-level ask with the "this mystery thinks"
+; wording.
+(
+  (# kaos/court)
+  (test "a theurgy rite cannot be planned, only enacted"
+    '( (ask "why") )
+    '((expect-refused)
+      (expect-refusal "this mystery thinks")))
+)

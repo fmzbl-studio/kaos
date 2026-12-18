@@ -1,0 +1,12 @@
+; The God workspace's executable coordination policy.
+; These named host bindings inspect queues and return typed scheduling actions.
+; They do not call a model. Rebis gates choose the branch; arrows carry real data.
+(% "routing?"
+   (% "connected?" "deliver-message" "reject-message")
+   (% "enabled?"
+      (% "scheduling?"
+         (-> "observe-agents" "schedule-agents")
+         (% "auto?"
+            (-> "observe-launches" "dispatch-launches")
+            "await-review"))
+      "hold"))

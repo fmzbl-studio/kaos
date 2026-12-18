@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">Composition, associativity, and the two duals</title>
+  <desc id="desc">Tested flow behavior and syntax reversal; pure categorical equations are checked separately inside __.</desc>
+  <defs>
+    <marker id="arrc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#087e99"/></marker>
+    <marker id="arrm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#a92a68"/></marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#261c35" flood-opacity=".12"/></filter>
+    <style>
+      .bg{fill:#f6f1e7}.card{fill:#fffdf8;stroke:#d8cfc0;stroke-width:2}
+      .title{font:700 40px ui-serif,Georgia,serif;fill:#251d30}
+      .subtitle{font:500 19px system-ui,sans-serif;fill:#6d6475}
+      .obj{font:700 30px ui-serif,Georgia,serif;fill:#251d30}
+      .lbl{font:600 18px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#087e99}
+      .lblm{font:600 18px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#a92a68}
+      .tag{font:700 16px system-ui,sans-serif;fill:#a92a68}
+      .copy{font:500 16px system-ui,sans-serif;fill:#4c4455}
+      .law{font:600 17px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#251d30}
+      circle.node{fill:#fffdf8;stroke:#251d30;stroke-width:2.5}
+    </style>
+  </defs>
+  <rect width="1440" height="900" class="bg"/>
+  <text x="720" y="70" text-anchor="middle" class="title">Composition and syntax reversal</text>
+  <text x="720" y="102" text-anchor="middle" class="subtitle">Ordinary flow results; active invariants and routing traces can distinguish regroupings.</text>
+
+  <g transform="translate(120 150)" filter="url(#shadow)">
+    <rect width="1200" height="230" rx="18" class="card"/>
+    <text x="30" y="42" class="tag">§2 · ASSOCIATIVITY</text>
+    <circle cx="140" cy="140" r="46" class="node"/><text x="140" y="149" text-anchor="middle" class="obj">A</text>
+    <circle cx="600" cy="140" r="46" class="node"/><text x="600" y="149" text-anchor="middle" class="obj">B</text>
+    <circle cx="1060" cy="140" r="46" class="node"/><text x="1060" y="149" text-anchor="middle" class="obj">C</text>
+    <line x1="188" y1="140" x2="552" y2="140" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <text x="370" y="120" text-anchor="middle" class="lbl">f</text>
+    <line x1="648" y1="140" x2="1012" y2="140" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <text x="830" y="120" text-anchor="middle" class="lbl">g</text>
+    <path d="M140 190 C 140 260, 1060 260, 1060 190" fill="none" stroke="#a92a68" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#arrm)"/>
+    <text x="600" y="285" text-anchor="middle" class="lblm">(-&gt; (-&gt; A B) C) ≡ (-&gt; A (-&gt; B C))</text>
+  </g>
+
+  <g transform="translate(120 420)" filter="url(#shadow)">
+    <rect width="580" height="230" rx="18" class="card"/>
+    <text x="28" y="42" class="tag">&lt;- · BACKFLOW, Rebis^op</text>
+    <text x="28" y="90" class="law">(&lt;- b a) ≡ (-&gt; a b)</text>
+    <circle cx="150" cy="160" r="38" class="node"/><text x="150" y="168" text-anchor="middle" class="obj" font-size="24">a</text>
+    <circle cx="440" cy="160" r="38" class="node"/><text x="440" y="168" text-anchor="middle" class="obj" font-size="24">b</text>
+    <line x1="192" y1="160" x2="398" y2="160" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <text x="316" y="140" text-anchor="middle" class="lbl">runs first</text>
+    <text x="28" y="212" class="copy">the identical computation, argument order swapped — not a second category.</text>
+  </g>
+
+  <g transform="translate(740 420)" filter="url(#shadow)">
+    <rect width="580" height="230" rx="18" class="card"/>
+    <text x="28" y="42" class="tag">^ · SYNTAX INVOLUTION</text>
+    <text x="28" y="90" class="law">^(^(E)) = E</text>
+    <circle cx="150" cy="160" r="38" class="node"/><text x="150" y="168" text-anchor="middle" class="obj" font-size="24">A</text>
+    <circle cx="440" cy="160" r="38" class="node"/><text x="440" y="168" text-anchor="middle" class="obj" font-size="24">B</text>
+    <path d="M192 148 Q 296 118 398 148" fill="none" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <path d="M398 172 Q 296 202 192 172" fill="none" stroke="#a92a68" stroke-width="3" marker-end="url(#arrm)"/>
+    <text x="28" y="212" class="copy">Exchanges arrow orientation twice to restore syntax; does not invert a typed function.</text>
+  </g>
+
+  <g transform="translate(120 690)" filter="url(#shadow)">
+    <rect width="1200" height="160" rx="18" class="card" stroke="#087e99" stroke-width="3"/>
+    <text x="30" y="42" class="tag" fill="#087e99">THE IDENTITY, (.)</text>
+    <text x="30" y="88" class="law">(-&gt; a .) ≡ a          (-&gt; . a) ≡ a          under the stated flow conditions</text>
+    <text x="30" y="128" class="copy">run_identity fires nothing and answers with exactly its input — None included, never coerced to an empty string.</text>
+  </g>
+</svg>

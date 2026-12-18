@@ -1,0 +1,167 @@
+; std/regulation.rebis — REGULATION: the rules that make a run replayable.
+;
+; This module owns the run header and everything the header vouches for: the
+; budget profile, the digests, the idempotency key and the seven states a run
+; moves through. It fires nothing on its own and reads no host state; it is
+; the part of the library a replay trusts.
+;
+; EXACT SYNTAX RELIED ON (docs/AGENT_GUIDE.md):
+;   (_ Name DOMAIN CODOMAIN [MAX [FIRES]])  a type declaration
+;   (~ f (x...) '(...))                     a structural macro; ,name splices
+;   '(...)  '"text"                         quote: inert text, fires nothing
+;   (% gate then else)                      branch on a one-digit gate
+;   (>-< ($ ...))                           a gate: one digit, no deliberation
+;   (</> a)                                 answer a and close the run, now
+;   nothing                                 absence, not the string "nothing"
+;
+; A record field whose value is `nothing` is OMITTED when the host serializes
+; the record; this library never invents a value to fill one.
+;
+; HOST POLICY IS NOT HERE. Which digest algorithm runs, where module files
+; live, which clocks are trusted and what publishing requires are host
+; decisions (docs/RELEASE_REVIEW.md, "What the host owns"). This module fixes
+; only WHAT each digest must cover and WHEN each check happens.
+
+(# std/canon)
+
+; ── the seven states ───────────────────────────────────────────────────────
+;
+; ready -> requested -> held -> authorized -> running ->
+;   succeeded | failed | cancelled | uncertain
+;
+; `held` is the state of a run that asked its one question and is waiting; a
+; held run is not working time (see the budget profile below). `uncertain` is
+; for a cell whose answer came back after its deadline: the run cannot call
+; it failed, and must not call it succeeded.
+(_ rr-state ([rr-state-dom] (? S)) State)
+; Cost: nothing — a two-element tag, assembled as inert text.
+(~ rr-state (s) '(state ,s))
+
+; ── the budget profile ─────────────────────────────────────────────────────
+;
+; Three clocks and two ceilings. queued_ms is time spent waiting to start;
+; held_ms is time spent waiting on an answer the run asked for; working_ms is
+; time cells actually fired. max_attempts is the ceiling on tries per
+; operation — this library's retry asks once, so a profile that means one
+; bounded retry carries 2. max_cells is how many cells one run may wake; the
+; release review wakes at most four (investigator, reviewer, mediator,
+; author).
+(_ rr-budget-profile ([rr-budget-profile-dom] (? Q) (? H) (? W) (? A) (? C)) Budget)
+; Cost: nothing — the profile is a record of numbers, not a prompt.
+(~ rr-budget-profile (queued held working attempts cells)
+  '(budget-profile
+     (queued_ms ,queued)
+     (held_ms ,held)
+     (working_ms ,working)
+     (max_attempts ,attempts)
+     (max_cells ,cells)))
+
+; ── the run header ─────────────────────────────────────────────────────────
+;
+; The header travels with every record the run produces. Two runs with the
+; same run_id are the same run. module_digests is a map of module_path to
+; digest — one digest PER MODULE, never one for the whole library, so a
+; resumption that finds a change can NAME the module that changed.
+; parent_run is present only when this run resumes a held run; its absence is
+; the fresh-run marker.
+(_ rr-header ([rr-header-dom] (? V) (? R) (? P) (? M) (? I) (? T) (? B) (? Par)) Header)
+; Cost: nothing — the header is assembled as inert text; the host digests it, nothing here fires.
+(~ rr-header (schema run program modules input runtime budget parent)
+  '(rr-header
+     (schema_version ,schema)
+     (run_id ,run)
+     (program_digest ,program)
+     (module_digests ,modules)
+     (input_digest ,input)
+     (runtime_version ,runtime)
+     (budget_profile ,budget)
+     (parent_run ,parent)))
+
+; (rr-header-complete header) — 1 only when the seven required fields are
+; present. parent_run MAY be absent: its presence is meaningful (a resumed
+; run), its absence is not a defect. Everything else absent means the run
+; cannot be matched to a trace and must not start.
+(_ rr-header-complete ([rr-header-complete-dom] (? H)) Token)
+; Cost: one firing — the gate asks once about the seven required fields.
+(~ rr-header-complete (header)
+  '(>-< ($ "Return exactly one token: 1 only if this run header carries all "
+           "seven of schema_version, run_id, program_digest, module_digests, "
+           "input_digest, runtime_version and budget_profile, each with a "
+           "real value and none absent; parent_run may be present or absent; "
+           "0 otherwise.\n\nHeader:\n" ,header)))
+
+; (rr-header-required header body) — refuse to run without a complete header.
+; The refusal is at the TOP of the run, before any cell is woken, so an
+; unusable run costs nothing.
+(_ rr-header-required ([rr-header-required-dom] (? H) (? B)) (? B))
+; Cost: one firing — the completeness gate — plus whatever the body costs when the header is complete.
+(~ rr-header-required (header body)
+  '(% ,(rr-header-complete header)
+      ,body
+      (</> '"refused: this run's header is incomplete, so no cell was woken "
+           '"and nothing was spent. A run that cannot name its schema "
+           '"version, run id, program digest, module digests, input digest, "
+           '"runtime version and budget profile cannot be matched to a trace "
+           '"and must not be started.")))
+
+; ── the digests ────────────────────────────────────────────────────────────
+;
+; Nothing here computes a digest. The language has no hash primitive and this
+; library does not pretend to one: digests arrive from the host as text, and
+; these rules are about WHICH BYTES each covers and WHEN each is checked.
+;
+;   program_digest  over the canonical syntax of the running program (<>).
+;   module_digests  one per imported module, keyed by module path.
+;   input_digest    over the INPUT the run started on — the failing test and
+;                   the patch summary — not over anything the run produced.
+;
+; (rr-module-digest path digest) — one entry of the module_digests map.
+(_ rr-module-digest ([rr-module-digest-dom] (? P) (? D)) Pair)
+; Cost: nothing — a pair of fields, inert.
+(~ rr-module-digest (path digest)
+  '(module-digest (module_path ,path) (digest ,digest)))
+
+; (rr-digest-match path recorded current) — 1 when a module is unchanged.
+; The path is an argument so a mismatch can NAME the module: "std/signals
+; changed after recording" is a diagnostic a reader can act on; "the library
+; changed" is not.
+(_ rr-digest-match ([rr-digest-match-dom] (? P) (? R) (? C)) Token)
+; Cost: one firing — the match is a gate, and a gate asks once.
+(~ rr-digest-match (path recorded current)
+  '(>-< ($ "Return exactly one token: 1 if the digest recorded for the module "
+           "at this path is byte-identical to the digest of that module as it "
+           "is now, and 0 if they differ. Compare them as written and do not "
+           "normalise either.\n\nPath: " ,path
+           "\nRecorded: " ,recorded "\nNow: " ,current)))
+
+; (rr-digest-check header path now-digest body) — the resumption gate.
+; A module changed after recording reports the mismatch BEFORE resumption:
+; only the 1 branch contains the resumed work, and the 0 branch answers the
+; mismatch and closes the run, so nothing downstream of the changed module is
+; executed against it. There is no third branch: a mismatch is never a
+; warning.
+(_ rr-digest-check ([rr-digest-check-dom] (? H) (? P) (? D) (? B)) (? B))
+; Cost: one firing — the match gate — plus the body only when the module is unchanged.
+(~ rr-digest-check (header path now body)
+  '(% ,(rr-digest-match path
+                        (rr-field ,header "module_digests" path)
+                        ,now)
+      ,body
+      (</> ($ '"digest-mismatch: the module at " ,path
+              '" has changed since this run was recorded; its recorded digest "
+              '"and its digest now differ, so the run was stopped BEFORE "
+              '"resumption rather than resumed against a module that is not "
+              '"the module in the trace.\n\nRecorded header:\n" ,header))))
+
+; ── the idempotency key ────────────────────────────────────────────────────
+;
+; sha256:{operation_id}:{attempt}:{input_digest}
+;
+; A retry that carries the SAME key is the same request being repeated and
+; must not spend new budget; a retry that carries a new key is a new request.
+; The host assigns the key before dispatch; this library only carries it and
+; writes the rule down so a replay can check it.
+(_ rr-idempotency-key ([rr-idempotency-key-dom] (? O) (? A) (? I)) Key)
+; Cost: nothing — the key is composed as text.
+(~ rr-idempotency-key (operation attempt input)
+  '(idempotency_key "sha256:" ,operation ":" ,attempt ":" ,input))

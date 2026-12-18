@@ -1,0 +1,57 @@
+; A code-review pipeline with a typed product stage.
+;
+;   kaos rebis check examples/typed-review.rebis
+;   kaos rebis run examples/typed-review.rebis
+;
+; Five declared morphisms:
+;
+;   gather-diff  : Repo -> Diff
+;   gather-tests : Repo -> TestReport
+;   synthesize   : ([Findings] Diff TestReport) -> Assessment  -- a TAGGED
+;                                                    PRODUCT: [] over two
+;                                                    branches, []'s own
+;                                                    shape reused as a type
+;   decide       : Assessment -> Verdict
+;   notify       : Verdict -> Receipt
+;
+; [(synth)], not [synth]: a bare symbol mediator is always a free
+; deterministic judge and never dispatches to a macro (Engine::run_square's
+; pure_symbols check), so a mediator that actually synthesizes an answer
+; from a model is written as a call. `typecheck` reads a declared
+; product signature the same way regardless of which shape it was written
+; in, and checks each branch's own codomain against the matching factor,
+; in source order. `([Findings] Diff TestReport)` — the Findings tag is
+; part of the type: a mediator declared over a differently-tagged pair of
+; the same two factors would not compose, the same way two differently
+; named objects never would (docs/CATEGORY.md).
+;
+; `_` declarations are enforced, not advisory: if any of the five
+; signatures below disagreed with how they actually compose, `kaos rebis
+; run` would refuse to run this file at all — no engine constructed, no
+; firing, one RuntimeDiagnostic::TypeMismatch in place of any output. Try
+; it: change `notify`'s domain on the line below from `Verdict` to
+; `Report` and re-run.
+(
+  (_ gather-diff  Repo Diff)
+  (_ gather-tests Repo TestReport)
+  (_ synth        ([Findings] Diff TestReport) Assessment)
+  (_ decide       Assessment Verdict)
+  (_ notify       Verdict Receipt)
+
+  (~ gather-diff (repo)
+    (-> repo "Summarize the diff: files touched, lines added and removed."))
+
+  (~ gather-tests (repo)
+    (-> repo "Summarize the test run: pass count, fail count, coverage delta."))
+
+  (~ synth ()
+    "Given the diff summary and the test summary above, write one paragraph assessing whether this change is safe to merge.")
+
+  (~ decide ()
+    "Given that assessment, answer exactly one word: approve, revise, or block.")
+
+  (~ notify ()
+    "Confirm the verdict above was posted to the pull request.")
+
+  (-> ([(synth)] (gather-diff "my-service#482") (gather-tests "my-service#482"))
+      (-> (decide) (notify))))

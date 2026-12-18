@@ -1,0 +1,12 @@
+; kaos/court — this project's own vocabulary, built on the Pleroma.
+(
+  (# pleroma)
+
+  ; (court name objective) — an Archon with a Builder and a Reviewer, yoked.
+  (_ court ([Court] Name Text) Archon)
+  (~ court (name objective)
+    (in-archon (enthrone name objective)
+      ((emanate "Builder" objective)
+       (emanate "Reviewer" "Review every change the Builder makes against the Fate in force.")
+       (yoke "Builder" "Reviewer"))))
+)

@@ -1,0 +1,27 @@
+; A three-stage incident pipeline, typed.
+;
+;   kaos rebis check examples/typed-incident.rebis
+;   kaos rebis run examples/typed-incident.rebis
+;
+; Each stage declares what kind of thing it consumes and what kind of thing
+; it answers with. `typecheck` walks the -> chain below and checks that each
+; stage's declared codomain matches the next stage's declared domain -
+; before a single model call is made. `category` is otherwise inert: `kaos
+; rebis run` executes this file exactly as if the three `category` lines
+; were not there at all.
+;
+; classify/triage/notify take no explicit argument for the thing they act
+; on: -> already hands each stage the previous stage's answer as its own
+; INPUT (docs/ALGEBRA.md), which is what a category's own composition IS -
+; so nothing here re-threads that value by hand.
+(
+  (_ classify Incident Severity)
+  (_ triage    Severity Plan)
+  (_ notify     Plan    Receipt)
+
+  (~ classify (report) (-> report "In one word: low, medium, or high severity?"))
+  (~ triage () "Given the severity above, what is the response plan?")
+  (~ notify () "Confirm this plan was sent to the on-call channel.")
+
+  (-> (classify "disk full on db-3, replicas lagging")
+      (-> (triage) (notify))))

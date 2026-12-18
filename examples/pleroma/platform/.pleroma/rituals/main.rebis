@@ -1,0 +1,5 @@
+; The platform's own declared world: the company-wide Fate.
+(
+  (constitution)
+  (engineering-laws)
+)

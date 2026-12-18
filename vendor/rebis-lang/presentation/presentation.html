@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rebis — Language and execution model</title>
+  <link rel="stylesheet" href="presentation.css">
+</head>
+<body>
+<main>
+  <section class="slide title-slide">
+    <p class="kicker">Rebis · language / semantics / expansion</p>
+    <h1>language and<br>execution model</h1>
+    <p class="sigil">o—[]—o—[]—o</p>
+    <p class="sub">A compact structural expression language for specifying model calls, data flow, mediation, memory, and generated programs.</p>
+    <span class="no">01 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">01 · thesis</p>
+    <p class="thesis">Rebis represents an agent system as an <em>executable syntax tree</em>.</p>
+    <div class="diagram">
+      <div class="node">prompt</div><div class="arrow">→</div><div class="square">judgment</div><div class="arrow">→</div><div class="node">value</div>
+    </div>
+    <span class="mark">Rebis</span><span class="no">02 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">02 · prompt</p>
+    <h2>An executed prompt is a model call.</h2>
+    <div class="grid2">
+      <div class="card"><div class="label">literal text as prompt</div><pre class="big-code">"Hello, how can I help?"</pre><p>The model receives this text and produces an unspecified reply.</p></div>
+      <div class="card gold"><div class="label">explicit instruction</div><pre class="big-code">"Greet the reader warmly."</pre><p>The model is instructed to produce a greeting.</p></div>
+    </div>
+    <div class="spacer"></div><p class="lede">Each executed prompt makes one provider call. Context selector strings are data.</p>
+    <span class="mark">"…"</span><span class="no">03 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">03 · alphabet</p>
+    <h2>Core form families.</h2>
+    <div class="grid3">
+      <div class="card"><div class="glyph">" "</div><h3>fire</h3><p>model work</p></div>
+      <div class="card"><div class="glyph">→ ←</div><h3>route</h3><p>actual answers</p></div>
+      <div class="card"><div class="glyph">[ ]</div><h3>converge</h3><p>independent evidence</p></div>
+      <div class="card"><div class="glyph">~ #</div><h3>abstract</h3><p>macros + modules</p></div>
+      <div class="card"><div class="glyph">? ! * ?&lt;&gt;</div><h3>memory + context</h3><p>recall, keep, correct, navigate</p></div>
+      <div class="card gold"><div class="glyph">&lt;&gt; &gt;&lt;</div><h3>meta</h3><p>read + generate programs</p></div>
+    </div>
+    <span class="mark">( ) [ ] { } | |</span><span class="no">04 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">04 · one object</p>
+    <h2>Three representations of one program.</h2>
+    <div class="diagram">
+      <div class="plane">Rebis source</div><div class="arrow">⇄</div><div class="plane">agent graph</div><div class="arrow">⇄</div><div class="plane">live trace</div>
+    </div>
+    <p class="quote">The source defines the graph. Runtime events record its evaluation.<small>source · graph · trace</small></p>
+    <span class="mark">≡</span><span class="no">05 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">05 · flow</p>
+    <h2>Arrows route returned values.</h2>
+    <pre class="big-code">(-> "inspect" "explain cause" "repair + verify")</pre>
+    <div class="diagram">
+      <div class="node">inspect</div><div class="arrow">→</div><div class="node">cause</div><div class="arrow">→</div><div class="node">repair</div>
+    </div>
+    <div class="grid2"><div class="card"><h3><code>-&gt;</code> forward</h3><p>Each accepted value becomes INPUT to the next stage.</p></div><div class="card"><h3><code>&lt;-</code> reverse</h3><p><code>(&lt;- A B)</code> is exactly <code>(-&gt; B A)</code>.</p></div></div>
+    <span class="mark">→</span><span class="no">06 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">06 · mediation</p>
+    <h2>A mediator combines independent branch results.</h2>
+    <div class="branch">
+      <div class="stack"><div class="node">first principles</div><div class="node">falsification</div><div class="node">edge cases</div></div>
+      <div class="arrow">→</div>
+      <div class="square">mediator<br><small>original objective<br>+ RESULT 1…n</small></div>
+    </div>
+    <pre>(["reconcile against the original request"] "derive" "challenge" "check")</pre>
+    <p class="footer-note">Useful branches differ by evidence, method, tool, source, or failure model.</p>
+    <span class="mark">[M]</span><span class="no">07 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">07 · choice</p>
+    <h2>Squares are eager. Gates are lazy.</h2>
+    <div class="grid2">
+      <div class="card"><div class="glyph">[M]</div><h3>eager convergence</h3><p>All branches run before mediation.</p></div>
+      <div class="card gold"><div class="glyph">%</div><h3>lazy continuation</h3><p>The condition yields one <code>0</code> or <code>1</code>; only one branch exists.</p></div>
+    </div>
+    <pre class="big-code">(% (>-< "answer exactly 0 or 1") yes no)</pre>
+    <span class="mark">%</span><span class="no">08 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">08 · text / value / context</p>
+    <h2>Text, values, and context are distinct.</h2>
+    <div class="grid3">
+      <div class="card"><div class="glyph">$</div><h3>compose text</h3><p>Inert pieces become one prompt; one firing.</p></div>
+      <div class="card"><div class="glyph">=</div><h3>bind value</h3><p>Compute once. Reuse by name.</p></div>
+      <div class="card gold"><div class="glyph">+</div><h3>frame context</h3><p>Prefix every prompt in a subtree, freely.</p></div>
+    </div>
+    <pre>($ "verify " target)   (= finding work body)   (+ law pipeline)</pre>
+    <p class="lede">Text composition builds prompts. Arrows transport computed values.</p>
+    <span class="mark">$ = +</span><span class="no">09 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">09 · abstraction</p>
+    <h2>Macros perform structural substitution.</h2>
+    <pre class="big-code">(~ verify (work)
+  '(-> ,work "test, repair, return verified value"))
+
+(verify "produce a complete draft")</pre>
+    <div class="diagram"><div class="plane">call syntax</div><div class="arrow">→</div><div class="plane">structural substitution</div><div class="arrow">→</div><div class="plane">visible graph</div></div>
+    <p class="footer-note"><code>#</code> imports definition-only modules. Repeating a macro parameter repeats executable syntax.</p>
+    <span class="mark">~ # ' ,</span><span class="no">10 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">10 · record</p>
+    <h2>Evidence and retained context are separate.</h2>
+    <div class="grid2">
+      <div class="card"><div class="glyph">? ! *</div><h3>accepted evidence</h3><p><code>?</code> recalls findings. <code>!</code> marks an answer for persistence. <code>*</code> supersedes stale evidence while preserving its trace.</p></div>
+      <div class="card gold"><div class="glyph">?&lt; ... &gt;</div><h3>charged context trees</h3><pre>?&lt; "retry" &lt;"queue"&gt;&gt;</pre><p>Nested selection over retained source, inputs, outputs and chat. <code>(children)</code> descends; <code>(parent)</code> widens.</p></div>
+    </div>
+    <p class="lede">Bindings and arrows preserve tree values. Prompts render bounded excerpts. Selection makes no model calls; local traversal is bounded. Charge is weight, not truth.</p>
+    <span class="mark">? ! * ?&lt;&gt;</span><span class="no">11 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">11 · imaginary space</p>
+    <h2>Imaginary space limits retained evidence.</h2>
+    <div class="spectrum">
+      <div><h3>inside <code>{ }</code></h3><div class="list"><div><b>attempts</b><span>visible in trace</span></div><div><b>recall</b><span>works locally</span></div><div><b>marks</b><span>teach later spaces</span></div></div></div>
+      <div><h3>outside</h3><div class="list"><div><b>evidence</b><span>only the final answer crosses</span></div><div><b>memory</b><span>discarded routes do not pollute recall</span></div><div><b>cost</b><span>still honest and visible</span></div></div></div>
+    </div>
+    <pre>{ "try route A" "try route B" "distill what survived" }</pre>
+    <span class="mark">{…}</span><span class="no">12 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">12 · numeric plane</p>
+    <h2>The numeric plane evaluates exact quantities — one, or many.</h2>
+    <div class="equation">|($ 2 3)| = <span class="gold">5</span><br>|([product] 7 8)| = <span class="gold">56</span><br>|([product] '('(1 2) '(3 4)) '(1 1))| = <span class="gold">(3 7)</span><br>|([solve] '('(2 1) '(1 3)) '(5 10))| = <span class="gold">(1 3)</span></div>
+    <p class="lede">Inside <code>|…|</code>: exact integers, rationals, turns, folds, comparisons — and a quoted list is a vector, so linear algebra is what the same operators mean over many. Determinants, ranks and solved systems, exact. Zero model calls.</p>
+    <span class="mark">|…|</span><span class="no">13 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">13 · modalities</p>
+    <h2>Thought, effort and model routing are lexical modalities.</h2>
+    <div class="grid3">
+      <div class="card"><div class="glyph">&lt;-&gt;</div><h3>deliberate</h3><p>Keep reasoning apart from evidence.</p></div>
+      <div class="card"><div class="glyph">&gt;-&lt;</div><h3>be terse</h3><p>Protect one-token gates and protocols.</p></div>
+      <div class="card"><div class="glyph">:</div><h3>how hard</h3><p><code>(: max body)</code> names the rung between them.</p></div>
+      <div class="card gold"><div class="glyph">/</div><h3>route</h3><p><code>(/ model body)</code> selects a host route.</p></div>
+    </div>
+    <pre>(/ ollama:qwen3.8:27b (: max (<-> (-> research (>-< decide)))))</pre>
+    <span class="mark">&lt;-&gt; : &gt;-&lt;</span><span class="no">14 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">14 · correspondence</p>
+    <h2>An input port can suspend evaluation.</h2>
+    <pre class="big-code">(& supervisor
+  (-> supervisor "continue with this direction"))</pre>
+    <div class="diagram"><div class="plane">external agent<br>or person</div><div class="arrow">→</div><div class="square">&amp; port</div><div class="arrow">→</div><div class="node">continuation</div></div>
+    <p class="lede">The host may block until a value is supplied. This is a suspended state, not a runtime error.</p>
+    <span class="mark">&amp;</span><span class="no">15 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">15 · law</p>
+    <h2>An invariant checks every arrow transition.</h2>
+    <pre class="big-code">(@ "answer 1 only if the transition preserves the mandate"
+   (-> inspect implement validate deploy))</pre>
+    <div class="diagram"><div class="node">A</div><div class="arrow">→</div><div class="square">@</div><div class="arrow">→</div><div class="node">B</div><div class="arrow">→</div><div class="square">@</div><div class="arrow">→</div><div class="node">C</div></div>
+    <p class="footer-note">A broken invariant stops its scope and names the edge.</p>
+    <span class="mark">@</span><span class="no">16 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">16 · homoiconicity</p>
+    <h2>Programs can inspect and generate syntax.</h2>
+    <div class="grid2">
+      <div class="card"><div class="glyph">&lt;&gt;</div><h3>source</h3><p>Canonical current program as syntax. Reading is free; executing re-enters.</p></div>
+      <div class="card gold"><div class="glyph">&gt;&lt;</div><h3>meta</h3><p>Prompt → source → parse → execute. Generated text becomes authority.</p></div>
+    </div>
+    <pre>($ "inspect this program: " &lt;&gt;)   (>&lt; "write a verified specialist")</pre>
+    <span class="mark">&lt;&gt; &gt;&lt;</span><span class="no">17 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">17 · bounded becoming</p>
+    <h2>Self-modification requires explicit controls.</h2>
+    <div class="list">
+      <div><b>objective</b><span>measurable, not “better”</span></div>
+      <div><b>holdout</b><span>evidence the generator cannot optimize directly</span></div>
+      <div><b>memory</b><span>failed routes retained without poisoning conclusions</span></div>
+      <div><b>rollback</b><span>checkpoint before mutation</span></div>
+      <div><b>boundary</b><span>gate, invariant, budget, or supervisor port</span></div>
+    </div>
+    <p class="quote">Generated source is executable input and requires validation.<small>gate · budget · checkpoint · rollback</small></p>
+    <span class="mark">% @ &amp;</span><span class="no">18 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">18 · standard library</p>
+    <h2>The standard library expands into core forms.</h2>
+    <div class="grid3">
+      <div class="card"><h3>control</h3><p>binary, route, retry, loops</p></div>
+      <div class="card"><h3>assurance</h3><p>verify, repair, adopt</p></div>
+      <div class="card"><h3>memory</h3><p>once, recall, amend, compact</p></div>
+      <div class="card"><h3>spread</h3><p>panels, tournaments, critics</p></div>
+      <div class="card"><h3>geometry</h3><p>mirror, orbit, circuit, holonomy</p></div>
+      <div class="card gold"><h3>genesis</h3><p>write, review, revise, release</p></div>
+    </div>
+    <pre>(# std)  ; definitions expand into the same visible language</pre>
+    <span class="mark"># std</span><span class="no">19 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">19 · host</p>
+    <h2>Kaos provides host capabilities.</h2>
+    <div class="grid3">
+      <div class="card"><div class="glyph">⌁</div><h3>tools</h3><p>files, shell, tests, web, Chromium</p></div>
+      <div class="card"><div class="glyph">◇</div><h3>models</h3><p>local + remote lexical routes</p></div>
+      <div class="card"><div class="glyph">◉</div><h3>frontends</h3><p>Bash, terminal TUI, Visual</p></div>
+      <div class="card"><div class="glyph">Ⅱ</div><h3>pause</h3><p>ports, permission, recovery</p></div>
+      <div class="card"><div class="glyph">↻</div><h3>resume</h3><p>prompt checkpoints + retained logs</p></div>
+      <div class="card gold"><div class="glyph">∞</div><h3>retry</h3><p>Fibonacci backoff for transient failure</p></div>
+    </div>
+    <span class="mark">Rebis × Kaos</span><span class="no">20 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">20 · time</p>
+    <h2>Durability is based on checkpoints and retained state.</h2>
+    <div class="diagram"><div class="plane">completed prompts</div><div class="arrow">→</div><div class="square">checkpoint</div><div class="arrow">→</div><div class="plane">first unfinished prompt</div></div>
+    <div class="grid3">
+      <div class="card"><h3>close</h3><p>background work survives</p></div>
+      <div class="card"><h3>reopen</h3><p>identity, history, timer reappear</p></div>
+      <div class="card gold"><h3>resume</h3><p>replay exact prefix; retry unfinished work</p></div>
+    </div>
+    <span class="mark">↻</span><span class="no">21 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">21 · creative structure</p>
+    <h2>Structural variation should have a measurable purpose.</h2>
+    <div class="list">
+      <div><b>rotate</b><span><code>^</code> a pipeline and compare orientations</span></div>
+      <div><b>differentiate</b><span>branches by method, source, tool, or failure model</span></div>
+      <div><b>measure</b><span>adapt on exact call, atom, or evidence counts</span></div>
+      <div><b>forget</b><span>explore in imaginary space; keep only the distillation</span></div>
+      <div><b>generate</b><span>build a bounded specialist for what was not known in advance</span></div>
+    </div>
+    <p class="footer-note">Additional branches increase cost and should add independent information or validation.</p>
+    <span class="mark">^ { } | | &gt;&lt;</span><span class="no">22 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">22 · source</p>
+    <h2>Example: generate and verify three candidates.</h2>
+    <pre class="big-code">(~ solve (x)
+  '(-> ,x "verify every constraint; repair if needed"))
+
+(["mediate the verified results against the original intent"]
+  (solve "derive from first principles")
+  (solve "challenge the likely answer")
+  (solve "check with tools and edge cases"))</pre>
+    <p class="footer-note">One macro definition expands into three independent pipelines and one mediator.</p>
+    <span class="mark">source</span><span class="no">23 / 25</span>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">23 · expansion</p>
+    <h2>What the source expands to.</h2>
+    <div class="branch">
+      <div class="stack">
+        <div class="node">derive<br>→ verify</div>
+        <div class="node">challenge<br>→ verify</div>
+        <div class="node">tools + edges<br>→ verify</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="square">mediate<br><small>intent<br>RESULT 1<br>RESULT 2<br>RESULT 3</small></div>
+    </div>
+    <div class="equation">3 scouts + 3 verifiers + 1 mediator = <span class="gold">7 visible calls</span></div>
+    <p class="footer-note">The expanded graph exposes the number and order of model calls.</p>
+    <span class="mark">graph</span><span class="no">24 / 25</span>
+  </section>
+
+  <section class="slide title-slide">
+    <p class="kicker">24 · summary</p>
+    <p class="quote">Model calls are explicit.<br>Values follow written edges.<br>Memory has defined boundaries.<br><em style="color:var(--gold);font-style:normal">Generated programs remain subject to host limits.</em><small>Rebis execution model</small></p>
+    <p class="sigil" style="text-align:center">o—[]—o—[]—o</p>
+    <span class="no">25 / 25</span>
+  </section>
+</main>
+</body>
+</html>

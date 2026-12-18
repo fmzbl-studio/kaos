@@ -1,0 +1,159 @@
+; std/dialectic — the reconciliation geometry.
+;
+; Direction-as-semantics, packaged. `(-> A B)` and `(<- A B)` route the same two
+; workings in opposite directions, and the difference is not cosmetic: one reads
+; the premise into the consequence, the other refines the premise by what the
+; consequence turns out to require. A pair of claims has two readings, and this
+; module is about converging them instead of picking one by accident.
+;
+; std/mirror treats the inversion itself as a combinator; this module uses both
+; arrows deliberately, in fixed figures.
+;
+; Structural module: no prompt text — reconcilers, inverters, and claims are
+; caller parameters. See std/canon for canonical phrasings, notably
+; std-reconciled and std-invert.
+;
+; Judge convention, as everywhere in std: a SYMBOL reconciler mediates
+; deterministically and fires no model; a prompt or program reconciler mediates
+; conventionally and costs one call.
+; Context integration: std-context-refined.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  ; (std-diamond reconcile premise consequence) — flow the same pair in BOTH
+  ; orientations and reconcile the two readings of one edge.
+  ;
+  ;   reconcile     mediator over the two readings.
+  ;   premise       the grounding working.
+  ;   consequence   the working that follows from it.
+  ;
+  ; The forward branch asks what the premise implies; the backflow branch asks
+  ; what the premise must be for the consequence to hold. Agreement between them
+  ; is the edge being sound in both directions — disagreement locates exactly
+  ; which direction is doing unearned work.
+  ;
+  ; Cost: four firings — each operand appears in both branches — plus the
+  ; mediation if the reconciler is a prompt.
+  ;
+  ; Example:
+  ;   (std-diamond std-reconciled state-the-cause state-the-symptom)
+  (_ std-diamond ([Diamond] (? J) (? A) (? A)) (? A))
+  (~ std-diamond (reconcile premise consequence)
+    '([,reconcile] (-> ,premise ,consequence) (<- ,premise ,consequence)))
+
+  ; (std-reversible claim inverter) — assert a claim only after its own
+  ; inversion backflows into it.
+  ;
+  ;   claim      the claim to test. Written first, so it is the value of the
+  ;              whole; fired again inside the inverter.
+  ;   inverter   a one-argument caller macro producing the opposite claim and
+  ;              what it would predict (see std/canon's std-invert).
+  ;
+  ; Backflow is load-bearing: the inversion runs FIRST and arrives as INPUT to
+  ; the claim, so the claim is stated in full knowledge of its own negation
+  ; rather than being asked to defend itself afterwards.
+  ;
+  ; Cost: two firings of the claim — once as the consumer, once inside the
+  ; inverter — plus one inverter call.
+  ;
+  ; Example:
+  ;   (std-reversible the-rollback-was-safe std-invert)
+  (_ std-reversible ([Reversible] (? A) (-> (? A) (? A))) (? A))
+  (~ std-reversible (claim inverter) '(<- ,claim (,inverter ,claim)))
+
+  ; (std-synthesis synthesizer thesis antithesis) — thesis, antithesis, and a
+  ; synthesis, with the antithesis grounded back into the thesis first.
+  ;
+  ;   synthesizer   mediator over the thesis and the grounded antithesis.
+  ;   thesis        the first position. Appears as its own branch, and again as
+  ;                 the ground the antithesis is read against.
+  ;   antithesis    the opposing position; runs and flows into the thesis before
+  ;                 the mediation sees it.
+  ;
+  ; Grounding the antithesis is what separates this from a two-branch square:
+  ; the opposition is not left floating as an independent opinion, it is stated
+  ; against the position it opposes. What reaches the synthesizer is therefore a
+  ; contested reading, not two unrelated ones.
+  ;
+  ; Cost: three firings — the thesis twice, the antithesis once — plus the
+  ; mediation if the synthesizer is a prompt.
+  ;
+  ; Example:
+  ;   (std-synthesis std-reconciled ship-now hold-for-review)
+  (_ std-synthesis ([Synthesis] (? J) (? A) (? A)) (? A))
+  (~ std-synthesis (synthesizer thesis antithesis)
+    '([,synthesizer] ,thesis (<- ,antithesis ,thesis)))
+
+  ; (std-face name reconcile a b c) — the doubled-edge triangle: every pair of
+  ; claims reconciled in both directions, pinned to a named invariant.
+  ;
+  ;   name        the invariant the whole face is pinned to, and the value of
+  ;               the figure. Written first via backflow, so the deliverable is
+  ;               the invariant rather than whatever the last edge said.
+  ;   reconcile   mediator, used FOUR times: once inside each of the three
+  ;               diamonds and once over their results. Pass a symbol unless the
+  ;               mediation genuinely needs a model at every level.
+  ;   a           first claim; appears in the a-b and c-a edges.
+  ;   b           second claim; appears in the a-b and b-c edges.
+  ;   c           third claim; appears in the b-c and c-a edges.
+  ;
+  ; Compare std/geometry's std-triangle, which reads one ring from each of its
+  ; vertices, and std/divine-geometry's std-triquetra, which overlaps each pair
+  ; as a vesica. This one doubles every EDGE and pins the result to a name.
+  ;
+  ; Cost: twelve firings — each claim sits in two diamonds and fires twice in
+  ; each — plus the named consumer, plus four mediations if the reconciler is a
+  ; prompt.
+  ;
+  ; Example:
+  ;   (std-face state-the-invariant std-reconciled
+  ;             read-the-spec read-the-code read-the-tests)
+  (_ std-face ([Face] (? N) (? J) (? A) (? A) (? A)) (? N))
+  (~ std-face (name reconcile a b c)
+    '(<- ,name
+      ([,reconcile]
+        (std-diamond ,reconcile ,a ,b)
+        (std-diamond ,reconcile ,b ,c)
+        (std-diamond ,reconcile ,c ,a))))
+
+  ; (std-anneal structure deepen settled) — a structure deepens itself until
+  ; judged settled.
+  ;
+  ;   structure   the current whole. On the first call the seed figure;
+  ;               thereafter the deepened one. Fired in the stop check and again
+  ;               in the selected continuation.
+  ;   deepen      a one-argument caller macro producing a richer version of the
+  ;               whole structure.
+  ;   settled     a one-argument 0/1 judge (see std/canon's std-binary).
+  ;               Answering 1 returns the structure as it stands.
+  ;
+  ; Self-similar growth: unlike std/loops' std-loop, which refines a value, this
+  ; refines a FIGURE — the thing being deepened is itself an orchestration. That
+  ; also makes it the expensive one, since the whole structure re-executes.
+  ; std/divine-geometry's std-golden is the cheaper neighbour when only part of
+  ; the work needs revisiting.
+  ;
+  ; Cost: the whole structure refires every round, in the stop check and again
+  ; in the continuation. No base case beyond `settled` — the runtime's expansion
+  ; and model-call budgets are the hard backstop.
+  ;
+  ; Example:
+  ;   (std-anneal (std-fan best-account read-the-logs read-the-diff)
+  ;               add-a-perspective enough-perspectives)
+  (_ std-anneal ([Anneal] (? A) (-> (? A) (? A)) (-> (? A) (? C))) (? A))
+  (~ std-anneal (structure deepen settled)
+    (% (settled structure)
+      structure
+      (std-anneal (deepen structure) deepen settled)))
+
+  ; (std-context-refined scope first second) — Refine first by second in the same structural region.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   first   pure lexical query text; all its terms must match within one node.
+  ;   second   pure lexical query text; all its terms must match within one node.
+  ;
+  ; Example:
+  ;   (std-context-refined scope first second)
+  ; Cost: nothing; zero model calls.
+  (~ std-context-refined (scope first second)
+    '?< (within ,scope) < ,first < ,second > > >)
+)

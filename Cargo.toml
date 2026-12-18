@@ -1,0 +1,123 @@
+[package]
+name = "kaos"
+version = "0.0.1"
+edition = "2021"
+description = "An agent orchestrator dressed as a chaos-magick secret society: sigils as prompt engineering, Carroll's equation of magic as the objective."
+license = "AGPL-3.0-only"
+
+# The plugin runtime is isolated in kaos-scheme. Build with
+# --no-default-features for the plain line REPL and shell-out backends.
+# Kaos is its own workspace root, independent of any sibling package. The
+# members are the app (here) and `kaos-core`, which holds everything that does
+# not need a terminal or a window — see that crate's docs for the split.
+[workspace]
+members = [
+    "kaos-agent",
+    "kaos-browser",
+    "kaos-conformance",
+    "kaos-core",
+    "kaos-pact",
+    "kaos-plugin",
+    "kaos-scheme",
+    "kaos-system",
+    "kaos-tensor",
+    "kaos-telegram",
+    "kaos-universe",
+    "kaos-visual",
+    "kaos-workspace",
+    "vendor/rebis-lang",
+]
+
+# Rebis is host-neutral and bundled with its source, tests, reference and
+# license. All host crates use the same reviewed implementation; building a
+# clone requires neither a sibling checkout nor access to a private git repo.
+[workspace.dependencies]
+rebis-lang = { path = "vendor/rebis-lang" }
+
+[dependencies]
+# The fullscreen TUI. ratatui draws it, crossterm is the terminal backend, and
+# ansi-to-tui renders the themed ANSI that command subprocesses emit into styled
+# ratatui text. Behind the default `tui` feature — `--no-default-features` builds a
+# binary that uses the plain line REPL (for pipes/CI).
+ratatui = { version = "0.29", optional = true }
+crossterm = { version = "0.28", optional = true }
+ansi-to-tui = { version = "7", optional = true }
+base64 = { version = "0.22", optional = true }
+# Native text clipboard ownership for pane-local selections. OSC-52 remains as
+# a fallback for remote terminals, but VTE/GNOME may ignore it and may consume
+# Ctrl-Shift-C before the application receives the key.
+arboard = { version = "3.6", default-features = false, optional = true }
+rebis-lang.workspace = true
+# The shared, front-end-agnostic core: config, palette, sessions, mandala model.
+kaos-core = { path = "kaos-core" }
+kaos-plugin = { path = "kaos-plugin" }
+# The offline, deterministic simulation core.
+kaos-pact = { path = "kaos-pact" }
+# The agent runtime: providers, backends, the conductor.
+kaos-agent = { path = "kaos-agent" }
+# The AI-system framework. `default-features = false` leaves the visual studio
+# behind: `kaos system` needs the model, the compiler, the pricing and the
+# runner, and none of those need a window toolkit. That the framework can be
+# taken this way is the point of the split.
+kaos-system = { path = "kaos-system", default-features = false }
+# The Universe: Gods, beings, laws, vigils and the ritual framework, shared by
+# every front end. Rituals plan without models, so this needs no window.
+kaos-universe = { path = "kaos-universe" }
+# The Rebis workspace: editor state with no interface of its own.
+kaos-workspace = { path = "kaos-workspace" }
+# HTTP providers (OpenAI + Anthropic APIs). ureq is blocking with pure-rust TLS in
+# one crate; serde_json builds/parses the request+response bodies. Behind `api`.
+ureq = { version = "2", features = ["json", "tls"], optional = true }
+serde_json = { version = "1", optional = true }
+# The `kaos visual` mandala editor. egui draws the whiteboard natively on
+# OpenGL — no webview, and so no system webkit. The editor is a thin shell over
+# `visual::Mandala`, which stays std-only and testable without any of this.
+# Behind the non-default `visual` feature so the ordinary build keeps its
+# current dependency set.
+# The visual editor is its own crate: it draws the shared core and knows
+# nothing of the terminal app.
+kaos-visual = { path = "kaos-visual", optional = true }
+# Reading the open web: Kaos's own Chromium, robots-respecting fetches, and the
+# headless/watched toggle. Dependency-free and optional, so a build that will
+# never browse pays nothing for the ability.
+kaos-browser = { path = "kaos-browser", optional = true }
+kaos-telegram = { path = "kaos-telegram", optional = true }
+
+[features]
+default = ["tui", "api"]
+# Telegram remote control, including its terminal and native configuration UIs.
+telegram = ["dep:kaos-telegram"]
+# `tui`: the fullscreen ratatui app. Off ⇒ the plain std-only line REPL.
+tui = [
+    "dep:ratatui",
+    "dep:crossterm",
+    "dep:ansi-to-tui",
+    "dep:base64",
+    "dep:arboard",
+    # The input-history file stores one JSON string per line, so an entry
+    # containing a newline survives a round trip.
+    "dep:serde_json",
+]
+# `api`: OpenAI + Anthropic HTTP providers (API keys). Off ⇒ only the local `claude`
+# CLI and `ollama` are available (both shell out, no HTTP crate).
+api = ["dep:ureq", "dep:serde_json", "kaos-agent/api", "kaos-universe/api"]
+# `visual`: the `kaos visual` mandala editor (egui, native OpenGL). Non-default
+# only to keep the ordinary build small — the `visual` module's model and Rebis
+# codegen build and test without it.
+visual = ["dep:kaos-visual"]
+# `browser`: reading the open web — Kaos's own Chromium, robots-respecting
+# fetches, and the headless/watched toggle. Non-default and dependency-free: it
+# adds no crates at all, only the ability, and a build that will never browse
+# should not carry the tools that say it can.
+browser = ["dep:kaos-browser", "kaos-agent/browser", "kaos-visual?/browser"]
+
+[[bin]]
+name = "kaos"
+path = "src/main.rs"
+
+[lib]
+name = "kaos"
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3

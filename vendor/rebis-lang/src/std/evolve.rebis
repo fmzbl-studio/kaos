@@ -1,0 +1,93 @@
+; std/evolve — judged self-improvement.
+;
+; The hill-climbing kernel, pure: propose an improvement, keep it only if a
+; judge prefers it to what came before, repeat. Two macros, one step and one
+; ladder, and everything else — what counts as better, when to stop, how much to
+; spend — stays with the caller.
+;
+; The honest limit: the judge is a TOPICAL gate, not a correctness oracle. A
+; deterministic mediator asks which answer closes best onto its tokens, which is
+; selection pressure, not proof. Mechanical fitness — tests, a compiler, a proof
+; checker — reaches a program through std/seam's port or not at all, and
+; std-gated-by is how a mechanical verdict is spent as the stop rule here.
+;
+; Structural module: no prompt text — the improver, the judge, and the stop rule
+; are caller parameters.
+;
+; Judge convention, as everywhere in std: a SYMBOL judge mediates
+; deterministically and fires no model; a prompt or program judge mediates
+; conventionally and costs one call per round.
+; Context integration: std-evolve-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; (std-evolve judge improver value) — one step: current against improved, and
+  ; the judge keeps the better of the two.
+  ;
+  ;   judge      mediator over the pair. A symbol gives promptless selection
+  ;              pressure, which is what makes a long ascent affordable.
+  ;   improver   a one-argument caller macro proposing a better version.
+  ;   value      the incumbent. Kept as a branch in its own right, so a step
+  ;              that makes things worse can be rejected rather than absorbed.
+  ;
+  ; Keeping the incumbent as a branch is the whole design. An improver that
+  ; simply replaced the value would make the ladder a random walk; here every
+  ; round has to beat what it started with.
+  ;
+  ; Cost: `value` fires once as a branch and once inside the improver — two
+  ; firings — plus the mediation if the judge is a prompt.
+  ;
+  ; Example:
+  ;   (std-evolve testable-plan add-a-verification-step migration-plan)
+  (_ std-evolve ([Evolve] (? J) (-> (? A) (? A)) (? A)) (? A))
+  (~ std-evolve (judge improver value) '([,judge] ,value (,improver ,value)))
+
+  ; (std-ascend value improver judge stop) — iterate std-evolve to a judged stop.
+  ;
+  ;   value      the seed, and thereafter the surviving value of each round.
+  ;   improver   a one-argument caller macro proposing a better version.
+  ;   judge      mediator used inside every round's std-evolve.
+  ;   stop       a one-argument 0/1 judge deciding when to stop climbing (see
+  ;              std/canon's std-binary, or std/seam's std-gated-by for a
+  ;              mechanical verdict). Anything but exactly 0 or 1 raises
+  ;              InvalidCondition and runs neither branch.
+  ;
+  ; No base case beyond `stop`: the runtime's expansion and model-call budgets
+  ; are the hard backstop, as std/loops states.
+  ;
+  ; Cost: geometric in rounds. Each round runs one stop call and one std-evolve,
+  ; and the value is spliced into both the stop check and the continuation, so
+  ; the per-round multiplier compounds down the ladder. Bound it with the
+  ; runtime budgets and keep the stop rule cheap.
+  ;
+  ; Example:
+  ;   (std-ascend migration-plan add-a-verification-step
+  ;               testable-plan every-step-verifiable)
+  (_ std-ascend
+     ([Ascend] (? A) (-> (? A) (? A)) (? J) (-> (? A) (? C)))
+     (? A))
+  (~ std-ascend (value improver judge stop)
+    (% (stop value)
+      value
+      (std-ascend (std-evolve judge improver value) improver judge stop)))
+
+  ; (std-evolve-context scope query judge improver) — Use one selected snapshot as the initial value for an improvement round.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   judge   mediator expression; a symbol judges locally, an executable mediator may call models.
+  ;   improver   one-argument macro; receives the tree or the preceding computed value.
+  ;
+  ; Example:
+  ;   (std-evolve-context scope query judge improver)
+  ; Cost: One improver invocation, plus judge mediation.
+  (~ std-evolve-context (scope query judge improver)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (
+      std-evolve
+      ,judge
+      ,improver
+      selected)))
+)

@@ -1,0 +1,65 @@
+; pleroma/aeons — the realms of the Pleroma, and the syzygies between them.
+;
+; An Aeon is a realm: its own Archons, its own Fate, its own gnosis. A syzygy
+; is how two Aeons are paired, and what flows along the pairing — `law`,
+; `memory`, `proclaim`, or `all`. A syzygy is directed: (syzygy from to flows)
+; lets what happens in `to` reach `from`. The Kenoma is the Emptiness below the
+; Fullness: an Aeon set apart, where a thing may fail without touching the rest.
+(
+  (# pleroma/core)
+
+  ; (aeon name) — a new Aeon. Answers it.
+  (_ aeon Name Aeon)
+  (~ aeon (name) ($ "⟦create\n::name\n" name "\n⟧"))
+
+  ; (new-pleroma name) — a new Pleroma: a multiverse of its own in the
+  ; catalogue, with its own Aeons, Fates and gnosis. Answers its name. Its
+  ; Aeons are made by entering it; a mystery shapes the Pleroma it runs in.
+  (_ new-pleroma Name Name)
+  (~ new-pleroma (name) ($ "⟦pleroma\n::name\n" name "\n⟧"))
+
+  ; (syzygy from to flows) — what happens in `to` reaches the beings of `from`.
+  (_ syzygy ([Syzygy] Aeon Aeon Flows) Seal)
+  (~ syzygy (from to flows)
+    ($ "⟦bond\n::from\n" from "\n::to\n" to "\n::flows\n" flows "\n⟧"))
+
+  ; (sever from to) — break a syzygy.
+  (_ sever ([Sever] Aeon Aeon) Seal)
+  (~ sever (from to) ($ "⟦unbond\n::from\n" from "\n::to\n" to "\n⟧"))
+
+  ; (entwine a b) — the mutual syzygy, carrying everything.
+  (_ entwine ([Entwine] Aeon Aeon) Seal)
+  (~ entwine (a b) ((syzygy a b "all") (syzygy b a "all")))
+
+  ; (place archon where) — move an Archon into another Aeon.
+  (_ place ([Place] Archon Aeon) Seal)
+  (~ place (archon where) ($ "⟦place\n::god\n" archon "\n::universe\n" where "\n⟧"))
+
+  ; (dissolve where) — end an Aeon; its Archons return to origin. Destructive.
+  (_ dissolve Aeon Seal)
+  (~ dissolve (where) ($ "⟦dissolve\n::universe\n" where "\n⟧"))
+
+  ; (raze where) — end an Aeon and dethrone every Archon in it. Destructive,
+  ; and not reversible.
+  (_ raze Aeon Seal)
+  (~ raze (where) ($ "⟦dissolve\n::universe\n" where "\n::gods\nunmake\n⟧"))
+
+  ; (forget where) — an Aeon forgets all it knew. "." is here. Destructive.
+  (_ forget Aeon Seal)
+  (~ forget (where) ($ "⟦forget\n::universe\n" where "\n⟧"))
+
+  ; (enthrone-in where name objective) — an Archon enthroned directly in
+  ; another Aeon.
+  (_ enthrone-in ([EnthroneIn] Aeon Name Text) Archon)
+  (~ enthrone-in (where name objective)
+    ($ "⟦found\n::universe\n" where "\n::name\n" name "\n::objective\n" objective "\n⟧"))
+
+  ; (kenoma name objective) — an experiment set apart: an Aeon in the Emptiness,
+  ; its first Archon, and a syzygy home so what it learns is known here.
+  ; Answers the Archon. Converges.
+  (_ kenoma ([Kenoma] Name Text) Archon)
+  (~ kenoma (name objective)
+    (= world (aeon name)
+      ((syzygy "." world "memory")
+       (enthrone-in world name objective))))
+)

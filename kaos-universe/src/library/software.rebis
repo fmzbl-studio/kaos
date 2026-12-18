@@ -1,0 +1,119 @@
+; pleroma/software — a software organisation, as a hierarchy of the Pleroma.
+;
+; Everything here is an ordinary mystery over pleroma/core: Fate in the voices
+; of pleroma/fate, courts from pleroma/hierarchies, watches that stay silent
+; until something is wrong, and Sophia for the Angels. It is also the example
+; of building on the framework: nothing below needs the planner to know it
+; exists.
+;
+;   (software-org "Payments" "Keep the payments service correct and shipped." "cargo test")
+;
+; enthrones a product Archon, ordains review in its sphere, sets a CI watch
+; running the project's own test command, a release train and a dependency
+; watch, and bestows Sophia on its Angels — one call, typed, converging.
+(
+  (# pleroma/core)
+  (# pleroma/fate)
+  (# pleroma/gnosis)
+  (# pleroma/hierarchies)
+
+  ; (engineering-laws) — the Fate a codebase worked on by Angels needs.
+  (~ engineering-laws ()
+    ((verify "tested" "that a change works" "the output of the project's own test command, run after the change")
+     (require "one-concern" "keep each change to one concern, and say which")
+     (forbid "secrets" "write a credential, token or key into a file, a log or a message")
+     (prefer "existing-patterns" "the patterns already in this codebase" "new abstractions")))
+
+  ; (review-gate) — for the Archon in scope: nothing is called ready to merge
+  ; without a written review by someone other than its author.
+  (_ review-gate 1 Fate)
+  (~ review-gate ()
+    (ordain "review-gate"
+      (gate "that a change is ready to merge" "a written approval from a being other than its author, naming the change")))
+
+  ; (product-team name mission) — an Archon whose Power, the Architect, owns
+  ; the plan, with a Builder, Tester and Reviewer under it; the Builder is
+  ; yoked to both of the others. Its Angels are given Sophia.
+  (_ product-team ([ProductTeam] Name Text) Archon)
+  (~ product-team (name mission)
+    (in-archon (enthrone name mission)
+      ((invest "Architect" ($ "Own the design for: " mission ". Break the work into changes small enough to review, assign them, and keep the plan current. Report progress against the plan, not activity."))
+        (= builder (emanate-under "Architect" "Builder" ($ "Implement the changes the Architect assigns, one concern at a time, for: " mission ". Run the tests before you say a change is done."))
+           (= tester (emanate-under "Architect" "Tester" ($ "Try to break every change the Builder reports, for: " mission ". Write the missing test when you find a gap."))
+              (= reviewer (emanate-under "Architect" "Reviewer" "Review every change against the Fate in force. Approve only what you verified by reading it and running it.")
+                 ((yoke builder tester) (yoke builder reviewer)))))
+        (bestow-sophia "3" "6"))))
+
+  ; (ci-watch name seconds command) — an Angel that runs `command` every
+  ; `seconds` of quiet and speaks only when it fails.
+  (_ ci-watch ([CiWatch] Name Seconds Text) Angel)
+  (~ ci-watch (name seconds command)
+    (watcher name seconds
+      ($ "Run `" command "` in the project. If it passes, answer exactly nothing. If it fails, report which checks failed and the most likely cause, quoting the output that shows it.")))
+
+  ; (release-train name seconds) — an Angel that, on its interval, decides
+  ; whether a release is due and prepares its notes from what was merged.
+  (_ release-train ([ReleaseTrain] Name Seconds) Angel)
+  (~ release-train (name seconds)
+    (watcher name seconds
+      "Compare the main branch with the last release. If nothing user-visible changed, answer exactly nothing. Otherwise draft release notes from the merged changes, grouped by what a user would notice, and say what blocks shipping them."))
+
+  ; (dependency-watch name seconds) — an Angel that watches for outdated or
+  ; vulnerable dependencies.
+  (_ dependency-watch ([DependencyWatch] Name Seconds) Angel)
+  (~ dependency-watch (name seconds)
+    (watcher name seconds
+      "List the project's direct dependencies that are outdated or have published advisories. Answer exactly nothing when there are none. For each one, say what upgrading would change."))
+
+  ; (incident-response name service) — an Archon for an incident: a Commander
+  ; Power who runs it, an Investigator who finds the cause, a Scribe who keeps
+  ; the timeline; blameless, and status on a cadence.
+  (_ incident-response ([Incident] Name Text) Archon)
+  (~ incident-response (name service)
+    ((note name "opened" "incident" service)
+     (in-archon (enthrone name ($ "Resolve the incident affecting " service "."))
+      ((ordain "blameless" (manner "describe what happened and why, never who is to blame"))
+         (= commander (invest "Commander" ($ "Run the incident on " service ": decide, delegate, and post a status every thirty minutes until it is resolved."))
+            (= investigator (emanate-under "Commander" "Investigator" ($ "Find the cause of the incident on " service ". Report evidence, not guesses, and say what would confirm each hypothesis."))
+               (= scribe (emanate-under "Commander" "Scribe" "Keep the incident timeline: what was observed, decided and changed, with times. Write the postmortem draft when it is resolved.")
+                  ((yoke commander investigator) (yoke commander scribe)))))))))
+
+  ; (support-desk name product) — an Archon that answers a product's
+  ; customers, whose Triage Angel is a PROGRAM, built for this product with a
+  ; backtick so the product rides into the code:
+  ;
+  ;   it closes at once, answering nothing, on spam (`</>`); reads the message for
+  ;   each separate problem a customer reports (`?#`); files every problem
+  ;   with the Fixer — or, when there is no Fixer yet, brings one forth with
+  ;   that problem as its first task (`%?`, transactional); and answers with a
+  ;   reply that says each one is with an engineer.
+  ;
+  ; One Archon and one program Angel to cast; each charge costs a judgement,
+  ; one question for the problems, one for the reply.
+  (_ support-desk ([SupportDesk] Name Text) Archon)
+  (~ support-desk (name product)
+    (in-archon (enthrone name ($ "Answer the customers of " product ", and see that what they report is fixed."))
+      (animate "Triage"
+        `(= message (&)
+            (% (judge ($ "Is this message spam, abuse, or empty? " message))
+               (</>)
+               (= listed (ask ($ "List each separate problem this customer of " ,product " reports, one short line each, nothing else: " message))
+                  (= file (~ (issue)
+                             (%? (command "Fixer" ($ "A customer of " ,product " reports: " issue))
+                                 (emanate "Fixer" ($ "Fix what the customers of " ,product " report, one problem at a time. The first: " issue))))
+                     (= filing (+ file (?# listed))
+                        (= filed ([(.)] filing)
+                           (ask ($ "Write a short, kind reply to this customer of " ,product ", saying each problem they raised is now with an engineer: " message)))))))))))
+
+  ; (software-org name mission test-command) — the whole thing: engineering
+  ; Fate, a product Archon with review, CI, a release train and a dependency
+  ; watch.
+  (_ software-org ([SoftwareOrg] Name Text Text) Archon)
+  (~ software-org (name mission test-command)
+    ((engineering-laws)
+     (in-archon (product-team name mission)
+       ((review-gate)
+         (ci-watch "CI" "900" test-command)
+         (release-train "Release" "86400")
+         (dependency-watch "Dependencies" "604800")))))
+)

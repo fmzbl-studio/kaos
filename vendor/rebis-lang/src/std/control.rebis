@@ -1,0 +1,168 @@
+; std/control — lazy flow-control vocabulary built on the core `%` gate.
+;
+; `%` is deliberately small: it evaluates one condition, requires an exact 0/1
+; answer, and expands only the selected continuation. These wrappers give the
+; common one-sided control shapes names without adding evaluator syntax.
+;
+; Every macro here routes its condition through std/canon's std-binary, so a
+; caller writes an ordinary question and gets the exact-answer protocol for
+; free. That is also the one thing to remember about cost: the condition is a
+; model call unless the caller supplies something mechanical.
+;
+; Laziness is the reason to prefer these over a mediator square. A square always
+; runs every branch and picks afterwards; `%` runs the condition and then
+; exactly one continuation, and the other is never even expanded.
+;
+; Structural module: no prompt text of its own — the phrasing lives in
+; std/canon, imported below, and every condition and continuation is a caller
+; parameter. `nothing` is the language's inert no-output symbol.
+; Context integration: std-if-context.
+; See docs/STD_CONTEXT.md for tree lifetime, provenance and numeric crossings.
+(
+  (# std/archive)
+  ; Reuse the canonical protocol instead of duplicating prompt wording in each
+  ; control macro. The import is definition-only and remains host-independent.
+  (# std/canon)
+
+  ; (std-if condition when-one when-zero) — explicit three-way branch.
+  ;
+  ;   condition   any working. Routed through std-binary, so it need not answer
+  ;               0 or 1 by itself; the protocol instruction is added for it.
+  ;   when-one    complete expression run when the condition answers 1. Not a
+  ;               macro name to be called — whatever is written here is the
+  ;               branch.
+  ;   when-zero   complete expression run when the condition answers 0.
+  ;
+  ; Cost: one condition call, then exactly one continuation. The unselected
+  ; branch never expands, so it costs nothing at all.
+  ;
+  ; Example:
+  ;   (std-if (ready task) (ship task) (hold task))
+  (_ std-if ([Branching] (? C) (? A) (? A)) (? A))
+  (~ std-if (condition when-one when-zero)
+    '(% (std-binary ,condition) ,when-one ,when-zero))
+
+  ; (std-when condition body) — run `body` only for 1; the 0 path is silent.
+  ;
+  ;   condition   any working, routed through std-binary.
+  ;   body        complete expression run when the condition answers 1.
+  ;
+  ; The 0 path yields `nothing`, which is inert downstream: a square drops it,
+  ; an arrow carries no input from it. That is how a skipped step disappears
+  ; from a figure instead of leaving a hole in it.
+  ;
+  ; Cost: one condition call, plus `body` only when it is selected.
+  ;
+  ; Example:
+  ;   (std-when (approved patch) (deploy patch))
+  (_ std-when ([Guarded] (? C) (? A)) (? A))
+  (~ std-when (condition body)
+    '(% (std-binary ,condition) ,body nothing))
+
+  ; (std-unless condition body) — run `body` only for 0; the 1 path is silent.
+  ;
+  ;   condition   any working, routed through std-binary.
+  ;   body        complete expression run when the condition answers 0.
+  ;
+  ; The mirror of std-when, for the commoner phrasing of a negative guard: it
+  ; reads better to ask whether a service is healthy and act when it is not.
+  ;
+  ; Cost: one condition call, plus `body` only when it is selected.
+  ;
+  ; Example:
+  ;   (std-unless (healthy service) (open-incident service))
+  (_ std-unless ([Guarded] (? C) (? A)) (? A))
+  (~ std-unless (condition body)
+    '(% (std-binary ,condition) nothing ,body))
+
+  ; (std-guard condition success failure) — a named policy seam.
+  ;
+  ;   condition   any working, routed through std-binary.
+  ;   success     complete expression run when the condition answers 1.
+  ;   failure     complete expression run when the condition answers 0.
+  ;
+  ; Structurally identical to std-if; the name is the point. A reader scanning
+  ; for the places a program makes a policy decision finds `std-guard`, while
+  ; `std-if` reads as ordinary branching. Same expansion, different intent, and
+  ; a host that greps its own orchestrations can tell them apart.
+  ;
+  ; Cost: one condition call, then exactly one continuation.
+  ;
+  ; Example:
+  ;   (std-guard (valid input) (accept input) (reject input))
+  (_ std-guard ([Policy] (? C) (? A) (? A)) (? A))
+  (~ std-guard (condition success failure)
+    '(% (std-binary ,condition) ,success ,failure))
+
+  ; (std-return value) — answer `value` and close the enclosing space or run.
+  ;
+  ;   value   complete expression. Its answer is what the boundary answers.
+  ;
+  ; `</>` by name. Nothing written after it inside the same `{ }` — or the same
+  ; run — executes. A macro expands in place, so this closes the CALLER's
+  ; boundary: wrap the region it should end in `{ }`.
+  ;
+  ; Cost: the value. Everything after it is not paid for.
+  ;
+  ; Example:
+  ;   {(std-return (cached-answer key)) (expensive-derivation key)}
+  (_ std-return (? A) (? A))
+  (~ std-return (value) '(</> ,value))
+
+  ; (std-return-if condition value) — close with `value` when the condition
+  ; answers 1; otherwise carry on.
+  ;
+  ;   condition   any working, routed through std-binary.
+  ;   value       complete expression, run and returned only for 1.
+  ;
+  ; An early exit written where the reason for it is. The 0 path answers
+  ; nothing and the program continues past it.
+  ;
+  ; Cost: one condition call, plus `value` only when it closes.
+  ;
+  ; Example:
+  ;   (std-return-if (already-answered question) (the-known-answer question))
+  (_ std-return-if ([Early] (? C) (? A)) (? A))
+  (~ std-return-if (condition value)
+    '(% (std-binary ,condition) (</> ,value) nothing))
+
+  ; (std-exit-if gate) — a pipeline stage: close with the flowing value when
+  ; the gate accepts it, else pass it on.
+  ;
+  ;   gate   a one-argument 0/1 judge over the value flowing in.
+  ;
+  ; Written as a stage of an arrow, it reads what the stage before answered
+  ; through `(.)`: `(-> draft (std-exit-if good) improve (std-exit-if good)
+  ; polish)` stops at the first stage the gate is satisfied with, and never
+  ; pays for the rest.
+  ;
+  ; Cost: one gate call per stage it guards; everything after an accepted gate
+  ; is not paid for.
+  ;
+  ; Example:
+  ;   {(-> first-draft (std-exit-if good-enough) tighten (std-exit-if good-enough) polish)}
+  (~ std-exit-if (gate)
+    '(= flowing (.) (% (,gate flowing) (</> flowing) flowing)))
+
+  ; (std-if-context scope query present absent) — Choose present or absent from exact selection cardinality, without asking a model.
+  ;
+  ;   scope   already-bound context tree; bind a selection before passing it here.
+  ;   query   pure lexical query text; interpolated, never fired.
+  ;   present   complete lazy continuation for nonempty context.
+  ;   absent   complete lazy continuation for empty context.
+  ;
+  ; Example:
+  ;   (std-if-context scope query present absent)
+  ; Cost: Only the chosen continuation runs.
+  (~ std-if-context (scope query present absent)
+    '(= selected (
+      std-select
+      ,scope
+      ,query) (%
+      |([more]
+        ([context-count]
+          selected)
+        0)|
+      ,present
+      ,absent)))
+)

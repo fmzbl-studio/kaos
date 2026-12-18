@@ -1,0 +1,27 @@
+; Magic mode — a session that turns wishes into spells and keeps them.
+;
+; Run it and it asks what you want. It drafts a MACRO for it — not a program
+; for this one wish, but a shape with parameters, so tomorrow's wish of the
+; same kind is a call instead of another drafting. The draft opens with its own
+; price, in firings, and nothing runs until you say so.
+;
+; What you can answer at each pause:
+;   the wish      what you want built, in your own words
+;   the draft     `yes` to cast it; anything else is a note, and a note is a
+;                 revision — say what you want different and read it again
+;
+; What it keeps: the accepted spell, whole, on the imaginary plane. The next
+; wish of its kind is handed that spell to adapt rather than composing from
+; nothing. The drafting churn and every rejected attempt are forgotten.
+;
+;   kaos rebis run examples/magic.rebis
+;
+; Cost per turn: one firing to draft, two per correction, and one for each
+; approval read — plus whatever the spell itself spends, which its own comment
+; states before you agree to it.
+;
+; It ends when you end it. There is no measurement here that could honestly say
+; `done`, and inventing one would only teach the loop to satisfy it.
+(
+  (# std/grimoire)
+  (std-session))

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><style>text{font-family:Menlo,monospace;fill:#201c17}.t{font-size:24px}.g{font-size:16px;fill:#93650b;letter-spacing:.08em}.s{font-size:16px;fill:#665d52}.m{font-size:19px}.box{fill:#fffdfa;stroke:#cec7bb;stroke-width:2}.act{fill:#f6efe2;stroke:#93650b;stroke-width:3}.stop{fill:#f2e4de;stroke:#8a3328;stroke-width:3}.edge{fill:none;stroke:#93650b;stroke-width:3}</style><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6Z" fill="#93650b"/></marker></defs>
+<rect width="1200" height="1200" fill="#fffdfa"/>
+<text x="60" y="58" class="t">FAULTS ARE NOT INTERCHANGEABLE</text>
+<text x="60" y="88" class="s">one classifying call, and the branches that follow it do genuinely different things</text>
+
+<rect x="440" y="120" width="320" height="90" rx="10" class="act"/>
+<text x="600" y="175" text-anchor="middle" class="m">classify · one word</text>
+<path d="M600 215 L600 265" class="edge" marker-end="url(#a)"/>
+<line x1="150" y1="270" x2="1050" y2="270" stroke="#93650b" stroke-width="3"/>
+
+<g><rect x="70" y="300" width="200" height="230" rx="10" class="stop"/>
+<text x="170" y="346" text-anchor="middle" class="m">CREDENTIAL</text>
+<text x="170" y="396" text-anchor="middle" class="s">stop and say so</text>
+<text x="170" y="440" text-anchor="middle" class="s">no amount of</text>
+<text x="170" y="472" text-anchor="middle" class="s">reasoning here</text>
+<text x="170" y="504" text-anchor="middle" class="s">produces a secret</text>
+<path d="M170 270 L170 300" class="edge"/></g>
+
+<g><rect x="290" y="300" width="200" height="230" rx="10" class="act"/>
+<text x="390" y="346" text-anchor="middle" class="m">TRANSIENT</text>
+<text x="390" y="396" text-anchor="middle" class="s">wait, then</text>
+<text x="390" y="428" text-anchor="middle" class="s">re-check</text>
+<text x="390" y="478" text-anchor="middle" class="s">bounded backoff,</text>
+<text x="390" y="510" text-anchor="middle" class="s">not forever</text>
+<path d="M390 270 L390 300" class="edge"/></g>
+
+<g><rect x="510" y="300" width="200" height="230" rx="10" class="act"/>
+<text x="610" y="346" text-anchor="middle" class="m">CONFIG</text>
+<text x="610" y="396" text-anchor="middle" class="s">contain, then</text>
+<text x="610" y="428" text-anchor="middle" class="s">repair</text>
+<text x="610" y="478" text-anchor="middle" class="s">in a worktree,</text>
+<text x="610" y="510" text-anchor="middle" class="s">not in place</text>
+<path d="M610 270 L610 300" class="edge"/></g>
+
+<g><rect x="730" y="300" width="200" height="230" rx="10" class="act"/>
+<text x="830" y="346" text-anchor="middle" class="m">REGRESSION</text>
+<text x="830" y="396" text-anchor="middle" class="s">diagnose before</text>
+<text x="830" y="428" text-anchor="middle" class="s">proposing</text>
+<text x="830" y="478" text-anchor="middle" class="s">the last deploy is</text>
+<text x="830" y="510" text-anchor="middle" class="s">the first suspect</text>
+<path d="M830 270 L830 300" class="edge"/></g>
+
+<g><rect x="950" y="300" width="180" height="230" rx="10" class="act"/>
+<text x="1040" y="346" text-anchor="middle" class="m">DATA</text>
+<text x="1040" y="396" text-anchor="middle" class="s">quarantine the</text>
+<text x="1040" y="428" text-anchor="middle" class="s">input first</text>
+<text x="1040" y="478" text-anchor="middle" class="s">repairing around</text>
+<text x="1040" y="510" text-anchor="middle" class="s">it hides it</text>
+<path d="M1040 270 L1040 300" class="edge"/></g>
+
+<rect x="60" y="590" width="1080" height="220" rx="10" class="stop"/>
+<text x="600" y="634" text-anchor="middle" class="g">WHAT HAPPENS WITHOUT THE CLASSIFICATION</text>
+<text x="600" y="682" text-anchor="middle" class="s">every fault is treated as transport, so every fault is retried</text>
+<text x="600" y="720" text-anchor="middle" class="s">a bad credential is retried until a rate limit, a regression is retried until it is deployed,</text>
+<text x="600" y="758" text-anchor="middle" class="s">and a loop runs all night without once addressing its cause</text>
+<text x="600" y="794" text-anchor="middle" class="s">this is the most common way an autonomous system becomes expensive rather than useful</text>
+
+<rect x="60" y="850" width="1080" height="190" rx="10" class="box"/>
+<text x="600" y="894" text-anchor="middle" class="g">ONE CALL BUYS ALL OF IT</text>
+<text x="600" y="938" text-anchor="middle" class="s">the classifier is a single terse prompt returning one word</text>
+<text x="600" y="976" text-anchor="middle" class="s">and it saves the entire repair transaction whenever the fault is transient</text>
+<text x="600" y="1014" text-anchor="middle" class="s">a gate is a discount, not a cost</text>
+
+<text x="600" y="1110" text-anchor="middle" class="s">the classification happens inside { } — the deliberation about what KIND of fault this is</text>
+<text x="600" y="1148" text-anchor="middle" class="s">should not become evidence about the fault</text>
+</svg>

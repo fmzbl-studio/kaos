@@ -1,0 +1,264 @@
+; pleroma/core — the primitive rites, typed.
+;
+; THE COSMOLOGY. The Pleroma is the Fullness: everything there is. It holds
+; Aeons — realms, each with its own Fate and its own Gnosis, bound to one
+; another in syzygies. An Aeon holds Archons, the rulers of spheres; each
+; Archon commands Powers (its lieutenants) and Angels (who do the work). Fate
+; — Heimarmene — is what every being below reads and obeys. Abraxas rules the
+; whole of it. Sophia, when she is granted, reaches down to an Angel that is
+; stuck.
+;
+; A MYSTERY is a Rebis program that changes the Pleroma: it enthrones Archons,
+; emanates Angels, yokes them, sets watches and decrees Fate. Every rite in it
+; is a seal the host performs, so a mystery fires NO model. The planner
+; performs each rite against a simulated Pleroma and returns the typed seals;
+; nothing happens unless the whole mystery planned.
+;
+; THE TYPES. Every rite is declared with `_`, and the whole mystery is checked
+; before a single rite runs — a Fate where an Angel belongs is refused:
+;
+;   Name Text Seconds Count Model Flows      what you write
+;   Angel Archon Aeon Fate Seal Flag         what rites answer
+;
+; A literal ("Warden") is whatever the position needs. A rite written as an
+; argument is performed first and its answer is what the argument means:
+;
+;   (set-watch (emanate "Warden" "Keep the build green.") "600"
+;              "Check CI; answer nothing when it is green.")
+;
+; A hierarchy — anything built of several rites, like (crew ...) — is bound
+; with `=` before it is handed on: (= court (crew ...) (place court "lab")).
+; (in-archon ...) does that for its Archon itself.
+;
+; ADDRESSES. An Angel is "Warden", "Archon/Warden", or what a rite answered. An
+; Archon is its name, its id, or what `enthrone` answered. Rites converge: an
+; Angel emanated again with the same task changes nothing, so a mystery cast
+; twice leaves one Pleroma.
+;
+; Numbers are written as text ("600"): `$` weaves text, not quantities.
+(
+  ; (the x) — `x`, performed once when it is a rite. What a hierarchy binds
+  ; an argument with before using it twice: (= lead (the a) ...).
+  (_ the (? A) (? A))
+  (~ the (x) ($ "⟦value\n::of\n" x "\n⟧"))
+
+  ; (called x) — the name `x` goes by, for prose: "Deputy" for the Angel a
+  ; rite answered as "Ops/Deputy", an Archon's name for an Archon.
+  (_ called (? A) Name)
+  (~ called (x) ($ "⟦called\n::of\n" x "\n⟧"))
+
+  ; ── the angels and powers of an archon ────────────────────────────────
+
+  ; (emanate name task) — an Angel of the Archon in scope. Answers it.
+  (_ emanate ([Emanate] Name Text) Angel)
+  (~ emanate (name task)
+    ($ "⟦invoke\n::name\n" name "\n::role\nworker\n::domain\n" task "\n⟧"))
+
+  ; (invest name domain) — a Power of the Archon in scope: a lieutenant with
+  ; angels of its own. In an Aeon with no Archon, investing one enthrones it.
+  (_ invest ([Invest] Name Text) Angel)
+  (~ invest (name domain)
+    ($ "⟦invoke\n::name\n" name "\n::role\nmanager\n::domain\n" domain "\n⟧"))
+
+  ; (emanate-under power name task) — an Angel answering to a Power.
+  (_ emanate-under ([EmanateUnder] Angel Name Text) Angel)
+  (~ emanate-under (power name task)
+    ($ "⟦invoke\n::under\n" power "\n::name\n" name "\n::role\nworker\n::domain\n" task "\n⟧"))
+
+  ; (invest-under power name domain) — a Power answering to a Power.
+  (_ invest-under ([InvestUnder] Angel Name Text) Angel)
+  (~ invest-under (power name domain)
+    ($ "⟦invoke\n::under\n" power "\n::name\n" name "\n::role\nmanager\n::domain\n" domain "\n⟧"))
+
+  ; (incarnate name rank lord model domain) — an Angel with everything said:
+  ; rank is worker or manager, lord may be "", model may be "".
+  (_ incarnate ([Incarnate] Name Text Text Model Text) Angel)
+  (~ incarnate (name rank lord model domain)
+    ($ "⟦invoke\n::name\n" name "\n::role\n" rank "\n::under\n" lord "\n::model\n" model "\n::domain\n" domain "\n⟧"))
+
+  ; (command angel message) — give an Angel a word; it wakes to act on it.
+  ; Commanding an Archon commands the Archon itself.
+  (_ command ([Command] Angel Text) Angel)
+  (~ command (angel message)
+    ($ "⟦charge\n::being\n" angel "\n::message\n" message "\n⟧"))
+
+  ; (prioritize angel level) — set one Angel's orchestration priority:
+  ; `high` (before routine work and correspondence), `normal` (default
+  ; queue urgency), or `low` (after routine work). Abraxas owns the ordering.
+  (_ prioritize ([Prioritize] Angel Text) Angel)
+  (~ prioritize (angel level)
+    ($ "⟦prioritize\n::being\n" angel "\n::level\n" level "\n⟧"))
+
+  ; (sequence mode) — Abraxas's live orchestration switch for this Pleroma:
+  ; `sequential` runs one dispatched turn and one model call at a time,
+  ; `parallel` opens concurrent lanes. Person/Abraxas messages stay highest
+  ; priority in either mode.
+  (_ sequence Text Seal)
+  (~ sequence (mode)
+    ($ "⟦sequence\n::mode\n" mode "\n⟧"))
+
+  ; (yoke a b) — two Angels of one Archon, joined so they speak directly.
+  (_ yoke ([Yoke] Angel Angel) Seal)
+  (~ yoke (a b)
+    ($ "⟦bind\n::a\n" a "\n::b\n" b "\n⟧"))
+
+  ; (introduce to about) — tell `to` that it may reach `about` directly. Either
+  ; may live in any Archon; names are written Archon/Angel.
+  (_ introduce ([Introduce] Angel Angel) Angel)
+  (~ introduce (to about)
+    ($ "⟦charge\n::being\n" to "\n::message\nLINKED: you may reach " about " directly whenever your work concerns it, with bash: kaos pleroma send '" about "' 'your message' --from '" to "'. Hand it findings it can use and ask it for what only it knows; replies come as later turns. Answer this introduction with nothing.\n⟧"))
+
+  ; (link a b) — two Angels of any Archons, introduced both ways so each can
+  ; reach the other. Unlike a yoke it crosses Archons and Aeons.
+  (_ link ([Link] Angel Angel) Angel)
+  (~ link (a b) ((introduce a b) (introduce b a)))
+
+  ; (steward archon) — make `archon` the one being Abraxas speaks to in this
+  ; Pleroma. Its Power takes every other Archon's reports, charges them, links
+  ; them and founds what the work needs; Abraxas charges only it. `archon` may
+  ; be a rite: (steward (enthrone "Steward" "Run this Pleroma.")).
+  (_ steward ([Steward] Archon) Seal)
+  (~ steward (archon)
+    '(= lord ,archon
+       ($ "⟦remember\n::subject\n" lord "\n::verb\nstewards\n::object\npleroma\n::text\n" lord " is this Pleroma's steward: Abraxas speaks only to it, and every other Archon reports to it.\n⟧")))
+
+  ; (set-watch angel seconds vigil) — make an Angel a watcher at its gate:
+  ; whenever it has been idle for `seconds` it is asked `vigil` again, and
+  ; answering exactly `nothing` does not wake its lord.
+  (_ set-watch ([Watch] Angel Seconds Text) Angel)
+  (~ set-watch (angel seconds vigil)
+    ($ "⟦consecrate\n::being\n" angel "\n::every\n" seconds "\n::vigil\n" vigil "\n⟧"))
+
+  ; (release angel) — end an Angel's watch.
+  (_ release Angel Angel)
+  (~ release (angel) ($ "⟦release\n::being\n" angel "\n⟧"))
+
+  ; (cast-down angel) — stop an Angel and all below it. Destructive.
+  (_ cast-down Angel Angel)
+  (~ cast-down (angel) ($ "⟦banish\n::being\n" angel "\n⟧"))
+
+  ; (raise angel) — raise a cast-down Angel to its last task again.
+  (_ raise Angel Angel)
+  (~ raise (angel) ($ "⟦resume\n::being\n" angel "\n⟧"))
+
+  ; (annihilate angel) — remove an Angel, all below it, its words and its
+  ; yokes. Destructive, and not reversible.
+  (_ annihilate Angel Angel)
+  (~ annihilate (angel) ($ "⟦erase\n::being\n" angel "\n⟧"))
+
+  ; (ensoul angel model) — the mind an Angel thinks with from its next turn.
+  ; "." is the Archon in scope itself.
+  (_ ensoul ([Ensoul] Angel Model) Angel)
+  (~ ensoul (angel model)
+    ($ "⟦attune\n::being\n" angel "\n::model\n" model "\n⟧"))
+
+  ; ── archons ───────────────────────────────────────────────────────────
+
+  ; (enthrone name objective) — a new Archon in the Aeon this is cast in,
+  ; woken with `objective`. Answers the Archon.
+  (_ enthrone ([Enthrone] Name Text) Archon)
+  (~ enthrone (name objective)
+    ($ "⟦found\n::name\n" name "\n::objective\n" objective "\n⟧"))
+
+  ; (in-archon archon body) — `body` as that Archon: Angels it names plainly
+  ; are that Archon's. `archon` may be a rite — (enthrone ...) — and `body`
+  ; any rites, gates and bindings. Answers the Archon.
+  ;
+  ;   (in-archon (enthrone "Docs" "Keep the docs true.")
+  ;     ((emanate "Writer" "Write.") (emanate "Editor" "Edit.")))
+  (_ in-archon ([InArchon] Archon (? Body)) Archon)
+  (~ in-archon (archon body)
+    '(= lord ,archon ((enter-archon lord) ,body (leave-archon))))
+
+  ; (enter-archon archon) — open an Archon's sphere by hand; (leave-archon)
+  ; closes it and answers the Archon.
+  (_ enter-archon Archon Archon)
+  (~ enter-archon (archon) ($ "⟦scope\n::god\n" archon "\n⟧"))
+  (~ leave-archon () ($ "⟦scope\n::leave\n1\n⟧"))
+
+  ; (dethrone archon) — remove an Archon with its whole sphere. Destructive.
+  (_ dethrone Archon Archon)
+  (~ dethrone (archon) ($ "⟦unmake\n::god\n" archon "\n⟧"))
+
+  ; (inscribe title explanation source) — publish a Rebis program in the
+  ; Archon in scope. `source` is quoted syntax: '(-> "a" "b").
+  (_ inscribe ([Inscribe] Name Text (? Program)) Seal)
+  (~ inscribe (title explanation source)
+    ($ "⟦inscribe\n::title\n" title "\n::explanation\n" explanation "\n::source\n" source "\n⟧"))
+
+  ; ── fate ──────────────────────────────────────────────────────────────
+
+  ; (decree name text) — Fate for the whole Aeon, read by every being in it
+  ; at the start of every turn. Answers the Fate.
+  (_ decree ([Decree] Name Text) Fate)
+  (~ decree (name text)
+    ($ "⟦decree\n::scope\nuniverse\n::name\n" name "\n::text\n" text "\n⟧"))
+
+  ; (ordain name text) — Fate for the Archon in scope's sphere alone.
+  (_ ordain ([Ordain] Name Text) Fate)
+  (~ ordain (name text)
+    ($ "⟦decree\n::scope\ngod\n::name\n" name "\n::text\n" text "\n⟧"))
+
+  ; (repeal name) — lift a Fate this Aeon decreed.
+  (_ repeal Name Seal)
+  (~ repeal (name) ($ "⟦repeal\n::name\n" name "\n⟧"))
+
+  ; ── sophia ────────────────────────────────────────────────────────────
+
+  ; (grant-sophia shots every) — every Angel in the Aeon starts each run with
+  ; `shots` hints from Sophia and earns one back every `every` steps. The first
+  ; is given unasked, the first time the Angel is looking for something.
+  (_ grant-sophia ([Sophia] Count Count) Seal)
+  (~ grant-sophia (shots every)
+    ($ "⟦grant\n::scope\nuniverse\n::shots\n" shots "\n::every\n" every "\n⟧"))
+
+  ; (grant-sophia-from shots every model) — the same, Sophia speaking through
+  ; `model`: usually a wiser mind than the Angels'.
+  (_ grant-sophia-from ([SophiaFrom] Count Count Model) Seal)
+  (~ grant-sophia-from (shots every model)
+    ($ "⟦grant\n::scope\nuniverse\n::shots\n" shots "\n::every\n" every "\n::oracle\n" model "\n⟧"))
+
+  ; (bestow-sophia shots every) — Sophia for the Archon in scope's Angels
+  ; alone. Outranks the Aeon's grant for that Archon.
+  (_ bestow-sophia ([Bestow] Count Count) Seal)
+  (~ bestow-sophia (shots every)
+    ($ "⟦grant\n::scope\ngod\n::shots\n" shots "\n::every\n" every "\n⟧"))
+
+  ; (withhold-sophia) — take the Aeon's grant away.
+  (~ withhold-sophia () ($ "⟦withhold\n::scope\nuniverse\n⟧"))
+
+  ; (withhold-archon-sophia) — take the Archon in scope's own grant away.
+  (~ withhold-archon-sophia () ($ "⟦withhold\n::scope\ngod\n⟧"))
+
+  ; ── revelation ────────────────────────────────────────────────────────
+
+  ; (reveal text) — a revelation to the Archon of every sphere in the Aeon.
+  (_ reveal Text Seal)
+  (~ reveal (text) ($ "⟦proclaim\n::text\n" text "\n⟧"))
+
+  ; ── questions ─────────────────────────────────────────────────────────
+  ; Each answers 1 or 0, which is what `%` gates on. They read the mystery as
+  ; well as the Pleroma: an Angel this mystery emanated exists for the rest.
+
+  ; (has-angel angel) — 1 when the Angel exists or this mystery emanated it.
+  (_ has-angel Angel Flag)
+  (~ has-angel (angel) ($ "⟦exists\n::being\n" angel "\n⟧"))
+
+  ; (has-watch angel) — 1 when the Angel keeps a watch.
+  (_ has-watch Angel Flag)
+  (~ has-watch (angel) ($ "⟦vigilant\n::being\n" angel "\n⟧"))
+
+  ; (has-yoke a b) — 1 when the two Angels are yoked, or this mystery yokes them.
+  (_ has-yoke ([HasYoke] Angel Angel) Flag)
+  (~ has-yoke (a b) ($ "⟦linked\n::a\n" a "\n::b\n" b "\n⟧"))
+
+  ; (has-fate name) — 1 when a Fate of that name holds.
+  (_ has-fate Name Flag)
+  (~ has-fate (name) ($ "⟦lawful\n::name\n" name "\n⟧"))
+
+  ; (is-empty ,items) — 1 when handed nothing: the base case of recursion
+  ; over names. See choir in pleroma/hierarchies. Answered by the language's
+  ; own numeric plane, free and exact: a gathered list is a list, and
+  ; `[empty]` reads it without asking the planner anything.
+  (~ is-empty (,items) '|([empty] ,items)|)
+)

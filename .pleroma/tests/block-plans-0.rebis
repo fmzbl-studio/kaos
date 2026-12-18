@@ -1,0 +1,10 @@
+; A trial: it plans a mystery, never casts it, and judges what would happen.
+; Pin for PROMPT section 4.1: a rite held in a block plans no rites,
+; whatever the block contains - prose, known rites, unknown rites, mis-arity.
+(
+  (# kaos/court)
+  (test "a rite held in a block plans no rites"
+    '( { (emanate "A" "t") } )
+    '((expect-at-most "0")
+      (expect-reversible)))
+)

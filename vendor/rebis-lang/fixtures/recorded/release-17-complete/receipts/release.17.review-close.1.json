@@ -1,0 +1,1 @@
+{"op_id":"release.17.review-close","attempt":1,"outcome":"succeeded","value":{"review":"confirmed-defect","attempts_attached":[{"op_id":"release.17.missing-log","attempt":1,"outcome":"succeeded"},{"op_id":"release.17.review","attempt":1,"outcome":"succeeded"}],"publish":false},"diagnostic":null,"usage":{"calls":1},"started_at":21,"finished_at":30}

@@ -1,0 +1,170 @@
+; std/roles.rebis — ROLES: the four cells of the release review.
+;
+; A role here is a DECLARED shape plus the one prompt that fills it. None of
+; these cells sees what the others said unless a pathway hands it to them
+; explicitly: the reviewer is constructed so that it CANNOT receive the
+; investigator's account, because independence is a property of the wiring
+; and not a request a prompt can make.
+;
+; EXACT SYNTAX RELIED ON (docs/AGENT_GUIDE.md):
+;   (_ Name DOMAIN CODOMAIN [MAX [FIRES]])  a type declaration
+;   (~ f (x...) '(...))                     a structural macro; ,name splices
+;   ($ ...)                                 compose a prompt from held text
+;   (% gate then else)                      branch on a one-digit gate
+;   (>-< ($ ...))                           a gate: one digit, no deliberation
+;   (</> a)                                 answer a and close the run, now
+;   (%? try repair)                         try; if it answered nothing, repair
+;
+; EVERY ask goes through rr-ask. That is where the two identity diagnostics
+; live, so a cell that never answers and a cell that answers for someone else
+; are both caught at the edge, and no pathway can forget to check.
+;
+; HOST POLICY IS NOT HERE. Which model answers a cell, what it costs and how
+; its usage is metered are host decisions; the cells carry the records and
+; the prompts, nothing else.
+
+(# std/canon)
+(# std/signals)
+
+; ── the ask ────────────────────────────────────────────────────────────────
+;
+; (rr-ask header request body) — ask one cell one thing, and get a receipt
+; that belongs to this run or nothing at all.
+;
+; The body fires ONCE. If it answers nothing, the run closes with the
+; missing-receipt diagnostic: a cell that was asked and did not answer has
+; left nothing to match to this request, and nothing may be resumed from
+; silence. If it answers, the answer must be a receipt for THIS request —
+; same operation_id, same attempt — or the run closes with the
+; unmatched-request diagnostic. Either way the run ends before any downstream
+; cell can act on a receipt the trace cannot account for.
+(_ rr-ask ([Ask] (? H) (? R) (? B)) Receipt)
+; Cost: one firing — the receipt match that guards the answer — plus the body
+; when the cell answers. The missing-receipt branch is inert text, never fired.
+(~ rr-ask (header request body)
+  '(= rr-answer (%? ,body
+                    (</> '"missing-receipt: the cell was asked and answered "
+                         '"nothing, so there is no receipt to match to this "
+                         '"request, and nothing downstream was resumed from "
+                         '"it."))
+     (% ,(rr-receipt-match request rr-answer)
+        rr-answer
+        (</> '"unmatched-request: a cell answered, but what came back does "
+             '"not carry this request's operation_id and attempt, so it "
+             '"cannot be matched to this run and is not resumed."))))
+
+; ── the investigator ───────────────────────────────────────────────────────
+;
+; First cell. It inspects the failing test and the patch summary and reports
+; ONE defect. It does not propose a fix and it does not publish anything: a
+; fix is the author's work, publishing is the host's.
+(_ rr-investigator ([Role] (? H) (? T) (? P)) Account)
+; Cost: the forms it calls — the request it builds and rr-ask with its
+; receipt match; the prompt is inert text and nothing fires of its own.
+(~ rr-investigator (header failing_test patch_summary)
+  '(rr-ask ,header
+           (rr-request ,header
+                       "investigate"
+                       nothing
+                       "release-review"
+                       "test-inspect"
+                       ($ "Inspect the failing test and the patch summary "
+                          "named in the evidence; report, do not repair.")
+                       1 nothing nothing)
+           ($ "You are the investigator. Read this failing test and this "
+              "patch summary. Name the ONE defect responsible and quote the "
+              "exact evidence for it — test output or diff hunk, as written. "
+              "Do not propose a fix and do not publish anything.\n\n"
+              "Failing test:\n" ,failing_test
+              "\n\nPatch summary:\n" ,patch_summary)))
+
+; ── the reviewer ───────────────────────────────────────────────────────────
+;
+; Second cell, independent BY CONSTRUCTION: its request is built from the
+; failing test and the patch summary alone. No argument of this prompt, and
+; no field of this request, is the investigator's account — the pathway
+; cannot hand it in without changing this form, and the change would show in
+; the module digest.
+(_ rr-reviewer ([Role] (? H) (? T) (? P)) Account)
+; Cost: the forms it calls — the request it builds and rr-ask with its
+; receipt match; the prompt is inert text and nothing fires of its own.
+(~ rr-reviewer (header failing_test patch_summary)
+  '(rr-ask ,header
+           (rr-request ,header
+                       "review"
+                       nothing
+                       "release-review"
+                       "test-inspect"
+                       ($ "Inspect the failing test and the patch summary "
+                          "named in the evidence, independently; report, do "
+                          "not repair.")
+                       1 nothing nothing)
+           ($ "You are the second reviewer. You have not seen, and must not "
+              "see, any other cell's account. Work only from this failing "
+              "test and this patch summary. Name the ONE defect responsible "
+              "and quote the exact evidence for it.\n\n"
+              "Failing test:\n" ,failing_test
+              "\n\nPatch summary:\n" ,patch_summary)))
+
+; ── the mediator ───────────────────────────────────────────────────────────
+;
+; Third cell. It compares the two accounts and answers the one question the
+; gate needs: do both accounts support the SAME defect? The digit goes to the
+; gate; the decision record goes in the trace. `held` is the outcome when the
+; accounts do not yet name the same defect — which is the pathway's cue to
+; ask once for the missing log, never a licence to pick a winner.
+(_ rr-mediator ([Role] (? H) (? A) (? B)) Decision)
+; Cost: two firings — the cell's one prompt and the receipt match inside rr-ask.
+(~ rr-mediator (header first_account second_account)
+  '(rr-ask ,header
+           (rr-request ,header
+                       "mediate"
+                       "review"
+                       "release-review"
+                       "same-defect"
+                       ($ "Compare the two accounts and decide whether they "
+                          "support the same defect.")
+                       1 nothing nothing)
+           (% (>-< ($ "Return exactly one token: 1 if BOTH accounts describe "
+                      "the same single defect, quoted evidence and all; 0 if "
+                      "they name different defects, or either account quotes "
+                      "no evidence, or either is absent.\n\n"
+                      "First account:\n" ,first_account
+                      "\nSecond account:\n" ,second_account))
+              (rr-decision ,header
+                           "allowed"
+                           "release-review-same-defect"
+                           "release-review"
+                           "mediator"
+                           nothing)
+              (rr-decision ,header
+                           "held"
+                           "release-review-same-defect"
+                           "pending-missing-log"
+                           "mediator"
+                           nothing))))
+
+; ── the author ─────────────────────────────────────────────────────────────
+;
+; The fourth cell, reached only on the single bounded retry: the held run was
+; answered, the missing log arrived, and the author re-examines with it
+; attached. The attempt is 2 and there is no 3 — the ceiling is the header's
+; budget_profile, and the pathway enforces it with one gate.
+(_ rr-author ([Role] (? H) (? Q) (? L) (? N)) Account)
+; Cost: two firings — the cell's one prompt and the receipt match inside rr-ask.
+(~ rr-author (header question log attempt)
+  '(rr-ask ,header
+           (rr-request ,header
+                       "author-retry"
+                       "mediate"
+                       "release-review"
+                       "test-inspect"
+                       ($ "Re-examine the failure with the missing log "
+                          "attached; this is the one bounded retry.")
+                       ,attempt nothing nothing)
+           ($ "You are the author. Your first examination came back without "
+              "enough evidence, and this question was asked:\n\n"
+              ,question
+              "\n\nThe missing log is attached below. Re-examine and name "
+              "the ONE defect responsible, quoting the exact evidence.\n\n"
+              "Missing log:\n" ,log)))

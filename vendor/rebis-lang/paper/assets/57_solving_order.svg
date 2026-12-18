@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">Solving in dependency order</title>
+  <desc id="desc">A call graph in which h is called by g and g by f, with f calling itself, beside a four-stage pipeline: collect declarations, check kinds, solve callees first and generalize each, then check what remains at the top level.</desc>
+  <defs>
+    <marker id="arrc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#087e99"/></marker>
+    <marker id="arrg" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#9b6a00"/></marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#261c35" flood-opacity=".12"/></filter>
+    <style>
+      .bg{fill:#f6f1e7}.card{fill:#fffdf8;stroke:#d8cfc0;stroke-width:2}
+      .title{font:700 34px ui-serif,Georgia,serif;fill:#251d30}
+      .subtitle{font:500 16px system-ui,sans-serif;fill:#6d6475}
+      .tag{font:700 14px system-ui,sans-serif;fill:#a92a68}
+      .obj{font:700 22px ui-serif,Georgia,serif;fill:#251d30}
+      .copy{font:500 14px system-ui,sans-serif;fill:#4c4455}
+      .head{font:700 14px system-ui,sans-serif;fill:#251d30}
+      .lbl{font:600 15px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#087e99}
+      .lblg{font:600 14px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#9b6a00}
+      .stage{font:600 15px system-ui,sans-serif;fill:#251d30}
+      rect.box{fill:#fffdf8;stroke:#251d30;stroke-width:2.5}
+      .panel{fill:#f0ebdd;stroke:#d8cfc0;stroke-width:1.5}
+      .cyan{fill:#e4eef1;stroke:#087e99;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1440" height="900" class="bg"/>
+  <text x="720" y="56" text-anchor="middle" class="title">Solving in dependency order</text>
+  <text x="720" y="84" text-anchor="middle" class="subtitle">Callees before callers, so source order never decides what gets inferred.</text>
+
+  <!-- Call graph -->
+  <g transform="translate(80 120)" filter="url(#shadow)">
+    <rect width="480" height="400" rx="18" class="card"/>
+    <text x="36" y="44" class="tag">CALL GRAPH</text>
+
+    <rect x="180" y="80" width="120" height="54" rx="10" class="box"/>
+    <text x="240" y="115" text-anchor="middle" class="obj">h</text>
+    <rect x="180" y="182" width="120" height="54" rx="10" class="box"/>
+    <text x="240" y="217" text-anchor="middle" class="obj">g</text>
+    <rect x="180" y="284" width="120" height="54" rx="10" class="box"/>
+    <text x="240" y="319" text-anchor="middle" class="obj">f</text>
+
+    <line x1="240" y1="182" x2="240" y2="138" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <text x="254" y="166" class="lbl">calls</text>
+    <line x1="240" y1="284" x2="240" y2="240" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <text x="254" y="268" class="lbl">calls</text>
+
+    <path d="M300 296 C 372 284, 372 338, 304 328" fill="none" stroke="#9b6a00" stroke-width="3" marker-end="url(#arrg)"/>
+    <text x="372" y="302" class="lblg">recursion:</text>
+    <text x="372" y="322" class="lblg">contributes 0</text>
+
+    <text x="36" y="374" class="copy">h is solved first, f last — never the order they were written.</text>
+  </g>
+
+  <!-- Source order versus solving order -->
+  <g transform="translate(600 120)" filter="url(#shadow)">
+    <rect width="760" height="400" rx="18" class="card"/>
+    <text x="36" y="44" class="tag">SOURCE ORDER IS NOT SOLVING ORDER</text>
+
+    <rect x="36" y="70" width="330" height="200" rx="12" class="panel"/>
+    <text x="56" y="102" class="head">AS WRITTEN (top to bottom)</text>
+    <text x="56" y="138" class="lbl">f  — calls g</text>
+    <text x="56" y="166" class="lbl">g  — calls h</text>
+    <text x="56" y="194" class="lbl">h  — calls nothing</text>
+    <text x="56" y="232" class="copy">Checking f first would need g's</text>
+    <text x="56" y="254" class="copy">type before g has one.</text>
+
+    <rect x="394" y="70" width="330" height="200" rx="12" class="cyan"/>
+    <text x="414" y="102" class="head">AS SOLVED (callees first)</text>
+    <text x="414" y="138" class="lbl">h  — solved, generalized</text>
+    <text x="414" y="166" class="lbl">g  — solved, generalized</text>
+    <text x="414" y="194" class="lbl">f  — solved last</text>
+    <text x="414" y="232" class="copy">Each callee already carries a</text>
+    <text x="414" y="254" class="copy">finished, general type.</text>
+
+    <text x="36" y="310" class="copy">A group that calls itself is solved together: the recursive call</text>
+    <text x="36" y="334" class="copy">contributes 0 to the floor, so the group's own cost never has to</text>
+    <text x="36" y="358" class="copy">be known before it can be computed.</text>
+  </g>
+
+  <!-- Pipeline -->
+  <g transform="translate(60 560)" filter="url(#shadow)">
+    <rect width="1320" height="250" rx="18" class="card"/>
+    <text x="40" y="40" class="tag">THE PASS, IN ORDER</text>
+
+    <rect x="40" y="60" width="280" height="96" rx="12" class="panel"/>
+    <text x="180" y="100" text-anchor="middle" class="stage">1. collect</text>
+    <text x="180" y="124" text-anchor="middle" class="stage">declarations</text>
+
+    <rect x="360" y="60" width="280" height="96" rx="12" class="panel"/>
+    <text x="500" y="100" text-anchor="middle" class="stage">2. check</text>
+    <text x="500" y="124" text-anchor="middle" class="stage">kinds</text>
+
+    <rect x="680" y="60" width="280" height="96" rx="12" class="cyan"/>
+    <text x="820" y="100" text-anchor="middle" class="stage">3. solve callees first,</text>
+    <text x="820" y="124" text-anchor="middle" class="stage">generalize each</text>
+
+    <rect x="1000" y="60" width="280" height="96" rx="12" class="panel"/>
+    <text x="1140" y="100" text-anchor="middle" class="stage">4. check what is left</text>
+    <text x="1140" y="124" text-anchor="middle" class="stage">at the top level</text>
+
+    <line x1="322" y1="108" x2="356" y2="108" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <line x1="642" y1="108" x2="676" y2="108" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+    <line x1="962" y1="108" x2="996" y2="108" stroke="#087e99" stroke-width="3" marker-end="url(#arrc)"/>
+
+    <line x1="820" y1="156" x2="820" y2="178" stroke="#087e99" stroke-width="2"/>
+    <rect x="680" y="178" width="280" height="56" rx="10" class="cyan"/>
+    <text x="820" y="201" text-anchor="middle" class="copy">a fresh variable, not a blank</text>
+    <text x="820" y="223" text-anchor="middle" class="copy">one root cause → one diagnostic</text>
+  </g>
+
+  <text x="720" y="862" text-anchor="middle" class="copy">Every expression gets a type. Where one is not yet known, the checker writes a variable and solves it.</text>
+</svg>

@@ -1,0 +1,100 @@
+; A program that watches itself work, and keeps trying to become cheaper.
+;
+;   kaos rebis run --dry examples/god.rebis
+;
+; Everything the language grew for this is here at once, and each piece does
+; exactly one job:
+;
+;   <>    the program reads what it IS
+;   ><    it writes what it could be, and runs that
+;   { }   the attempt leaves no evidence — a rejected rewrite must not become
+;         something the run remembers about its own subject
+;   !     inside a space, what the attempt LEARNED reaches the plane, so the
+;         next attempt starts from the last one's finding instead of repeating it
+;   | |   the run measures itself: how many calls it has spent
+;   %     a quantity decides, and the text plane branches on it
+;   @     an invariant the work must not break while all this happens
+;
+; The shape is a ladder, not a chain. Each rung reads the SAME reviewed program
+; — `<>` is the run's own source, so a rewrite proposes a successor rather than
+; becoming one — and what accumulates between rungs is the lesson, not the
+; mutation. That is the difference between hill-climbing with memory and a pile
+; of edits nobody looked at.
+;
+; Two things worth knowing before running it against a real model:
+;
+;   The generation prompt carries its own language reference. A `><` fires an
+;   ORDINARY prompt — the runtime authors no text of its own — so nothing tells
+;   a model what Rebis is unless the program does. Asked bare, a capable model
+;   writes something else entirely and the parse failure is reported verbatim.
+;
+;   The loop has TWO bounds, and needs both. Spend is the honest one — a rung
+;   that made the run too expensive should be the last — but spend can stall:
+;   under `--dry` nothing fires, so nothing is spent, and a ladder resting on
+;   that alone climbs until the expansion budget stops it. The rung count is
+;   the bound that always decreases. A self-improving loop with one stop
+;   condition is a loop that hangs the first time the condition goes flat.
+(
+  (# std/measure)
+  (# std/imaginary)
+
+  ; ── the work ─────────────────────────────────────────────────────────────
+  ;
+  ; What the program is actually for. Everything else exists to make this
+  ; cheaper without letting it become wrong.
+
+  (~ study (subject)
+    '(-> ,subject
+         "State the mechanism behind this, and the one observation that would
+          show the mechanism is wrong."))
+
+  ; ── the invariant ────────────────────────────────────────────────────────
+  ;
+  ; A rewrite is allowed to be cheaper. It is not allowed to quietly answer a
+  ; different question, which is the failure a chain of edits actually has: no
+  ; single step looks guilty and the sixth one is about something else.
+
+  (~ same-question ()
+    '"Above are two texts: BEFORE, and AFTER, derived from it. Answer with
+      exactly 1 if AFTER still addresses the same question BEFORE addressed,
+      and exactly 0 if the subject has shifted. Going deeper is not shifting.
+      Reply with a single character.")
+
+  ; ── one rung ─────────────────────────────────────────────────────────────
+  ;
+  ; Write a cheaper version of this program, run it, and keep only what trying
+  ; taught. The space discards the attempt; the dream inside it puts the lesson
+  ; on the plane, where the next rung will read it.
+
+  (~ attempt (subject)
+    '(std-noted
+       (>< ($ "You are rewriting a Rebis program so it answers the same "
+              "question in fewer model calls. In Rebis a quoted string is a "
+              "prompt that fires a model, (-> a b) routes a's answer into b, "
+              "([m] a b) runs branches and lets mediator m combine them, and "
+              "(% c a b) picks one branch from a condition answering exactly "
+              "0 or 1. Earlier attempts already established: "
+              (? ,subject)
+              ". Do not repeat what they ruled out. Reply with ONLY the "
+              "complete program — no explanation, no code fences. "
+              "The program is: " <>))))
+
+  ; ── the ladder ───────────────────────────────────────────────────────────
+  ;
+  ; Climb while the run is still cheap enough to be climbing, then do the work.
+  ; The gate is arithmetic: a model asked whether its own rewrite was an
+  ; improvement says yes, and asked how many calls the run has made is not
+  ; asked at all.
+
+  (~ descend (subject rungs)
+    '(% |([same] ,rungs 0)|
+        (study ,subject)
+        (% (std-under (std-spent) 8)
+           ((attempt ,subject)
+            (= left (std-less-one ,rungs) (descend ,subject left)))
+           (study ,subject))))
+
+  ; ── the whole ────────────────────────────────────────────────────────────
+
+  (@ (same-question)
+     (descend "the retry queue drops messages on restart" 3)))

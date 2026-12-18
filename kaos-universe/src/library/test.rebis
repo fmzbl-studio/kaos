@@ -1,0 +1,67 @@
+; pleroma/test — trials of a mystery.
+;
+; A test plans a mystery, never casts it, and judges what would happen. A
+; project keeps them in .pleroma/tests/ and runs them with `kaos pleroma test`;
+; anything that plans can be tried this way, including the modules a project
+; builds on.
+;
+;   (test "a crew enthrones one Archon with two Angels"
+;     '(crew "Ledger" "Make billing honest.")
+;     '((expect-rites "found" "1")
+;       (expect-rites "invoke" "2")
+;       (expect-at-most "4")
+;       (expect-reversible)))
+;
+; The mystery is planned against the real Pleroma as it stands, so a test
+; can also say what must be refused:
+;
+;   (test "Angels of two Archons cannot be yoked"
+;     '(yoke "a/Builder" "b/Reviewer")
+;     '((expect-refusal "only be yoked inside one Archon")))
+(
+  (# pleroma/core)
+
+  ; (test name ritual expectations) — plan `ritual`, a quoted mystery, apart from
+  ; everything else and judge it against `expectations` (a quoted list).
+  (~ test (name ritual expectations)
+    ($ "⟦test\n::name\n" name "\n::ritual\n" ritual "\n::expect\n" expectations "\n⟧"))
+
+  ; (expect-rites kind count) — exactly `count` rites of that kind: enthrone,
+  ; emanate (Angels and Powers alike), command, yoke, set-watch, decree,
+  ; grant-sophia, aeon, syzygy, place, reveal, remember, …
+  (~ expect-rites (verb count)
+    ($ "⟦expect\n::kind\nrites\n::verb\n" verb "\n::count\n" count "\n⟧"))
+
+  ; (expect-at-most count) — no more than `count` rites in all.
+  (~ expect-at-most (count)
+    ($ "⟦expect\n::kind\nat-most\n::count\n" count "\n⟧"))
+
+  ; (expect-reversible) — nothing that casts down, annihilates, dethrones,
+  ; forgets or dissolves.
+  (~ expect-reversible ()
+    ($ "⟦expect\n::kind\nreversible\n⟧"))
+
+  ; (expect-describes text) — some rite's description mentions `text`.
+  (~ expect-describes (text)
+    ($ "⟦expect\n::kind\ndescribes\n::text\n" text "\n⟧"))
+
+  ; (expect-being name) — an Angel or Power called `name` is emanated.
+  (~ expect-being (name)
+    ($ "⟦expect\n::kind\nbeing\n::name\n" name "\n⟧"))
+
+  ; (expect-law name) — a Fate called `name` is decreed. (expect-fate name) too.
+  (~ expect-law (name)
+    ($ "⟦expect\n::kind\nlaw\n::name\n" name "\n⟧"))
+  (~ expect-fate (name)
+    ($ "⟦expect\n::kind\nlaw\n::name\n" name "\n⟧"))
+  (~ expect-angel (name)
+    ($ "⟦expect\n::kind\nbeing\n::name\n" name "\n⟧"))
+
+  ; (expect-refused) — the planner refuses the mystery.
+  (~ expect-refused ()
+    ($ "⟦expect\n::kind\nrefused\n⟧"))
+
+  ; (expect-refusal says) — refused, and the refusal says `says`.
+  (~ expect-refusal (says)
+    ($ "⟦expect\n::kind\nrefused\n::says\n" says "\n⟧"))
+)

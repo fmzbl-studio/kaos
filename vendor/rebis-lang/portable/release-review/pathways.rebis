@@ -1,0 +1,218 @@
+; portable/release-review/pathways.rebis
+;
+; THE WORKFLOW. One investigator, one independent second cell, one mediator, one
+; bounded retry, one closing review, and no publishing.
+;
+; EXACT SYNTAX RELIED ON (docs/AGENT_GUIDE.md, "Working vocabulary" and
+; "Shape follows dependency"):
+;
+;   ([m] a b ...)   run independent branches; mediator m receives RESULT 1,
+;                   RESULT 2 ... in source order
+;   (-> a b)        route each answer into the next stage; b receives a as INPUT
+;   (% c yes no)    lazy binary branch; c yields one 0-or-1 token
+;   (= x a body)    compute once, bind the answer, continue
+;   (</> a)         answer a and end the run, now; nothing after it runs
+;   '(...) ,name    quote a macro template and splice caller syntax
+;   (&)             host input; bound with `(= port (&) body)`
+;
+; THE COST OF EVERY PATHWAY IS COUNTED IN ITS COMMENT, because a macro that
+; splices a parameter repeats an executable argument (the guide's warning) and
+; this library's retry deliberately splices the author twice. A reader can add
+; the firings up and price the run without running it.
+;
+; NOTHING HERE PUBLISHES. The last form of the entry program returns the review
+; outcome to the host; whether a patch may be published is a host decision taken
+; outside the language. See the end of this file.
+
+(# std/canon)
+(# release-review/records)
+(# release-review/budget)
+(# release-review/roles)
+(# release-review/signals)
+(# release-review/header)
+
+; ── the independent accounts ───────────────────────────────────────────────
+;
+; (rr-independent-accounts header evidence) — a square over the two cells, with
+; the mediator as its bracket.
+;
+; Cost: the investigator twice (its account and its completeness gate) plus the
+; reviewer twice — four firings — plus the mediation, which is one more.
+;
+; The square is the language's own statement that the two branches begin
+; independently, and the bracket is what makes the mediator receive RESULT 1
+; and RESULT 2 in source order. The reviewer is handed `evidence` and nothing
+; else: it is a branch of this square, not a reader of the investigator's
+; answer, which is what "reviews independently" has to mean structurally rather
+; than by promise.
+(_ rr-independent-accounts ([Accounts] (? H) (? E)) Decision)
+(~ rr-independent-accounts (header evidence)
+  '([(rr-mediator ,header)]
+     (rr-investigator ,header ,evidence)
+     (rr-reviewer ,header ,evidence)))
+
+; (rr-two-accounts header evidence) — the square's result, bound once.
+;
+; `=` is what keeps the cost at four firings plus mediation: the accounts are
+; computed once and then read by the decision, rather than being recomputed
+; every time a form names them. This is the guide's "use `=` when an expensive
+; answer is reused", applied to the one expensive answer this workflow has.
+(_ rr-two-accounts ([Accounts] (? H) (? E)) Decision)
+(~ rr-two-accounts (header evidence)
+  '(= rr-accounts (rr-independent-accounts ,header ,evidence) rr-accounts))
+
+; ── the missing log, asked once, and the held state ────────────────────────
+;
+; (rr-ask-missing-log header receipt) — the single ask.
+;
+; Cost: one firing, and it is the only ask this library can make. The wording
+; asks for ONE log — not for a list, not for "more context", not for whatever
+; the cell would like. A request for more context generally produces a request
+; for more context; a request for one named log produces a log or an admission
+; that there is none.
+(_ rr-ask-missing-log ([Ask] (? H) (? R)) Ask)
+(~ rr-ask-missing-log (header receipt)
+  '($ "A release review has stopped because evidence was missing. Ask ONCE for "
+      "the single log that would let the account be completed, and nothing "
+      "else.\n\nWhat was reported missing:\n" ,receipt "\n\n"
+      "Name the one log, and say what it would show. Do not ask for several "
+      "things, do not ask a second time, and do not guess at what the log "
+      "contains."))
+
+; (rr-held-pathway header receipt) — ask once, then enter the held state.
+;
+; Cost: one firing for the ask, then zero. `</>` closes the run with the held
+; record, so nothing after the ask can run and no further cell is woken. The
+; held state is a value the host receives, not an error: a run that is waiting
+; for a log is a run the host can still answer, and it must not be counted as
+; working time (see budget.rebis, `rr-trace-time`).
+;
+; `asked-once` is 1 by construction — `rr-held-signal` is the only constructor
+; of a held record in this library and it writes the 1 itself. There is no
+; second-ask shape to write, so "asks once" is enforced by the absence of a
+; form rather than by a counter a reader would have to trust.
+(_ rr-held-pathway ([rr-held-pathway-dom] (? H) (? R)) Held)
+(~ rr-held-pathway (header receipt)
+  '(= rr-missing (rr-ask-missing-log ,header ,receipt)
+     (</> (rr-held-signal ,header
+                          (rr-field ,header "run-id")
+                          rr-missing))))
+
+; (rr-with-evidence header receipt when-complete) — branch on
+; the completeness signal, with the missing-log path attached.
+;
+; This is the only way the held path is reachable, so "incomplete evidence asks
+; once for the missing log and enters a held state" is a property of the graph
+; rather than of a convention: the incomplete branch contains exactly the ask
+; and the close.
+(_ rr-with-evidence ([Branch] (? H) (? R) (? A)) (? A))
+(~ rr-with-evidence (header receipt when-complete)
+  (rr-incomplete ,receipt
+                  ,when-complete
+                  (rr-held-pathway ,header ,receipt)))
+
+; ── the bounded retry ──────────────────────────────────────────────────────
+;
+; (rr-bounded-retry header evidence first-attempt) — one retry, and a second
+; failure that ends in review with both attempts attached.
+;
+; Cost: attempt 1 is passed in, already paid for. Then one author retry (two
+; firings: the account and its completeness gate) and one closing review (one
+; firing) on the second-failure branch, or one mediation on the accepted
+; branch. The retry is the same cell — `rr-author` is the investigator, woken
+; again — because the requirement is one more attempt by the party responsible,
+; not a second opinion from a new cell.
+;
+; THE BOUND IS STRUCTURAL. There is no loop form anywhere in this expansion, no
+; recursion, and no form that can re-enter `rr-bounded-retry`. The macro
+; expands to a fixed tree with exactly two gates in it, so a third attempt is
+; not something this program declines to do — it is something this program
+; cannot express. That is the difference between a bound and a budget: a
+; budget is spent, a bound is absent.
+;
+; BOTH ATTEMPTS ARE ATTACHED. `rr-attempts` holds the first and the second in
+; order, and `rr-closing-review` is handed both. A closing review that carried
+; only the second attempt would read as a first failure, and the first attempt
+; is exactly what a human reviewer needs in order to see whether the retry
+; moved or merely restated.
+(_ rr-bounded-retry ([Outcome] (? H) (? E) (? A)) Outcome)
+(~ rr-bounded-retry (header evidence first-attempt)
+  '(% ,(rr-complete-signal first-attempt)
+      ; ── the first attempt was complete ───────────────────────────────────
+      ; An account that had everything it needed is not yet a good account:
+      ; the mediator still has to find that the second cell supports the same
+      ; defect. So the completeness signal only decides whether a retry is
+      ; even permissible; the agreement signal decides the outcome.
+      (rr-decide ,header
+                 (rr-agreement-signal ,header
+                                      ,first-attempt
+                                      (rr-reviewer ,header ,evidence))
+                 (rr-attempts ,first-attempt (rr-reviewer ,header ,evidence)))
+      ; ── the first attempt was incomplete ─────────────────────────────────
+      ; The one ask has already been made and answered (the held path is the
+      ; only route for an incomplete receipt that has not been retried). So
+      ; the retry goes back to the author with the first attempt as INPUT.
+      (= rr-second-attempt
+         (rr-author ,header ,evidence
+                    (rr-attempts ,first-attempt
+                                 '"the first attempt was incomplete: the ask "
+                                 '"for the missing log was made once and the "
+                                 '"account could still not be completed."))
+         (% ,(rr-complete-signal rr-second-attempt)
+            (rr-decide ,header
+                       (rr-agreement-signal ,header
+                                            rr-second-attempt
+                                            (rr-reviewer ,header ,evidence))
+                       (rr-attempts ,first-attempt rr-second-attempt))
+            ; ── the second failure ─────────────────────────────────────────
+            ; Both attempts, in order, to the closing review. The review
+            ; reports; it does not fix, and it does not publish.
+            (rr-closing-review ,header
+                               ,first-attempt
+                               rr-second-attempt)))))
+
+; ── the release review ─────────────────────────────────────────────────────
+;
+; (rr-release-review header evidence) — the whole workflow.
+;
+; Cost, on the first-failure path: header gate (1) + investigator (2) +
+; reviewer (2) + mediation (1) + agreement derivation (1) = 7 firings. On the
+; retry path add the author (2) and the closing review (1), and add one more
+; mediation if the second attempt is complete: at most 11.
+;
+; The order is the requirement's order, and it is visible in the source:
+;
+;   1. the header gate, so an unheadered run never wakes a cell;
+;   2. the two accounts, as an independent square;
+;   3. the mediator over both, asking whether they support the same defect;
+;   4. incomplete evidence asks once and holds;
+;   5. one bounded retry back to the author;
+;   6. a second failure ends in review, both attempts attached;
+;   7. the outcome is returned. Publishing is not here.
+(_ rr-release-review ([Review] (? H) (? E)) Outcome)
+(~ rr-release-review (header evidence)
+  (rr-header-required ,header
+    (= rr-first-attempt (rr-investigator ,header ,evidence)
+       (rr-with-evidence ,header rr-first-attempt
+                         (rr-bounded-retry ,header ,evidence rr-first-attempt)))))
+
+; ── publishing is a host decision ──────────────────────────────────────────
+;
+; (rr-publish-port) — the port the host answers on, after this program returns.
+;
+; The requirement is that publishing "stays a separate host decision", and the
+; only way to keep that true is to make publishing UNEXPRESSIBLE here. There is
+; no publish form in this library: no macro in this directory writes a patch, a
+; release, a tag, or a message to anyone. What this file offers is a port — the
+; host's own answer, read with `&` and bound with `=` — so the decision arrives
+; from outside the language and is never taken inside it.
+;
+; A reader checking the claim can do it by search rather than by trust: the
+; words publish, release, tag, deploy and push appear in this directory only in
+; comments that say they are not done here, and no form fires on them.
+;
+; This macro itself fires nothing. It is a value: the host's answer, whatever
+; it is, carried to whoever asked.
+(_ rr-publish-port ([Port] Nothing) Answer)
+(~ rr-publish-port ()
+  '(= rr-publish-decision (&) rr-publish-decision))

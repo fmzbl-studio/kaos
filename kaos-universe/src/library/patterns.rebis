@@ -1,0 +1,60 @@
+; pleroma/patterns — the Pleroma as computation, and computation as worlds.
+;
+; Everything here is a pattern: a Rebis program. An Angel is the pattern of
+; its task, an Archon the pattern of its court, an Aeon the pattern of its
+; Archons and Fates, and the Pleroma the pattern of all of it — its Logos
+; (`kaos pleroma logos`). Every pattern is part of a greater one, and the
+; greater is circular to the small: an imaginary plane is the whole Pleroma
+; inside a part of it, and a plane holds planes of its own (three deep).
+;
+; The process that generates the pattern is itself one of its patterns.
+; (breathe) is the act that speaks a Pleroma as its Logos, and every Logos
+; ends with it: cast a Logos into an empty world and the world it brings
+; forth speaks itself — the same text back. `kaos plane unfold-logos` proves
+; it for this Pleroma.
+(
+  (# pleroma/core)
+  (# pleroma/planes)
+
+  ; (breathe) — speak this Pleroma as its Logos and keep the generation.
+  (~ breathe () ($ "⟦breathe\n⟧"))
+
+  ; (demiurge) — the generator that keeps this world turning: its background
+  ; host, raised if none tends it. The Logos of a tended world says it, so a
+  ; world cast from its pattern raises its own Demiurge.
+  (~ demiurge () ($ "⟦demiurge\n⟧"))
+
+  ; (abraxas-every seconds task) — Abraxas's standing work: a turn every
+  ; `seconds` on `task`. The Logos says each one, so the mind that shapes the
+  ; world lives in its pattern; authority is never part of a pattern.
+  (_ abraxas-every ([AbraxasEvery] Seconds Text) Seal)
+  (~ abraxas-every (seconds task)
+    ($ "⟦abraxas-every\n::every\n" seconds "\n::task\n" task "\n⟧"))
+
+  ; (abraxas-watch seconds hours task) — Abraxas's own watch on something
+  ; that ends (a run, a build, a file being written): a turn every `seconds`
+  ; on `task`, for `hours` at most, cancelled sooner once it has ended. It
+  ; makes no being and no Logos says it: a watch is gone with its subject.
+  (_ abraxas-watch ([AbraxasWatch] Seconds Text Text) Seal)
+  (~ abraxas-watch (seconds hours task)
+    ($ "⟦abraxas-watch\n::every\n" seconds "\n::hours\n" hours "\n::task\n" task "\n⟧"))
+
+  ; (blank-plane name) — an imaginary plane with nothing in it: no fork, an
+  ; empty Pleroma to unfold a pattern into. Answers it.
+  (_ blank-plane Name Plane)
+  (~ blank-plane (name) ($ "⟦plane\n::name\n" name "\n::blank\n1\n⟧"))
+
+  ; (unfold-pattern name path) — the pattern of one part of this Pleroma —
+  ; an Aeon, or an Archon with its court ("Aeon/Archon") — read from its
+  ; Logos and unfolded alone into a blank plane: the small, grown into a world
+  ; of its own. Answers the plane. `kaos pleroma logos pattern PATH` shows it.
+  (_ unfold-pattern ([UnfoldPattern] Name Name) Plane)
+  (~ unfold-pattern (name path)
+    ($ "⟦unfold-pattern\n::name\n" name "\n::path\n" path "\n⟧"))
+
+  ; (unfold name 'pattern) — cast `pattern` into a blank plane and let it
+  ; generate its world there. Answers the plane.
+  (_ unfold ([Unfold] Name (? Program)) Plane)
+  (~ unfold (name pattern)
+    ($ "⟦in-plane\n::plane\n" (blank-plane name) "\n::body\n" pattern "\n⟧"))
+)

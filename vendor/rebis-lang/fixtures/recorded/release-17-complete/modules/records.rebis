@@ -1,0 +1,308 @@
+; portable/release-review/records.rebis
+;
+; THE RECORDS, AND THE HEADER THAT TRAVELS WITH EVERY ONE OF THEM.
+;
+; Every value this library moves is one of the records declared below. They are
+; declared with the language's own declaration form — `(_ Name DOMAIN CODOMAIN)`,
+; the form `std/assurance` and `std/committee` use — so a reader can see the
+; shape of a request without reading the prompt that fills it, and so a module
+; that hands a cell the wrong record is a mismatch the checker can refuse.
+;
+; EXACT SYNTAX RELIED ON (docs/AGENT_GUIDE.md, "Working vocabulary" and
+; "Type contracts and pure terms"):
+;
+;   (_ Name DOMAIN CODOMAIN [MAX [FIRES]])  a type declaration
+;   (~ f (x...) '(...))                     a structural macro; `,name` splices
+;   '(...)                                  quote: inert text, fires nothing
+;   '"text"                                 held text: answers its words, never fires
+;   (? A)                                   a parametric type variable
+;   ([Pair] (? A) (? A))                    a square mediator's declared shape
+;   (# module)                              an import
+;   nothing                                 absence, not the string "nothing"
+;
+; WHAT THESE ARE NOT. Rebis has no runtime record type. A record here is HELD
+; SYNTAX: the constructors below build it with a quote, so the shape is inert
+; text that fires nothing, and a cell asked to answer in a shape is asked to
+; answer in text. What the declarations buy is that the shape is written down
+; once, in the language, where a reviewer can read it.
+;
+; THE HEADER IS PART OF EVERY RECORD THAT LEAVES A CELL. A record that leaves a
+; cell without its schema_version, run_id, program_digest, module_digests,
+; input_digest, runtime_version and budget_profile cannot be matched to the run
+; that produced it,
+; cannot be replayed, and cannot be told apart from a receipt from another run.
+; So `rr-header` is a field of the request, the receipt, the decision and the
+; event — not a side-channel. See header.rebis for the rule that enforces it.
+;
+; HOST-SPECIFIC POLICY IS NOT HERE. These are shapes, not rules about who may
+; publish, what a budget costs, or which provider answers. A host supplies those
+; through the values it puts in the header and through the two host ports
+; (`&`) that pathways.rebis leaves open. Nothing in this directory reads a
+; path, a network, a clock or a credential.
+
+(# std/canon)
+
+; ── the header ─────────────────────────────────────────────────────────────
+;
+; (rr-header schema-version run-id program-digest module-digests input-digest
+;            runtime-version budget-profile parent-run)
+;
+; The field names are snake_case, exactly as the frozen typed contract fixes
+; them, and a field the run does not carry is OMITTED — not empty — when the
+; host serializes the header. In the held shape below a field this library
+; cannot supply is `nothing`, which is absence, not the string "nothing".
+;
+;   schema_version   the contract version of the header shape itself, so a
+;                    reader can tell which spelling a trace uses.
+;   run-id           the identity of this run, chosen by the host before the
+;                    first cell is asked anything. Two runs with the same
+;                    run-id are the same run; a receipt whose run-id does not
+;                    match is not a receipt for this run.
+;   program-digest   the digest of the canonical program source (the `<>` of
+;                    the entry form), so a replay can tell that the program
+;                    that produced a trace is the program being replayed.
+;   module-digests   the digest of EACH module in the TRANSITIVE CLOSURE of
+;                    the imports, as a list of (name digest) pairs. One digest
+;                    for the whole library is not enough: the release gate
+;                    needs to name the module that changed after recording,
+;                    so each module carries its own.
+;   input-digest     the digest of the input the run was started on — the
+;                    failing test and the patch summary, not their contents.
+;   runtime-version  the version of the runtime this library was written
+;                    against, as text; see header.rebis, `rr-runtime-version`.
+;   budget-profile   see budget.rebis.
+;   parent_run       the run-id of the run this run was forked from, or
+;                    `nothing` for a root run — and omitted, not empty, in
+;                    the serialized header of a root run.
+
+(_ rr-header ([rr-header-dom] (? Schema) (? Run) (? Program) (? Modules) (? Input) (? Runtime) (? Budget) (? Parent)) Header)
+(~ rr-header (schema-version run program modules input runtime-version budget parent-run)
+  '(rr-header
+     (schema_version ,schema-version)
+     (run_id ,run)
+     (program_digest ,program)
+     (module_digests ,modules)
+     (input_digest ,input)
+     (runtime_version ,runtime-version)
+     (budget_profile ,budget)
+     (parent_run ,parent-run)))
+
+; ── the state machine ──────────────────────────────────────────────────────
+;
+; A run of this program is in exactly one of these states at a time, and the
+; words below are the ONLY spellings used for the states — here and in the
+; release program:
+;
+;   ready -> requested -> held -> authorized -> running
+;        -> succeeded | failed | cancelled | uncertain
+;
+;   ready       admitted; no cell has been asked anything yet. Costs nothing.
+;   requested   a request has left a cell and its receipt has not arrived.
+;   held        the run asked its one question for a missing log and is
+;               waiting on the host. It spends nothing and is NOT counted as
+;               working time (see budget.rebis).
+;   authorized  the host accepted the request and its budget.
+;   running     a model call or a tool call is outstanding. This is the only
+;               state that spends the budget.
+;   succeeded   the pathway reached its end with a decision.
+;   failed      an explicit failure, named by failure_kind — the
+;               unmatched-request fixture ends here, with no invented receipt.
+;   cancelled   the host or the person stopped the run before its end.
+;   uncertain   the run ended without a determinate outcome; nothing is
+;               claimed either way.
+;
+; The scheduler's cost words in budget.rebis (queued, working, held) map onto
+; this machine, not beside it: queued covers ready and requested, working
+; covers authorized and running, and held is held.
+(_ rr-states ([rr-states-dom] Nothing) States)
+(~ rr-states ()
+  '(states ready requested held authorized running
+            succeeded failed cancelled uncertain))
+
+; (rr-field record key) — read one named field out of a held record.
+;
+; There is no field primitive in the language, and this library will not
+; invent one: extracting a field from a record is a READING of that record, so
+; it is done with `std-bearing-on` — canon's own "return only the parts of the
+; evidence that bear on that question, quoted as they are written". The
+; consequence is honest and worth stating: a field read costs one firing and
+; its answer is quoted text, not a dereferenced slot. Where a cell needs a
+; value cheaply, the caller binds it with `=` before quoting the record rather
+; than reading it back out.
+(_ rr-field ([Field] (? R) Key) Memory)
+(~ rr-field (record key)
+  (std-bearing-on
+    ($ "the field named " ,key " in this record, quoted exactly as written")
+    ,record))
+
+; ── the request ────────────────────────────────────────────────────────────
+;
+; (rr-request header pathway from to task evidence attempt key)
+;
+;   pathway    which pathway asked — a symbol, so the trace names the edge.
+;   from/to    the cells at the two ends of that edge.
+;   task       the work, as text or as an already-composed prompt.
+;   evidence   what the cell is handed to work from, or `nothing`.
+;   attempt    1 for the first try, 2 for the single bounded retry. There is no
+;              third: see pathways.rebis, `rr-bounded-retry`.
+;   key        the idempotency key, exactly
+;              'sha256:{operation_id}:{attempt}:{input_digest}' — the
+;              operation id of the request, its attempt number and the
+;              header's input_digest, digested together as canonical JSON. A
+;              retry that carries the SAME key is the same request being
+;              repeated; a retry that carries a new key is a new request and
+;              would spend new budget. The host assigns it before dispatch and
+;              this library only carries it.
+
+(_ rr-request ([Request] (? H) (? P) (? F) (? T) (? K) (? E) (? N) (? I)) Request)
+(~ rr-request (header pathway from to task evidence attempt key)
+  '(rr-request
+     (header ,header)
+     (pathway ,pathway)
+     (from ,from)
+     (to ,to)
+     (task ,task)
+     (evidence ,evidence)
+     (attempt ,attempt)
+     (idempotency_key ,key)))
+
+; ── the receipt ────────────────────────────────────────────────────────────
+;
+; (rr-receipt header request-key cell account defect evidence complete)
+;
+;   account    the cell's account of what it did, in its own words.
+;   defect     the defect the cell believes it found, or `nothing` when the
+;              cell reports no defect. A receipt that reports no defect is not
+;              a failure — it is a claim, and a claim is what the mediator
+;              compares.
+;   evidence   the log lines, test output or diff hunk the account rests on,
+;              or `nothing`. This is the field the missing-log path reads.
+;   complete   1 when the cell had everything it needed, 0 when it did not.
+;              A 0 here is what asks for the missing log; it is not an error.
+
+(_ rr-receipt ([Receipt] (? H) (? K) (? C) (? A) (? D) (? E) (? N)) Receipt)
+(~ rr-receipt (header request-key cell account defect evidence complete)
+  '(rr-receipt
+     (header ,header)
+     (request-key ,request-key)
+     (cell ,cell)
+     (account ,account)
+     (defect ,defect)
+     (evidence ,evidence)
+     (complete ,complete)))
+
+; ── the decision ───────────────────────────────────────────────────────────
+;
+; (rr-decision header pathway kind verdict basis attached)
+;
+;   kind       `agreed` or `disagreed` — the mediator's own verdict on whether
+;              the two accounts support the same defect. Written as a symbol,
+;              not as prose, so a later reader can branch on it.
+;   verdict    the 0/1 token `std-agreed` produced, kept beside the word so the
+;              word can be checked against the token rather than trusted.
+;   basis      what the decision rests on, quoted from the two accounts.
+;   attached   every attempt this decision closes over. When a second failure
+;              ends the run in review, BOTH attempts are attached here — the
+;              first is not discarded because the second happened.
+
+(_ rr-decision ([Decision] (? H) (? P) (? K) (? V) (? B) (? A)) Decision)
+(~ rr-decision (header pathway kind verdict basis attached)
+  '(rr-decision
+     (header ,header)
+     (pathway ,pathway)
+     (kind ,kind)
+     (verdict ,verdict)
+     (basis ,basis)
+     (attached ,attached)))
+
+; ── the event ──────────────────────────────────────────────────────────────
+;
+; (rr-event header seq kind cell detail)
+;
+; The trace is a list of these. `seq` is the cell's own ordinal, carried in the
+; record so a trace with a gap is visible as a gap instead of being read as a
+; shorter trace. Kinds used by this library, as symbols:
+;
+;   dispatched   a request left a cell
+;   received     a receipt arrived
+;   asked        the missing log was asked for (exactly once)
+;   held         the run entered the held state and stopped spending
+;   retried      the bounded retry returned to the author
+;   refused      a capability the module needs is not available here
+;   closed       the pathway reached its end
+
+(_ rr-event ([Event] (? H) (? N) (? K) (? C) (? D)) Event)
+(~ rr-event (header seq kind cell detail)
+  '(rr-event
+     (header ,header)
+     (seq ,seq)
+     (kind ,kind)
+     (cell ,cell)
+     (detail ,detail)))
+
+; (rr-attempts first second) — both attempts, in order, as one attached list.
+;
+; This is the value that rides into the final review when the bounded retry
+; also failed. Written as its own constructor because "attach both" is a
+; requirement, not an incidental shape: a decision that carried only the second
+; attempt would read as a first failure.
+(_ rr-attempts ([Attempts] (? A) (? B)) Attempts)
+(~ rr-attempts (first second)
+  '(rr-attempts (attempt-1 ,first) (attempt-2 ,second)))
+
+; (rr-capability module need reason) — a capability diagnostic.
+;
+; A module that needs something this host does not have says so here, in one
+; record, and takes no external action. `need` is the capability as a symbol
+; (`desktop`, `network`, `credential`, `clock`, …), so the diagnostic is
+; machine-readable and the run can be reported as refused rather than failed.
+(_ rr-capability ([Capability] (? H) (? M) (? N) (? R)) Capability)
+(~ rr-capability (header module need reason)
+  '(rr-capability
+     (header ,header)
+     (module ,module)
+     (need ,need)
+     (reason ,reason)))
+
+; (rr-held request-key missing asked-once) — the held state.
+;
+; A held run is not a failed run and not a working run: it is a run that has
+; asked its one question and is waiting. `asked-once` is 1 by construction —
+; the macro that builds this record is only reachable after the ask — and is
+; carried anyway so a reader can see that the bound was respected.
+(_ rr-held ([rr-held-dom] (? H) (? K) (? M) (? A)) Held)
+(~ rr-held (header request-key missing asked-once)
+  '(rr-held
+     (header ,header)
+     (request-key ,request-key)
+     (missing ,missing)
+     (asked-once ,asked-once)))
+
+; (rr-failure header kind detail) — an explicit failure.
+;
+; The unmatched-request fixture drives this record: a request arrives that no
+; receipt answers, and the honest outcome is `failed` with failure_kind
+; `unmatched-request` — never an invented receipt to make the run end neatly.
+; A failure record is a terminal state, not an error thrown: the run ends in
+; `failed` and carries the kind as written, so the host reports the kind
+; exactly instead of paraphrasing it.
+(_ rr-failure ([Failure] (? H) (? K) (? D)) Failure)
+(~ rr-failure (header kind detail)
+  '(rr-failure
+     (header ,header)
+     (failure_kind ,kind)
+     (detail ,detail)))
+
+; (rr-unresolved header branch) — a branch the run could not resolve, kept.
+;
+; The unresolved-branch fixture drives this record: a branch whose condition
+; could not be settled is carried out of the run AS IT IS, as written, with
+; outcome `unresolved` — it is never completed, never guessed, never invented.
+; Preserving the branch is the point: a later reader sees exactly what was
+; left open instead of a decision that only looks settled.
+(_ rr-unresolved ([Unresolved] (? H) (? B)) Unresolved)
+(~ rr-unresolved (header branch)
+  '(rr-unresolved
+     (header ,header)
+     (outcome unresolved)
+     (branch ,branch)))

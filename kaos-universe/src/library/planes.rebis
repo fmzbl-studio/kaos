@@ -1,0 +1,43 @@
+; pleroma/planes — imaginary planes: worlds that are never kept.
+;
+; The imaginary space holds ideas that are never cast. A PLANE is the other
+; dimension: a fork of the whole Pleroma in a throwaway place, where Aeons,
+; Archons, Angels, rites and the Demiurge all work for real, and nothing done
+; there reaches the Pleroma it came from. Every God in a plane works on the
+; plane's own files. Messages to people, a rebuilt Kaos and the window are
+; refused inside one.
+;
+; A plane is named, and its name is its address: (plane "probe") cast twice
+; opens one plane. A mystery cast in a plane is planned by the plane's own
+; planner when it lands, against the plane's Pleroma, so it may name what only
+; exists there. Waking dissolves the plane — everything it started stops and
+; it is erased — and only imaginary work is lost, so it is not destructive.
+(
+  (# pleroma/core)
+
+  ; (plane name) — fork this Pleroma into an imaginary plane. Answers it.
+  (_ plane Name Plane)
+  (~ plane (name) ($ "⟦plane\n::name\n" name "\n⟧"))
+
+  ; (plane-with name dir) — the same, with a copy of `dir`'s files for its
+  ; Archons to work on (build output and dependencies left out).
+  (_ plane-with ([PlaneWith] Name Text) Plane)
+  (~ plane-with (name dir) ($ "⟦plane\n::name\n" name "\n::mirror\n" dir "\n⟧"))
+
+  ; (in-plane plane 'mystery) — cast `mystery` inside the plane. Answers the
+  ; plane, so several casts chain: (in-plane (in-plane p 'a) 'b).
+  (_ in-plane ([InPlane] Plane (? Program)) Plane)
+  (~ in-plane (plane mystery) ($ "⟦in-plane\n::plane\n" plane "\n::body\n" mystery "\n⟧"))
+
+  ; (wake plane) — dissolve the plane: stop all it started, erase it.
+  (_ wake Plane Seal)
+  (~ wake (plane) ($ "⟦wake\n::plane\n" plane "\n⟧"))
+
+  ; (dream name objective) — the quick experiment: a plane, and an Archon in
+  ; it that takes `objective` and works on it there. Answers the plane; read
+  ; it with `kaos plane`, leave it with (wake …).
+  (_ dream ([Dream] Name Text) Plane)
+  (~ dream (name objective)
+    ; Open the plane here, but keep the Archon's creation as syntax for it.
+    (in-plane (plane name) `(enthrone ,name ,objective)))
+)

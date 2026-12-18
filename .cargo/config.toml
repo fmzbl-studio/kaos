@@ -1,0 +1,3 @@
+# Honor ordinary Git configuration for any Git dependencies.
+[net]
+git-fetch-with-cli = true

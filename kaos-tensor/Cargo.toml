@@ -1,0 +1,9 @@
+[package]
+name = "kaos-tensor"
+version = "0.0.1"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "A small backend-neutral tensor core for differentiable Rebis programs."
+
+[dependencies]
+
